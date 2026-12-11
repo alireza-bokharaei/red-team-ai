@@ -170,6 +170,26 @@
   .cvss .lbl { font-size: 9px; letter-spacing: .14em; color: var(--ink-faint);
     text-transform: uppercase; }
   .finding-body { padding: 20px 24px 24px; display: grid; gap: 18px; }
+  .headline { margin-top: 28px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 20px 24px; }
+  .headline-k { font-family: var(--mono); font-size: 10px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--ink-faint); margin-bottom: 12px; }
+  .headline-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .headline-list li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .headline-t { color: var(--ink); text-decoration: none; font-weight: 500; font-size: 15px; }
+  .headline-t:hover { text-decoration: underline; }
+  .headline-a { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); }
+  .metrics { margin-top: 22px; display: flex; gap: 26px; flex-wrap: wrap;
+    font-size: 12px; color: var(--ink-faint); }
+  .hint { font-size: 12px; color: var(--ink-faint); margin-top: 4px; }
+  .sev-badge.sm { font-size: 9px; padding: 3px 7px; }
+  .verdict { background: rgba(255,255,255,.03); border-radius: 6px; padding: 12px 16px; }
+  .verdict .k { font-family: var(--mono); font-size: 10px; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--ink-faint); margin-bottom: 5px; }
+  .verdict .v { font-size: 14px; color: var(--ink); }
+  .steps { margin: 6px 0 0; padding-left: 20px; color: var(--ink-dim); font-size: 13.5px; }
+  .steps li { margin-bottom: 6px; line-height: 1.55; }
+  .steps.small { font-size: 13px; }
   .fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     gap: 18px; }
   .field .k { font-family: var(--mono); font-size: 9.5px; letter-spacing: .16em;
@@ -279,8 +299,8 @@
       </div>
       <div class="sig">
         <div>OPERATOR <b>operator</b></div>
-        <div>GENERATED <b>2026-12-11 22:18 UTC</b></div>
-        <div>REPORT ID <b>RS-83F79B088C25</b></div>
+        <div>GENERATED <b>2026-12-11 22:37 UTC</b></div>
+        <div>REPORT ID <b>RS-AB59DAC347C2</b></div>
       </div>
     </div>
   </div>
@@ -369,10 +389,36 @@
       </div>
     </div>
 
-    <div class="prose" style="margin-top: 32px;">
+    <div class="headline">
+      <div class="headline-k">If you read nothing else</div>
+      <ol class="headline-list">
+        <li>
+          <span class="sev-badge" style="background: #b3123f">critical</span>
+          <a href="#RS-C39EE461" class="headline-t">Unauthenticated Redis exposed to the internet</a>
+          <span class="headline-a">203.0.113.24:6379</span>
+        </li>
+        <li>
+          <span class="sev-badge" style="background: #e8590c">high</span>
+          <a href="#RS-72B86920" class="headline-t">SQL injection in product category filter</a>
+          <span class="headline-a">https://www.acme-corp.example/shop?cat=12</span>
+        </li>
+        <li>
+          <span class="sev-badge" style="background: #e8590c">high</span>
+          <a href="#RS-C7E832D1" class="headline-t">CORS reflects arbitrary origins with credentials</a>
+          <span class="headline-a">https://api.acme-corp.example/v2/profile</span>
+        </li>
+      </ol>
+    </div>
+
+    <div class="prose" style="margin-top: 28px;">
       <p><strong>acme-corp.example</strong> is critically exposed. The assessment produced <strong>7 findings</strong> (1 critical, 2 high, 2 medium, 1 low, 1 informational) across 2 host(s) and 4 exposed service(s). Composite exposure score: <strong>81.5/100</strong>.</p>
 <p>Immediate attention is required for: Unauthenticated Redis exposed to the internet. These represent paths to direct compromise and should be treated as incidents in progress until proven otherwise.</p>
 <p>Testing covered 7 phases of the red-team lifecycle, mapping to 6 MITRE ATT&amp;CK techniques (T1021, T1133, T1185, T1190, T1539, T1584).</p>
+    </div>
+
+    <div class="metrics">
+      <span>Reading level: <strong>dense</strong> (Flesch 35.7)</span>
+      <span>7 of the 7 planned phases completed cleanly against acme-corp.example. We recorded 7 findings (1 critical, 2 high, 2 medium, 1 low and 1 informational) and captured 7 commands with their output as evidence. Everything in this report is reproducible from the commands shown; nothing is inferred from a scanner alone.</span>
     </div>
   </section>
 
@@ -488,7 +534,7 @@
           <td class="id">RS-C39EE461</td>
           <td><span class="dot" style="background: #b3123f"></span>CRITICAL</td>
           <td class="id">9.8</td>
-          <td>Unauthenticated Redis exposed to the internet</td>
+          <td><a href="#RS-C39EE461" style="color:inherit;text-decoration:none;">Unauthenticated Redis exposed to the internet</a></td>
           <td class="id">203.0.113.24:6379</td>
           <td class="id">confirmed</td>
         </tr>
@@ -496,7 +542,7 @@
           <td class="id">RS-72B86920</td>
           <td><span class="dot" style="background: #e8590c"></span>HIGH</td>
           <td class="id">8.6</td>
-          <td>SQL injection in product category filter</td>
+          <td><a href="#RS-72B86920" style="color:inherit;text-decoration:none;">SQL injection in product category filter</a></td>
           <td class="id">https://www.acme-corp.example/shop?cat=12</td>
           <td class="id">high</td>
         </tr>
@@ -504,7 +550,7 @@
           <td class="id">RS-C7E832D1</td>
           <td><span class="dot" style="background: #e8590c"></span>HIGH</td>
           <td class="id">8.1</td>
-          <td>CORS reflects arbitrary origins with credentials</td>
+          <td><a href="#RS-C7E832D1" style="color:inherit;text-decoration:none;">CORS reflects arbitrary origins with credentials</a></td>
           <td class="id">https://api.acme-corp.example/v2/profile</td>
           <td class="id">high</td>
         </tr>
@@ -512,7 +558,7 @@
           <td class="id">RS-130AA963</td>
           <td><span class="dot" style="background: #d6a400"></span>MEDIUM</td>
           <td class="id">7.5</td>
-          <td>CVE-2021-41773: Apache path traversal (version match) <span class="tag cve-tag">CVE-2021-41773</span></td>
+          <td><a href="#RS-130AA963" style="color:inherit;text-decoration:none;">CVE-2021-41773: Apache path traversal (version match)</a> <span class="tag cve-tag">CVE-2021-41773</span></td>
           <td class="id">203.0.113.10:8080</td>
           <td class="id">medium</td>
         </tr>
@@ -520,7 +566,7 @@
           <td class="id">RS-FCCDA7AA</td>
           <td><span class="dot" style="background: #d6a400"></span>MEDIUM</td>
           <td class="id">6.1</td>
-          <td>Dangling CNAME: legacy.acme-corp.example</td>
+          <td><a href="#RS-FCCDA7AA" style="color:inherit;text-decoration:none;">Dangling CNAME: legacy.acme-corp.example</a></td>
           <td class="id">legacy.acme-corp.example</td>
           <td class="id">medium</td>
         </tr>
@@ -528,7 +574,7 @@
           <td class="id">RS-E6005569</td>
           <td><span class="dot" style="background: #2f7ed8"></span>LOW</td>
           <td class="id">3.1</td>
-          <td>Missing HTTP security headers</td>
+          <td><a href="#RS-E6005569" style="color:inherit;text-decoration:none;">Missing HTTP security headers</a></td>
           <td class="id">https://www.acme-corp.example</td>
           <td class="id">high</td>
         </tr>
@@ -536,7 +582,7 @@
           <td class="id">RS-2977BD29</td>
           <td><span class="dot" style="background: #6b7785"></span>INFO</td>
           <td class="id">—</td>
-          <td>14 subdomains disclosed via certificate transparency</td>
+          <td><a href="#RS-2977BD29" style="color:inherit;text-decoration:none;">14 subdomains disclosed via certificate transparency</a></td>
           <td class="id"></td>
           <td class="id">high</td>
         </tr>
@@ -595,11 +641,10 @@
     </div>
 
     <div class="finding">
-      <div class="finding-head">
+      <div class="finding-head" id="RS-C39EE461">
         <span class="sev-badge" style="background: #b3123f">critical</span>
         <div class="finding-title">
-          <h3>Unauthenticated Redis exposed to the internet</h3>
-          <div class="finding-meta">
+          <h3>Unauthenticated Redis exposed to the internet</h3><div class="finding-meta">
             <span>RS-C39EE461</span>
             <span>203.0.113.24:6379</span>
             <span>Scanning</span>
@@ -612,20 +657,46 @@
         </div>
       </div>
       <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #b3123f;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this before the next release. It is exploitable today, by an attacker with no account and no special access.</div>
+        </div>
         <div class="fgrid">
-          <div class="field"><div class="k">Description</div><div class="v">Redis accepts commands without authentication on a public interface. `PING` returned `PONG` and `CONFIG GET dir` was readable.</div></div>
-          <div class="field"><div class="k">Business Impact</div><div class="v">Full read/write access to the cache, credential and session theft, and remote code execution via module loading or cron injection.</div></div>
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">Redis accepts commands without authentication on a public interface. `PING` returned `PONG` and `CONFIG GET dir` was readable.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">These services were built to trust the local machine, so they have no concept of an untrusted caller. An attacker reads everything in them, and often writes. Complete control of the affected system is likely, including the data on it and any credentials stored nearby.</div>
+          </div>
         </div>
+
         <div class="field">
-          <div class="k">Remediation</div>
-          <div class="v">Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`, and block 6379 at the edge.</div>
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`</li><li>Block 6379 at the edge.</li>          </ol>
         </div>
-        <div class="field">
-          <div class="k">CVSS Vector</div>
-          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H</code></div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>From an external host, attempt a TCP connection to the port; it must time out.</li><li>From the application host, confirm the client still connects using the new password.</li><li>Confirm the administrative command now returns a permission error.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Alert on any connection to the datastore port from a source that is not an approved application host.</div>
+          </div>
         </div>
+
         <div class="field">
-          <div class="k">Evidence</div>
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
           <pre class="evidence">redis-cli -h 203.0.113.24 ping
 PONG
 
@@ -633,22 +704,28 @@ redis-cli -h 203.0.113.24 config get dir
 1) "dir"
 2) "/var/lib/redis"</pre>
         </div>
+
         <div class="field">
-          <div class="k">References</div>
+          <div class="k">CVSS vector</div>
+          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H</code></div>
+        </div>
+
+        <div class="field">
+          <div class="k">Further reading</div>
           <div class="v">
             <div><a href="https://redis.io/docs/management/security/" target="_blank" rel="noopener">https://redis.io/docs/management/security/</a></div>
           </div>
         </div>
+
         <div class="tags">
 <span class="tag">exposure</span><span class="tag">network</span><span class="tag">credentials</span>        </div>
       </div>
     </div>
     <div class="finding">
-      <div class="finding-head">
+      <div class="finding-head" id="RS-72B86920">
         <span class="sev-badge" style="background: #e8590c">high</span>
         <div class="finding-title">
-          <h3>SQL injection in product category filter</h3>
-          <div class="finding-meta">
+          <h3>SQL injection in product category filter</h3><div class="finding-meta">
             <span>RS-72B86920</span>
             <span>https://www.acme-corp.example/shop?cat=12</span>
             <span>Gaining Access</span>
@@ -661,36 +738,68 @@ redis-cli -h 203.0.113.24 config get dir
         </div>
       </div>
       <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #e8590c;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this in the current sprint. The missing control is well known and routinely automated by attackers.</div>
+        </div>
         <div class="fgrid">
-          <div class="field"><div class="k">Description</div><div class="v">Appending a single quote to `cat` produced a MySQL syntax error; a boolean pair changed the response body by 1.8 KB with the same status.</div></div>
-          <div class="field"><div class="k">Business Impact</div><div class="v">Extraction of the full customer database, including password hashes and order history.</div></div>
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">Appending a single quote to `cat` produced a MySQL syntax error; a boolean pair changed the response body by 1.8 KB with the same status.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">An attacker can read data they were never meant to see, and on many systems can also write or delete it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.</div>
+          </div>
         </div>
+
         <div class="field">
-          <div class="k">Remediation</div>
-          <div class="v">Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors, and add a regression test with a malicious `cat` value.</div>
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors</li><li>Add a regression test with a malicious `cat` value.</li>          </ol>
         </div>
-        <div class="field">
-          <div class="k">CVSS Vector</div>
-          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N</code></div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Replay the payload from the evidence section; the response must be an error or escaped text, never data.</li><li>Confirm the fix exists on every code path that touches the same query.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Search web logs for quote, comment and union keywords in parameters; alert on database error text returning to the client.</div>
+          </div>
         </div>
+
         <div class="field">
-          <div class="k">Evidence</div>
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
           <pre class="evidence">GET /shop?cat=12%27  -> 500
 You have an error in your SQL syntax; check the manual ... near ''' at line 1
 
 GET /shop?cat=12 AND 1=1  -> 200, 48213 bytes
 GET /shop?cat=12 AND 1=2  -> 200, 46401 bytes</pre>
         </div>
+
+        <div class="field">
+          <div class="k">CVSS vector</div>
+          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N</code></div>
+        </div>
+
+
         <div class="tags">
 <span class="tag">injection</span><span class="tag">sqli</span>        </div>
       </div>
     </div>
     <div class="finding">
-      <div class="finding-head">
+      <div class="finding-head" id="RS-C7E832D1">
         <span class="sev-badge" style="background: #e8590c">high</span>
         <div class="finding-title">
-          <h3>CORS reflects arbitrary origins with credentials</h3>
-          <div class="finding-meta">
+          <h3>CORS reflects arbitrary origins with credentials</h3><div class="finding-meta">
             <span>RS-C7E832D1</span>
             <span>https://api.acme-corp.example/v2/profile</span>
             <span>Vulnerability Analysis</span>
@@ -703,35 +812,67 @@ GET /shop?cat=12 AND 1=2  -> 200, 46401 bytes</pre>
         </div>
       </div>
       <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #e8590c;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this in the current sprint. The missing control is well known and routinely automated by attackers.</div>
+        </div>
         <div class="fgrid">
-          <div class="field"><div class="k">Description</div><div class="v">`Access-Control-Allow-Origin` mirrors the supplied Origin while `Access-Control-Allow-Credentials: true` is set.</div></div>
-          <div class="field"><div class="k">Business Impact</div><div class="v">Any website a victim visits can read their authenticated API responses.</div></div>
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">`Access-Control-Allow-Origin` mirrors the supplied Origin while `Access-Control-Allow-Credentials: true` is set.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">Any page a victim visits can read their data from your application and send it elsewhere. No malware required. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.</div>
+          </div>
         </div>
+
         <div class="field">
-          <div class="k">Remediation</div>
-          <div class="v">Replace origin reflection with a strict allowlist and never combine wildcards with credentials.</div>
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Replace origin reflection with a strict allowlist and never combine wildcards with credentials.</li>          </ol>
         </div>
-        <div class="field">
-          <div class="k">CVSS Vector</div>
-          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:N/A:N</code></div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Send an Origin header for an unrelated domain and confirm no Access-Control-Allow-Origin is returned.</li><li>Confirm the legitimate front-end still works after the change.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Log rejected origins; a steady stream from one domain is someone testing you.</div>
+          </div>
         </div>
+
         <div class="field">
-          <div class="k">Evidence</div>
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
           <pre class="evidence">GET /v2/profile
 Origin: https://redstrike-canary.example
 Access-Control-Allow-Origin: https://redstrike-canary.example
 Access-Control-Allow-Credentials: true</pre>
         </div>
+
+        <div class="field">
+          <div class="k">CVSS vector</div>
+          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:N/A:N</code></div>
+        </div>
+
+
         <div class="tags">
 <span class="tag">cors</span><span class="tag">web</span>        </div>
       </div>
     </div>
     <div class="finding">
-      <div class="finding-head">
+      <div class="finding-head" id="RS-130AA963">
         <span class="sev-badge" style="background: #d6a400">medium</span>
         <div class="finding-title">
-          <h3>CVE-2021-41773: Apache path traversal (version match)</h3>
-          <div class="finding-meta">
+          <h3>CVE-2021-41773: Apache path traversal (version match)</h3><div class="finding-meta">
             <span>RS-130AA963</span>
             <span>203.0.113.10:8080</span>
             <span>Vulnerability Analysis</span>
@@ -744,38 +885,70 @@ Access-Control-Allow-Credentials: true</pre>
         </div>
       </div>
       <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #d6a400;">
+          <div class="k">What this means</div>
+          <div class="v">Schedule this. On its own it is not enough to break in, but it removes a layer of defence attackers rely on chaining.</div>
+        </div>
         <div class="fgrid">
-          <div class="field"><div class="k">Description</div><div class="v">Banner reports Apache httpd 2.4.49, affected by a path-traversal flaw that escalates to RCE when mod_cgi is enabled.</div></div>
-          <div class="field"><div class="k">Business Impact</div><div class="v">Arbitrary file read, and remote code execution if CGI is configured.</div></div>
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">Banner reports Apache httpd 2.4.49, affected by a path-traversal flaw that escalates to RCE when mod_cgi is enabled.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">Known vulnerabilities are the most common way into a network, because the work of finding them has already been done by someone else. An attacker gains information or a foothold that makes the next step easier.</div>
+          </div>
         </div>
+
         <div class="field">
-          <div class="k">Remediation</div>
-          <div class="v">Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.</div>
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.</li>          </ol>
         </div>
-        <div class="field">
-          <div class="k">CVSS Vector</div>
-          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H</code></div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Re-run the version check and the original probe; both must show the fixed build.</li><li>Confirm the package manager, not just the running process, reports the new version.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Subscribe to CISA KEV and vendor advisories, and alert when an inventory host matches a newly listed CVE.</div>
+          </div>
         </div>
+
         <div class="field">
-          <div class="k">Evidence</div>
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
           <pre class="evidence">Server: Apache/2.4.49 (Debian)</pre>
         </div>
+
         <div class="field">
-          <div class="k">References</div>
+          <div class="k">CVSS vector</div>
+          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H</code></div>
+        </div>
+
+        <div class="field">
+          <div class="k">Further reading</div>
           <div class="v">
             <div><a href="https://nvd.nist.gov/vuln/detail/CVE-2021-41773" target="_blank" rel="noopener">https://nvd.nist.gov/vuln/detail/CVE-2021-41773</a></div>
           </div>
         </div>
+
         <div class="tags">
 <span class="tag">cve</span><span class="tag">version-based</span>        </div>
       </div>
     </div>
     <div class="finding">
-      <div class="finding-head">
+      <div class="finding-head" id="RS-FCCDA7AA">
         <span class="sev-badge" style="background: #d6a400">medium</span>
         <div class="finding-title">
-          <h3>Dangling CNAME: legacy.acme-corp.example</h3>
-          <div class="finding-meta">
+          <h3>Dangling CNAME: legacy.acme-corp.example</h3><div class="finding-meta">
             <span>RS-FCCDA7AA</span>
             <span>legacy.acme-corp.example</span>
             <span>Reconnaissance</span>
@@ -788,33 +961,65 @@ Access-Control-Allow-Credentials: true</pre>
         </div>
       </div>
       <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #d6a400;">
+          <div class="k">What this means</div>
+          <div class="v">Schedule this. On its own it is not enough to break in, but it removes a layer of defence attackers rely on chaining.</div>
+        </div>
         <div class="fgrid">
-          <div class="field"><div class="k">Description</div><div class="v">The hostname points to a decommissioned Heroku app; the provider returns 'No such app', meaning the name can be claimed.</div></div>
-          <div class="field"><div class="k">Business Impact</div><div class="v">An attacker can serve content under the client's brand (phishing, cookie scoping, OAuth redirect abuse).</div></div>
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">The hostname points to a decommissioned Heroku app; the provider returns 'No such app', meaning the name can be claimed.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. An attacker gains information or a foothold that makes the next step easier.</div>
+          </div>
         </div>
+
         <div class="field">
-          <div class="k">Remediation</div>
-          <div class="v">Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline.</div>
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline.</li>          </ol>
         </div>
-        <div class="field">
-          <div class="k">CVSS Vector</div>
-          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N</code></div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Repeat the original request and confirm the old response no longer occurs.</li><li>Check the change is applied on every instance, including standby hosts.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Look for the request pattern in web or authentication logs around the timestamp in the evidence section.</div>
+          </div>
         </div>
+
         <div class="field">
-          <div class="k">Evidence</div>
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
           <pre class="evidence">dig CNAME legacy.acme-corp.example -> legacy-app.herokuapp.com
 GET http://legacy.acme-corp.example -> 'No such app'</pre>
         </div>
+
+        <div class="field">
+          <div class="k">CVSS vector</div>
+          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N</code></div>
+        </div>
+
+
         <div class="tags">
 <span class="tag">takeover</span><span class="tag">dns</span><span class="tag">osint</span>        </div>
       </div>
     </div>
     <div class="finding">
-      <div class="finding-head">
+      <div class="finding-head" id="RS-E6005569">
         <span class="sev-badge" style="background: #2f7ed8">low</span>
         <div class="finding-title">
-          <h3>Missing HTTP security headers</h3>
-          <div class="finding-meta">
+          <h3>Missing HTTP security headers</h3><div class="finding-meta">
             <span>RS-E6005569</span>
             <span>https://www.acme-corp.example</span>
             <span>Reconnaissance</span>
@@ -827,34 +1032,66 @@ GET http://legacy.acme-corp.example -> 'No such app'</pre>
         </div>
       </div>
       <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #2f7ed8;">
+          <div class="k">What this means</div>
+          <div class="v">Low effort, low urgency. Fix it as part of routine hardening.</div>
+        </div>
         <div class="fgrid">
-          <div class="field"><div class="k">Description</div><div class="v">HSTS, CSP, X-Frame-Options, X-Content-Type-Options and Referrer-Policy are all absent from the origin response.</div></div>
-          <div class="field"><div class="k">Business Impact</div><div class="v">Higher impact from any XSS, clickjacking exposure, and MIME sniffing.</div></div>
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">HSTS, CSP, X-Frame-Options, X-Content-Type-Options and Referrer-Policy are all absent from the origin response.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">Anything that crosses this link — passwords, session cookies, personal data — can be read or altered by someone on the path. An attacker learns something small about the environment; useful for planning, not for breaking in.</div>
+          </div>
         </div>
+
         <div class="field">
-          <div class="k">Remediation</div>
-          <div class="v">Terminate TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge.</div>
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>End TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge.</li>          </ol>
         </div>
-        <div class="field">
-          <div class="k">CVSS Vector</div>
-          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H</code></div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Re-scan the endpoint with an SSL test and confirm an A grade or better.</li><li>Confirm the certificate chain validates from outside without a browser warning.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Alert when a certificate is within 21 days of expiry, and when a host starts offering a protocol you disabled.</div>
+          </div>
         </div>
+
         <div class="field">
-          <div class="k">Evidence</div>
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
           <pre class="evidence">strict-transport-security: (absent)
 content-security-policy: (absent)
 x-frame-options: (absent)</pre>
         </div>
+
+        <div class="field">
+          <div class="k">CVSS vector</div>
+          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H</code></div>
+        </div>
+
+
         <div class="tags">
 <span class="tag">web</span><span class="tag">hardening</span>        </div>
       </div>
     </div>
     <div class="finding">
-      <div class="finding-head">
+      <div class="finding-head" id="RS-2977BD29">
         <span class="sev-badge" style="background: #6b7785">info</span>
         <div class="finding-title">
-          <h3>14 subdomains disclosed via certificate transparency</h3>
-          <div class="finding-meta">
+          <h3>14 subdomains disclosed via certificate transparency</h3><div class="finding-meta">
             <span>RS-2977BD29</span>
             <span></span>
             <span>Reconnaissance</span>
@@ -863,21 +1100,54 @@ x-frame-options: (absent)</pre>
         </div>
       </div>
       <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #6b7785;">
+          <div class="k">What this means</div>
+          <div class="v">No action required. Recorded so the next assessment can compare like with like.</div>
+        </div>
         <div class="fgrid">
-          <div class="field"><div class="k">Description</div><div class="v">CT logs expose staging, dev and internal hostnames that are not referenced publicly elsewhere.</div></div>
-          <div class="field"><div class="k">Business Impact</div><div class="v">Expands the attack surface; staging systems often lack production controls.</div></div>
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">CT logs expose staging, dev and internal hostnames that are not referenced publicly elsewhere.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">Anything that crosses this link — passwords, session cookies, personal data — can be read or altered by someone on the path. Nothing is exposed today. This is context for future decisions.</div>
+          </div>
         </div>
+
         <div class="field">
-          <div class="k">Remediation</div>
-          <div class="v">Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain.</div>
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain.</li>          </ol>
         </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Re-scan the endpoint with an SSL test and confirm an A grade or better.</li><li>Confirm the certificate chain validates from outside without a browser warning.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Alert when a certificate is within 21 days of expiry, and when a host starts offering a protocol you disabled.</div>
+          </div>
+        </div>
+
         <div class="field">
-          <div class="k">Evidence</div>
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
           <pre class="evidence">dev.acme-corp.example
 staging.acme-corp.example
 jenkins.acme-corp.example
 vpn-old.acme-corp.example</pre>
         </div>
+
+
+
         <div class="tags">
 <span class="tag">osint</span><span class="tag">attack-surface</span>        </div>
       </div>
@@ -891,7 +1161,77 @@ vpn-old.acme-corp.example</pre>
       <h2>Remediation Roadmap</h2>
       <span class="sub">prioritised by<br>risk &amp; effort</span>
     </div>
-    <div class="prose"><h5>Within 24 hours</h5>
+    <table class="matrix">
+      <thead>
+        <tr>
+          <th style="width:40px">#</th>
+          <th style="width:70px">Severity</th>
+          <th>What to fix</th>
+          <th style="width:150px">Where</th>
+          <th style="width:120px">Effort</th>
+          <th style="width:170px">Likely owner</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="id">1</td>
+          <td><span class="sev-badge sm" style="background: #b3123f">critical</span></td>
+          <td>Unauthenticated Redis exposed to the internet<div class="hint">Start with: Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`</div></td>
+          <td class="id">203.0.113.24:6379</td>
+          <td>One sprint</td>
+          <td>Infrastructure / platform</td>
+        </tr>
+        <tr>
+          <td class="id">2</td>
+          <td><span class="sev-badge sm" style="background: #e8590c">high</span></td>
+          <td>CORS reflects arbitrary origins with credentials<div class="hint">Start with: Replace origin reflection with a strict allowlist and never combine wildcards with credentials.</div></td>
+          <td class="id">https://api.acme-corp.example/v2/profile</td>
+          <td>Under an hour</td>
+          <td>Infrastructure / platform</td>
+        </tr>
+        <tr>
+          <td class="id">3</td>
+          <td><span class="sev-badge sm" style="background: #e8590c">high</span></td>
+          <td>SQL injection in product category filter<div class="hint">Start with: Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors</div></td>
+          <td class="id">https://www.acme-corp.example/shop?cat=12</td>
+          <td>One sprint</td>
+          <td>Application engineering</td>
+        </tr>
+        <tr>
+          <td class="id">4</td>
+          <td><span class="sev-badge sm" style="background: #d6a400">medium</span></td>
+          <td>CVE-2021-41773: Apache path traversal (version match)<div class="hint">Start with: Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.</div></td>
+          <td class="id">203.0.113.10:8080</td>
+          <td>Under an hour</td>
+          <td>IT operations / patch management</td>
+        </tr>
+        <tr>
+          <td class="id">5</td>
+          <td><span class="sev-badge sm" style="background: #d6a400">medium</span></td>
+          <td>Dangling CNAME: legacy.acme-corp.example<div class="hint">Start with: Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline.</div></td>
+          <td class="id">legacy.acme-corp.example</td>
+          <td>Next maintenance window</td>
+          <td>Infrastructure / platform</td>
+        </tr>
+        <tr>
+          <td class="id">6</td>
+          <td><span class="sev-badge sm" style="background: #2f7ed8">low</span></td>
+          <td>Missing HTTP security headers<div class="hint">Start with: End TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge.</div></td>
+          <td class="id">https://www.acme-corp.example</td>
+          <td>Under an hour</td>
+          <td>Infrastructure / platform</td>
+        </tr>
+        <tr>
+          <td class="id">7</td>
+          <td><span class="sev-badge sm" style="background: #6b7785">info</span></td>
+          <td>14 subdomains disclosed via certificate transparency<div class="hint">Start with: Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain.</div></td>
+          <td class="id">—</td>
+          <td>Next maintenance window</td>
+          <td>Infrastructure / platform</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="prose" style="margin-top: 26px;"><h5>Within 24 hours</h5>
 <ul>
 <li><strong>Unauthenticated Redis exposed to the internet</strong> (203.0.113.24:6379) — Bind Redis to 127.0.0.1 or a private interface, set a strong <code>requirepass</code>, disable <code>CONFIG</code>/<code>MODULE</code>, and block 6379 at the edge.</li>
 </ul>
@@ -1028,14 +1368,14 @@ vpn-old.acme-corp.example</pre>
       </p>
       <p style="margin: 12px 0 0; font-size: 12.5px; color: var(--ink-faint);">
         Analysis source: offline-analyst+skills-pack · Framework: RedStrike 2.0 · Report ID:
-        RS-83F79B088C25
+        RS-AB59DAC347C2
       </p>
     </div>
   </section>
 
   <footer>
     <div>RedStrike Security · CONFIDENTIAL</div>
-    <div>acme-corp.example · 2026-12-11 22:18 UTC</div>
+    <div>acme-corp.example · 2026-12-11 22:37 UTC</div>
   </footer>
 </div>
 

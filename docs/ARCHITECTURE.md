@@ -78,6 +78,29 @@ Four rules kept everything composable:
 4. **Validation artefacts are self-describing.** The label, TTL and cleanup script travel with the
    artefact, so an operator who never reads the docs still leaves nothing behind.
 
+## The reporting layer (v2.2)
+
+```
+Campaign ──► voice.narrative_for(finding) ──► Narrative ──► HTML / Markdown templates
+                  │                                            │
+                  ├─ classify() → Technique profile             └─► fix_plan (priority table)
+                  ├─ humanise_title()                                  ▲
+                  ├─ split_steps()                                     │
+                  └─ SEVERITY_VERDICT / blast radius          voice.fix_order()
+```
+
+Two rules keep it honest:
+
+1. **The machine never invents a fact.** Every sentence is derived from a field on the finding or
+   from a static technique profile. Nothing is generated at render time that could differ between
+   two runs of the same campaign.
+2. **The style gate is a test, not a suggestion.** `voice.lint` rejects sales language, hedging and
+   run-on sentences; `test_report_voice.py` fails the build if a generated narrative trips it.
+   Readability is measured, printed in the report, and asserted in tests.
+
+Bug-bounty output is a *view* over the same `Narrative` objects, with a platform profile selecting
+which sections appear and in what order. Adding a platform is a five-line entry in `PROFILES`.
+
 ## Key invariants
 
 | Invariant | Where enforced | Why |

@@ -297,3 +297,34 @@ access control and chained issues by construction.
 
 The number that matters is step 4. A fast detection with a "medium" finding is a better outcome
 than a slow one with a "critical".
+
+---
+
+## Writing the report the client will actually read
+
+The generator does the mechanical work, but three habits separate a report that gets used from
+one that gets filed:
+
+**1. Read the executive summary out loud.** If you stumble, the client will too. The report prints
+its own Flesch score; below 40 means rewrite, above 70 means you have removed useful detail.
+
+**2. Lead with the consequence, not the mechanism.** "Anyone on the internet can read the customer
+cache" beats "Redis 6.0 without requirepass on 0.0.0.0:6379". The mechanism belongs in the
+technical section, and it is already there.
+
+**3. Every finding needs a retest step.** If you cannot describe how the client proves the fix
+worked, you have not finished the finding. The generator supplies a default per technique; replace
+it when you know the environment.
+
+### Bug-bounty-specific habits
+
+- **One finding per submission.** Bundling five issues into one report gets you paid for one.
+- **Reproduce it twice from scratch** before submitting, on a clean session, with no cached state.
+- **Screenshot the impact, not the payload.** A triager believes "here are 400 customer rows"
+  faster than "here is my union select".
+- **State the asset exactly as the program lists it** (`*.acme.com` vs `api.acme.com` matters for
+  bounty eligibility).
+- **Do not submit informational findings to a paid program** unless the program asks for them;
+  they dilute your signal-to-noise ratio with the triage team.
+- Run `redstrike report bounty <workspace> --profile <platform>` and read the generated file
+  once more before pasting. It is a draft, not a submission.

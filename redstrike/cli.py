@@ -82,6 +82,18 @@ def _ok(message: str) -> None:
     Console().print(f"[green]✔[/green] {message}")
 
 
+def _note(message: str) -> None:
+    from rich.console import Console
+
+    Console().print(f"[dim]› {message}[/dim]")
+
+
+def _warn(message: str) -> None:
+    from rich.console import Console
+
+    Console(stderr=True).print(f"[yellow]▲[/yellow] {message}")
+
+
 # --------------------------------------------------------------------------- #
 #  version
 # --------------------------------------------------------------------------- #
@@ -112,6 +124,11 @@ def run(
         None, "--scanner-import",
         help="Import a commercial scanner export (repeatable): Nessus, Qualys, OpenVAS, "
              "Burp, Acunetix, Nexpose, Nuclei JSONL, Snyk, DefectDojo, CSV",
+    ),
+    bounty: Optional[str] = typer.Option(
+        None, "--bounty",
+        help="Also write bug-bounty submissions: generic | hackerone | bugcrowd | "
+             "intigriti | yeswehack | auto",
     ),
     operator: str = typer.Option("operator", "--operator", help="Operator name for the report"),
     authorization_ref: str = typer.Option("", "--authorization-ref",
@@ -204,10 +221,11 @@ def run(
     except KeyboardInterrupt:
         _fail("interrupted — partial state saved in the engagement workspace", code=130)
 
-    _print_summary(campaign, orchestrator.workspace)
+    _print_summary(campaign, orchestrator.workspace, bounty=bounty)
 
 
-def _print_summary(campaign: Campaign, workspace: Optional[Workspace]) -> None:
+def _print_summary(campaign: Campaign, workspace: Optional[Workspace],
+                   bounty: Optional[str] = None) -> None:
     from rich.console import Console
     from rich.table import Table
 
@@ -231,6 +249,16 @@ def _print_summary(campaign: Campaign, workspace: Optional[Workspace]) -> None:
         if report_dir.exists():
             for path in sorted(report_dir.iterdir()):
                 table.add_row(f"report .{path.suffix}", str(path))
+        if bounty:
+            from .report import bugbounty as _bugbounty
+
+            chosen = _bugbounty.best_platform(campaign) if bounty == "auto" else bounty
+            if chosen in _bugbounty.PROFILES:
+                written = _bugbounty.build(campaign, workspace.path / "bounty", chosen)
+                table.add_row("bounty", f"{len(written) - 2} submission(s) · "
+                                        f"{_bugbounty.PROFILES[chosen].label}")
+            else:
+                _warn(f"unknown bounty profile '{chosen}' — skipped")
     console.print()
     console.print(table)
 
@@ -645,6 +673,36 @@ def report_build(
     )
     for fmt, path in outputs.items():
         _ok(f"{fmt.upper():<4} {path}")
+
+
+@report_app.command("bounty")
+def report_bounty(
+    workspace_path: Path = typer.Argument(...),
+    profile: str = typer.Option("auto", "--profile",
+                                help="generic | hackerone | bugcrowd | intigriti | yeswehack | auto"),
+    outdir: Optional[Path] = typer.Option(None, "--out", help="Defaults to <workspace>/bounty"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Write bug-bounty submissions: one file per finding, a bundle and a JSON manifest."""
+    from .report import bugbounty
+
+    manifest = workspace_path / "campaign.json"
+    if not manifest.exists():
+        _fail(f"{manifest} not found")
+    campaign = Campaign.from_dict(json.loads(manifest.read_text(encoding="utf-8")))
+    if not campaign.findings:
+        _warn("no findings to submit — nothing written")
+        return
+
+    chosen = bugbounty.best_platform(campaign) if profile == "auto" else profile
+    if chosen not in bugbounty.PROFILES:
+        _fail(f"unknown profile '{chosen}'. Choose: {', '.join(bugbounty.PROFILES)} or auto")
+    target_dir = outdir or (workspace_path / "bounty")
+    outputs = bugbounty.build(campaign, target_dir, chosen)
+    _ok(f"profile: {bugbounty.PROFILES[chosen].label}")
+    for name, path in outputs.items():
+        _ok(f"{name:<12} {path}")
+    _note("read one before you submit: the triager sees only what is in the file")
 
 
 @report_app.command("serve")

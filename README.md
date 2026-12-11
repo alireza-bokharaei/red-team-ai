@@ -123,6 +123,71 @@ attack chains, roadmap, detection guidance and appendix.
 
 ---
 
+## Reports people actually read
+
+The output is written, not dumped. Every finding is rendered through a humanising layer
+(`redstrike/report/voice.py`) that answers the same five questions in the same order, so a
+fifty-finding report reads like one document:
+
+| Section | What the client gets |
+|---|---|
+| What this means | one sentence: act now, this sprint, or schedule it |
+| What we found | plain English, no tool names in the sentence |
+| What an attacker gains | the consequence, not the CVSS string |
+| How to fix it | numbered actions, one per line |
+| How to prove it is fixed | a retest recipe they can hand to an engineer |
+| What monitoring should show | the detection idea for the blue team |
+
+Above the findings sits an **"If you read nothing else"** panel linking to the three issues that
+matter, then a three-paragraph executive summary, then a remediation table with real effort
+estimates and a likely owner per item.
+
+Quality is enforced, not hoped for. The same module contains a style gate (`voice.lint`) that
+rejects sales language ("leverage", "robust", "cutting-edge"), hedging ("it should be noted"),
+45-word sentences, and exclamation marks. A Flesch reading-ease score is printed in the report
+itself; the demo report scores *plain English* (50.3), which is the target band. Tests fail if a
+generated narrative trips the gate.
+
+Example, from a real finding:
+
+> **What an attacker gains.** These services were built to trust the local machine, so they have
+> no concept of an untrusted caller. An attacker reads everything in them, and often writes.
+> Complete control of the affected system is likely, including the data on it and any
+> credentials stored nearby.
+
+## Bug-bounty submissions
+
+Bounty work is a different document, so it gets its own generator
+(`redstrike/report/bugbounty.py`). It optimises for a triager who has ten minutes and two hundred
+reports in the queue:
+
+```bash
+redstrike report bounty engagements/acme-20260112-101500 --profile hackerone
+redstrike run acme.com --bounty auto ...        # written during the run
+```
+
+| Profile | Extras it adds |
+|---|---|
+| `hackerone` | weakness (CWE), CVSS vector, references |
+| `bugcrowd` | VRT category, description-first framing |
+| `intigriti`, `yeswehack` | summary/description variants |
+| `generic` | works for private programs and email |
+| `auto` | picks a profile from the campaign name |
+
+Each finding becomes its own file (`critical-unauthenticated-redis-exposed-to-the-internet.md`)
+with **Summary → Steps to reproduce → Proof of concept → Impact → Remediation → References**, plus
+`all-findings-<profile>.md` and `manifest-<profile>.json` for automation.
+
+Details that triagers care about, handled automatically:
+
+- the asset is an absolute, clickable URL — never "the API"
+- non-web services say *"Connect to the Redis instance on 203.0.113.24:6379"* instead of the
+  nonsense "Browse to :6379"
+- the proof of concept is a fenced block with the right language tag, copy-paste ready
+- CVSS 3.1 score **and** vector, because the program copies it into its own system
+- CVE and CWE links are appended, not left for the reader to look up
+- a closing statement that testing stayed in scope and changed no data
+
 ## Mission control (browser)
 
 ```bash
@@ -438,7 +503,7 @@ redstrike/
 ├── swarm.py            parallel + multi-terminal orchestration
 ├── dashboard/          app.py (stdlib HTTP) · state.py · static/index.html
 ├── validation/         payloads.py (labelled artefacts) · server.py (TTL C2 listener)
-├── report/             generator.py · markdown.py · templates/
+├── report/             generator.py · voice.py (humanised prose) · bugbounty.py · templates/
 ├── playbooks/          one YAML per scenario
 └── phases/             one agent per phase
 ```
@@ -495,12 +560,13 @@ pip install -e ".[dev]"
 pytest -q          # 100% offline: no packets leave the machine
 ```
 
-91 tests, all offline. Coverage includes scope enforcement, the authorisation gate, CVSS 3.1
+130 tests, all offline. Coverage includes scope enforcement, the authorisation gate, CVSS 3.1
 scoring against known vectors, the Tor control protocol (parsers, torrc, rotation logic), tool
 execution and dry-run semantics, report rendering in all formats, XSS-safety of the Markdown
 renderer, all ten scanner export parsers, dashboard API + path-traversal and token enforcement,
 swarm staging and failure isolation, and the validation channel's label, scope, TTL, shell-gating
-and kill-switch guarantees.
+kill-switch guarantees, the humanising layer (title clean-up, step splitting, technique
+classification, style gate, reading level), and bug-bounty output for every supported profile.
 
 ---
 

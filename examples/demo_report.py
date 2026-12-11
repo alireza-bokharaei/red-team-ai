@@ -228,6 +228,17 @@ def main() -> None:
         path.replace(final)
         print(f"{fmt.upper():<4} {final.relative_to(HERE.parent)}  ({final.stat().st_size:,} B)")
 
+    # Bug-bounty submissions are a separate deliverable: one file per finding plus a
+    # combined bundle and a JSON manifest that CI can post to a program's API.
+    from redstrike.report import bugbounty
+
+    bounty_dir = HERE / "bounty"
+    for stale in bounty_dir.glob("*") if bounty_dir.exists() else []:
+        stale.unlink()
+    written = bugbounty.build(campaign, bounty_dir, "hackerone")
+    count = len(written) - 2
+    print(f"BOUNTY {bounty_dir.relative_to(HERE.parent)}  ({count} submissions + bundle)")
+
 
 if __name__ == "__main__":
     main()

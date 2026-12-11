@@ -201,7 +201,7 @@ def test_report_handles_empty_campaign(ctx: Context, tmp_path: Path):
     outputs = generator.generate(ctx.campaign, formats=["html", "md"], ai=True,
                                  outdir=tmp_path / "empty")
     html = outputs["html"].read_text(encoding="utf-8")
-    assert "No findings were recorded" in html
+    assert "Nothing to fix" in html
 
 
 def test_dry_run_never_touches_the_network(ctx: Context):

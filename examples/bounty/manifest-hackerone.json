@@ -1,0 +1,176 @@
+{
+  "program": "acme-corp-external",
+  "target": "acme-corp.example",
+  "profile": "hackerone",
+  "generated": "2026-12-11T22:37:11+00:00",
+  "count": 7,
+  "submissions": [
+    {
+      "id": "RS-C39EE461",
+      "title": "Unauthenticated Redis exposed to the internet",
+      "severity": "critical",
+      "asset": "http://203.0.113.24:6379",
+      "cvss_score": 9.8,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "cwe": [
+        "CWE-306"
+      ],
+      "cve": [],
+      "vrt": "Broken Access Control > Unauthenticated Datastore",
+      "file": "critical-unauthenticated-redis-exposed-to-the-internet.md",
+      "summary": "Redis accepts commands without authentication on a public interface. `PING` returned `PONG` and `CONFIG GET dir` was readable.",
+      "impact": "These services were built to trust the local machine, so they have no concept of an untrusted caller. An attacker reads everything in them, and often writes. Complete control of the affected system is likely, including the data on it and any credentials stored nearby.",
+      "steps": [
+        "Connect to the Redis instance on 203.0.113.24:6379 (TCP, no browser involved).",
+        "Prepare the request described in the proof of concept below.",
+        "Observe the response described in the impact section: unauthenticated Redis exposed to the internet."
+      ],
+      "fix_steps": [
+        "Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`",
+        "Block 6379 at the edge."
+      ]
+    },
+    {
+      "id": "RS-72B86920",
+      "title": "SQL injection in product category filter",
+      "severity": "high",
+      "asset": "https://www.acme-corp.example/shop?cat=12",
+      "cvss_score": 8.6,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "cwe": [
+        "CWE-89"
+      ],
+      "cve": [],
+      "vrt": "Server-Side Injection > SQL Injection",
+      "file": "high-sql-injection-in-product-category-filter.md",
+      "summary": "Appending a single quote to `cat` produced a MySQL syntax error; a boolean pair changed the response body by 1.8 KB with the same status.",
+      "impact": "An attacker can read data they were never meant to see, and on many systems can also write or delete it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.",
+      "steps": [
+        "Browse to https://www.acme-corp.example/shop?cat=12.",
+        "Send the request shown in the proof of concept below.",
+        "Observe the response described in the impact section: sQL injection in product category filter."
+      ],
+      "fix_steps": [
+        "Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors",
+        "Add a regression test with a malicious `cat` value."
+      ]
+    },
+    {
+      "id": "RS-C7E832D1",
+      "title": "CORS reflects arbitrary origins with credentials",
+      "severity": "high",
+      "asset": "https://api.acme-corp.example/v2/profile",
+      "cvss_score": 8.1,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:N/A:N",
+      "cwe": [
+        "CWE-942"
+      ],
+      "cve": [],
+      "vrt": "Broken Access Control > Cross-Origin Resource Sharing",
+      "file": "high-cors-reflects-arbitrary-origins-with-credentials.md",
+      "summary": "`Access-Control-Allow-Origin` mirrors the supplied Origin while `Access-Control-Allow-Credentials: true` is set.",
+      "impact": "Any page a victim visits can read their data from your application and send it elsewhere. No malware required. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.",
+      "steps": [
+        "Browse to https://api.acme-corp.example/v2/profile.",
+        "Send the request shown in the proof of concept below.",
+        "Observe the response described in the impact section: cORS reflects arbitrary origins with credentials."
+      ],
+      "fix_steps": [
+        "Replace origin reflection with a strict allowlist and never combine wildcards with credentials."
+      ]
+    },
+    {
+      "id": "RS-130AA963",
+      "title": "CVE-2021-41773: Apache path traversal (version match)",
+      "severity": "medium",
+      "asset": "http://203.0.113.10:8080",
+      "cvss_score": 7.5,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "cwe": [
+        "CWE-22"
+      ],
+      "cve": [
+        "CVE-2021-41773"
+      ],
+      "vrt": "Software and Configuration > Known Vulnerable Software",
+      "file": "medium-cve-2021-41773-apache-path-traversal-version-match.md",
+      "summary": "Banner reports Apache httpd 2.4.49, affected by a path-traversal flaw that escalates to RCE when mod_cgi is enabled.",
+      "impact": "Known vulnerabilities are the most common way into a network, because the work of finding them has already been done by someone else. An attacker gains information or a foothold that makes the next step easier.",
+      "steps": [
+        "Browse to http://203.0.113.10:8080.",
+        "Prepare the request described in the proof of concept below.",
+        "Observe the response described in the impact section: cVE-2021-41773: Apache path traversal (version match).",
+        "The affected version is documented in CVE-2021-41773; the fix is the vendor's patched release."
+      ],
+      "fix_steps": [
+        "Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest."
+      ]
+    },
+    {
+      "id": "RS-FCCDA7AA",
+      "title": "Dangling CNAME: legacy.acme-corp.example",
+      "severity": "medium",
+      "asset": "https://legacy.acme-corp.example",
+      "cvss_score": 6.1,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "cwe": [],
+      "cve": [],
+      "vrt": "Other",
+      "file": "medium-dangling-cname-legacy-acme-corp-example.md",
+      "summary": "The hostname points to a decommissioned Heroku app; the provider returns 'No such app', meaning the name can be claimed.",
+      "impact": "The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. An attacker gains information or a foothold that makes the next step easier.",
+      "steps": [
+        "Browse to https://legacy.acme-corp.example.",
+        "Send the request shown in the proof of concept below.",
+        "Observe the response described in the impact section: dangling CNAME: legacy.acme-corp.example."
+      ],
+      "fix_steps": [
+        "Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline."
+      ]
+    },
+    {
+      "id": "RS-E6005569",
+      "title": "Missing HTTP security headers",
+      "severity": "low",
+      "asset": "https://www.acme-corp.example",
+      "cvss_score": 3.1,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "cwe": [],
+      "cve": [],
+      "vrt": "Sensitive Data Exposure > Weak Transport Encryption",
+      "file": "low-missing-http-security-headers.md",
+      "summary": "HSTS, CSP, X-Frame-Options, X-Content-Type-Options and Referrer-Policy are all absent from the origin response.",
+      "impact": "Anything that crosses this link — passwords, session cookies, personal data — can be read or altered by someone on the path. An attacker learns something small about the environment; useful for planning, not for breaking in.",
+      "steps": [
+        "Browse to https://www.acme-corp.example.",
+        "Prepare the request described in the proof of concept below.",
+        "Observe the response described in the impact section: missing HTTP security headers."
+      ],
+      "fix_steps": [
+        "End TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge."
+      ]
+    },
+    {
+      "id": "RS-2977BD29",
+      "title": "14 subdomains disclosed via certificate transparency",
+      "severity": "info",
+      "asset": "https://acme-corp.example",
+      "cvss_score": 0.0,
+      "cvss_vector": "",
+      "cwe": [],
+      "cve": [],
+      "vrt": "Sensitive Data Exposure > Weak Transport Encryption",
+      "file": "info-14-subdomains-disclosed-via-certificate-transparency.md",
+      "summary": "CT logs expose staging, dev and internal hostnames that are not referenced publicly elsewhere.",
+      "impact": "Anything that crosses this link — passwords, session cookies, personal data — can be read or altered by someone on the path. Nothing is exposed today. This is context for future decisions.",
+      "steps": [
+        "Browse to https://acme-corp.example.",
+        "Prepare the request described in the proof of concept below.",
+        "Observe the response described in the impact section: 14 subdomains disclosed via certificate transparency."
+      ],
+      "fix_steps": [
+        "Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain."
+      ]
+    }
+  ]
+}
