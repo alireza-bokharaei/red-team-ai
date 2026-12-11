@@ -1,0 +1,242 @@
+# RedStrike runbook — the ten phases in practice
+
+This is the operator's companion to the README. It explains what each phase actually does, how
+to read its output, and how to hand the result to the blue team. Everything assumes a signed
+authorisation and a scope file.
+
+---
+
+## Phase 01 — Reconnaissance
+
+**Goal:** understand the target before touching it.
+
+| Check | Source | Why it matters |
+|---|---|---|
+| A/AAAA/MX/NS/TXT/SOA/CAA | `dig`, DNS-over-HTTPS fallback | Mail and DNS providers reveal third parties and SPOFs |
+| PTR | reverse DNS | Hosting provider, internal naming conventions |
+| WHOIS | `whois` | Registrar lock, expiry, corporate ownership |
+| Certificate transparency | crt.sh | Every hostname ever certified — dev/staging rarely get retired |
+| Subdomains | subfinder → amass → DNS brute force | Attack surface expansion |
+| Takeover fingerprint | HTTP body markers | Dangling CNAMEs are free domain control for an attacker |
+| Email harvesting | theHarvester | Phishing and username enumeration feedstock |
+| HTTP fingerprint | headers, cookies, body signatures | Framework, CDN, WAF, tech stack |
+| Wayback | CDX API | Historically exposed paths, parameters worth testing |
+| Breach exposure | HaveIBeenPwned domain endpoint | Credential stuffing likelihood |
+| SPF/DMARC | TXT records | Direct-domain spoofing resistance |
+
+**Reading the output.** An `info` finding for "N subdomains disclosed" is not a vulnerability —
+it is *attack surface*. It becomes a finding when one of those hosts is stale, weak, or
+takeable (the takeover check reports that separately, at the correct severity).
+
+**Tor note.** Passive phases (DNS, WHOIS, CT, Wayback) are sensitive to Tor: some resolvers
+rate-limit exit nodes. RedStrike runs DNS/WHOIS through the system resolver (`through_tor=False`)
+and web lookups through Tor. If CT lookups fail, it is usually rate limiting — retry later or
+run the phase alone.
+
+---
+
+## Phase 02 — Scanning
+
+**Goal:** know exactly which services are reachable.
+
+```bash
+redstrike run target --phase scan --i-have-authorization --authorization-ref PO-1
+```
+
+- nmap is used when present (`-Pn -sV --open`, plus `banner,http-title,ssl-cert` scripts).
+  `tools.nmap_profile: deep` adds `-p- -sC -O` and takes far longer.
+- Without nmap/naabu, the built-in connect scan covers ~90 curated ports and never needs root.
+- Dangerous-service assessment is the highest-signal part: Redis, MongoDB, Elasticsearch,
+  Docker API, memcached, RDP, SMB, Telnet, VNC, MSSQL, MySQL, PostgreSQL, CouchDB, Webmin.
+- Banner-to-CVE mapping uses the offline knowledge base, so it works with no internet.
+
+**Interpreting exposure findings.** "Redis exposed" is raised at `critical` because default
+Redis has no authentication and offers RCE via module load — but severity assumes default
+configuration. Always validate: `redis-cli -h <ip> ping` returning `PONG` without AUTH turns a
+version-based guess into confirmed exposure.
+
+**Rate and stealth.** `--profile` does not change scan intensity; use `tools.nmap_profile:
+stealth` for `-sS -T2 -f`. Aggressive timing on a production edge will page the SOC.
+
+---
+
+## Phase 03 — Enumeration
+
+**Goal:** extract names, shares, paths and structure.
+
+| Service | Tool | What "good" looks like |
+|---|---|---|
+| SMB | enum4linux-ng | Users listed unauthenticated + signing not required = relay path |
+| LDAP | ldapsearch anonymous bind | namingContexts readable without credentials |
+| SNMP | snmpwalk v2c | `public` community accepted = interface/routing disclosure |
+| FTP | ftplib | anonymous login accepted |
+| HTTP | feroxbuster / ffuf / gobuster | `.git/config`, `.env`, `/actuator/env`, backups at 200 |
+
+**Wordlists.** RedStrike prefers `dirb/common.txt` and SecLists if installed, otherwise writes a
+curated list of 40 high-signal paths into the workspace. Install wordlists for real engagements:
+
+```bash
+sudo apt install -y seclists dirb
+```
+
+**False positives.** Soft-404 servers return 200 for everything. Validate every "200" hit
+manually; RedStrike records the status code and body size in `path-probes.json` so you can
+compare lengths.
+
+---
+
+## Phase 04 — Vulnerability Analysis
+
+**Goal:** convert observations into triaged, scored findings.
+
+- **Nuclei** does the heavy lifting when installed. `nuclei -update-templates` first; the
+  template repo is the single best ROI in the whole toolchain.
+- **Nikto** adds server-level misconfiguration observations — noisy, treat as leads.
+- **Built-in checks** are quiet and always available: CORS reflection with credentials, cookie
+  flags, security.txt/crossdomain.xml/robots.txt, missing security headers.
+- **CVE enrichment** order: CIRCL (fast, keyless) → NVD → offline KB. Results cache for 30 days
+  in `~/.redstrike/cache/cve/`.
+- **Triage** de-duplicates identical title+asset pairs, backfills CVSS from the vector, and
+  escalates low-severity template matches that carry a CVE id.
+
+**Severity discipline.** Every finding carries a CVSS 3.1 vector, not just a label. If you
+disagree with a score, edit the vector — the report shows it and a reviewer can check the maths.
+
+---
+
+## Phase 05 — Gaining Access
+
+**Goal:** prove exploitability without breaking anything.
+
+Requires **both** `--i-have-authorization` and active exploitation enabled
+(`--active`, or `active: true` in a playbook, or `runtime.allow_active_exploitation: true`).
+
+| Class | Payload style | Confirmation signal |
+|---|---|---|
+| SQLi (error) | `'` in a parameter | DB error string in the response |
+| SQLi (boolean) | `' AND '1'='1` vs `'1'='2` | Same status, different body length |
+| XSS | `marker"><svg/onload=alert(1)>` | Marker + payload reflected unescaped |
+| Traversal | `../../../../etc/passwd`, encoded variants | `root:x:0:0:` in the body |
+| Command injection | `;id`, `$(id)`, `%3Bid` | `uid=… gid=…` in the body |
+| IDOR | Neighbouring numeric ids | Different record with PII-like fields |
+| SSRF | `127.0.0.1`, `169.254.169.254`, `file://` | Metadata markers or canary content |
+
+**Default credentials** are checked with exactly one attempt per pair (4 users × 4 passwords),
+throttled, only on services that expose a login (SSH, FTP, MySQL). Captcha/CSRF-protected forms
+are skipped and noted.
+
+**Metasploit.** RedStrike never fires modules blindly. It writes
+`05-access/metasploit-plan.rc` containing `use <module>` + `check` for every mapped CVE:
+
+```bash
+msfconsole -q -r engagements/<ws>/05-access/metasploit-plan.rc
+```
+
+`check` tells you whether the target is vulnerable without exploiting it. Review the file before
+running it — it is generated, not magical.
+
+**When nothing validates.** That is a legitimate, reportable result: "no exploitation path could
+be validated with non-destructive probes." It does not mean the system is secure — it means the
+tested surface held.
+
+---
+
+## Phase 06 — Privilege Escalation
+
+Runs against the host RedStrike is executing on (the audit case), and produces the workflow for
+a remote foothold.
+
+Checks: kernel version against known LPE families, `sudo -n -l` for NOPASSWD and GTFOBins-capable
+binaries, SUID set in standard paths, `getcap -r` for dangerous capabilities, writable cron
+configuration, running high-risk services (docker, libvirt, snapd, rpcbind…).
+
+**Reading it correctly.** A finding here means "a local unprivileged user could reach root on
+*this* machine". On a hardened jump host that is expected; on a workstation it is not. Judge
+accordingly and state the context in the report.
+
+---
+
+## Phase 07 — Maintaining Access
+
+The honest question this phase answers: *if* an attacker were in, how durable would access be,
+and would you see it?
+
+- Inventories every persistence class: systemd units, cron, `authorized_keys`, shell rc files,
+  `ld.so.preload`, init scripts.
+- Flags entries matching known attacker patterns (`/dev/shm` execution, base64-decode piped to
+  shell, reverse-shell one-liners, hidden `/tmp` binaries).
+- Pairs each mechanism with a concrete detection rule for the blue team.
+- Provides the tunnelling playbook (SSH local/dynamic forward, chisel, Tor→SSH chaining).
+
+It installs nothing. If a client needs an implant-based red team exercise, that is a separate,
+explicitly authorised engagement with a licensed C2.
+
+---
+
+## Phase 08 — Covering Tracks
+
+In an authorised engagement, "covering tracks" means **leaving no trace of your own activity**.
+
+- Artefact register: every file, upload and artefact the framework produced.
+- Cleanup checklist: shell sessions closed, uploaded tools deleted, config reverted, passwords
+  rotated, loot encrypted and transferred.
+- Log-integrity review: missing auth/syslog/audit logs and absent auditd are themselves findings
+  — they are why an intrusion would go unnoticed.
+- Defender timeline: every command with a timestamp, exported to JSON for SIEM correlation.
+
+Hand the timeline to the blue team and ask: *which of these produced an alert?* The gap in the
+answer is your next engagement's work.
+
+---
+
+## Phase 09 — Reporting
+
+Automatic. Outputs land in `<workspace>/report/`:
+
+| Format | Use |
+|---|---|
+| HTML | Client deliverable, printable to PDF from a browser |
+| PDF | When weasyprint/chromium/wkhtmltopdf is available |
+| MD | Wiki, ticket bodies, pull-request comments |
+| JSON | Machine-readable; the `--resume` format |
+| CSV | Issue tracker import (`Title`, `Severity`, `CVSS`, `Asset`, `Remediation`) |
+
+Narrative sections come from the configured LLM if available, otherwise from the deterministic
+offline analyst — same structure, no network, no invented findings.
+
+Rebuild after edits at any time:
+
+```bash
+redstrike report build engagements/<ws> --formats html,pdf,md
+redstrike report serve engagements/<ws> --port 8000   # review in a browser
+```
+
+---
+
+## Phase 10 — Remediation
+
+- Buckets every finding into 24h / 7d / 30d / 90d windows.
+- Groups by theme (injection, credentials, TLS, SMB, logging…) and attaches concrete controls
+  from a curated control map.
+- Defines retest criteria and closes the loop: rerun the archived campaign after fixes and
+  compare.
+
+**Writing it for humans.** Each item needs an owner and a ticket. "Fix SQLi" is not a
+remediation; "replace string-concatenated query in `ProductController.search()` with a
+parameterised statement, ticket APP-1421, verified by retest on 2026-02-01" is.
+
+---
+
+## Appendix — scoring reference
+
+| CVSS 3.1 | Severity | Reported as |
+|---|---|---|
+| 9.0 – 10.0 | Critical | 24 hours |
+| 7.0 – 8.9 | High | 7 days |
+| 4.0 – 6.9 | Medium | 30 days |
+| 0.1 – 3.9 | Low | 90 days |
+| 0.0 | Informational | Backlog |
+
+The report's **exposure index** (0–100) is a weighted sum of severity counts
+(critical 40, high 15, medium 5, low 1.5), capped at 100. It is a communication device, not a
+standardised metric — state that if a client asks.

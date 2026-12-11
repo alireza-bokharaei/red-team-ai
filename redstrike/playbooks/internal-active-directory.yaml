@@ -1,0 +1,14 @@
+name: internal-active-directory
+title: Internal Active Directory Assessment
+description: >
+  Assumed-breach scenario inside a Windows estate. SMB/LDAP enumeration, relay
+  opportunities, credential exposure and privilege paths.
+phases: [scan, enum, vuln, exploit, privesc, persistence, cover, report, remedy]
+tor: false
+active: true
+rate_limit: 0
+report_formats: [html, pdf, md, json]
+notes:
+  - Tor is disabled: internal testing needs the operator's real source address for allowlists.
+  - Confirm with the blue team before any relay or poisoning test.
+  - Never dump NTDS.dit or credential stores; demonstrate access and stop.

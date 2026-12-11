@@ -1,0 +1,67 @@
+# --- python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# --- virtualenv ---
+.venv/
+venv/
+env/
+ENV/
+
+# --- testing / linting ---
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# --- engagements & generated artefacts (never commit client data) ---
+engagements/
+reports/
+report/
+*.pdf
+*.zip
+loot/
+evidence/
+workspaces/
+campaign.json
+audit.log
+
+# --- local config & secrets ---
+config.yaml
+config.local.yaml
+.redstrike/
+.env
+.env.*
+*.pem
+*.key
+!docs/**/*.pem
+
+# --- editors / OS ---
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db

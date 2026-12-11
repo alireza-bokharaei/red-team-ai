@@ -1,0 +1,8 @@
+ID,Severity,CVSS,Title,Asset,Phase,CVE,Confidence,Tool,Remediation
+RS-C39EE461,CRITICAL,9.8,Unauthenticated Redis exposed to the internet,203.0.113.24:6379,scanning,,confirmed,scan,"Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`, and block 6379 at the edge."
+RS-72B86920,HIGH,8.6,SQL injection in product category filter,https://www.acme-corp.example/shop?cat=12,gaining_access,,high,sqli-probe,"Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors, and add a regression test with a malicious `cat` value."
+RS-C7E832D1,HIGH,8.1,CORS reflects arbitrary origins with credentials,https://api.acme-corp.example/v2/profile,vulnerability_analysis,,high,cors-check,Replace origin reflection with a strict allowlist and never combine wildcards with credentials.
+RS-130AA963,MEDIUM,7.5,CVE-2021-41773: Apache path traversal (version match),203.0.113.10:8080,vulnerability_analysis,CVE-2021-41773,medium,banner-map,Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.
+RS-FCCDA7AA,MEDIUM,6.1,Dangling CNAME: legacy.acme-corp.example,legacy.acme-corp.example,reconnaissance,,medium,http-fingerprint,"Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline."
+RS-E6005569,LOW,3.1,Missing HTTP security headers,https://www.acme-corp.example,reconnaissance,,high,http-fingerprint,"Terminate TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge."
+RS-2977BD29,INFO,0.0,14 subdomains disclosed via certificate transparency,,reconnaissance,,high,crt.sh,"Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain."

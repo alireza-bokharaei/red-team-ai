@@ -1,0 +1,781 @@
+"""RedStrike command line interface."""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import List, Optional
+
+import typer
+
+from . import __version__
+from .ai.analyst import AIAnalyst
+from .config import Config, DEFAULT_CONFIG_PATH, write_default_config
+from .errors import AuthorizationError, ScopeViolation, TorError
+from .models import Campaign, PHASE_LABELS, Phase
+from . import playbooks as playbook_registry
+from .orchestrator import PROFILES, Orchestrator, resolve_phases
+from .report import ReportGenerator
+from .scope import ScopeGuard
+from .tor.manager import TorManager
+from .tor.rotator import IPRotator
+from .tools import registry
+from .tools.http import check_clearnet_ip, check_tor
+from .workspace import Workspace
+
+app = typer.Typer(
+    add_completion=False,
+    no_args_is_help=True,
+    help="RedStrike — multi-agent red team operations framework (authorised testing only).",
+)
+tor_app = typer.Typer(no_args_is_help=True, help="Tor anonymisation controls.")
+tools_app = typer.Typer(no_args_is_help=True, help="External tool inventory.")
+config_app = typer.Typer(no_args_is_help=True, help="Configuration management.")
+report_app = typer.Typer(no_args_is_help=True, help="Report operations.")
+app.add_typer(tor_app, name="tor")
+app.add_typer(tools_app, name="tools")
+app.add_typer(config_app, name="config")
+app.add_typer(report_app, name="report")
+
+
+LOGO = r"""
+   ___  ___  ___  ___  ___  ___  ___  ___  ___
+  | _ \| __|/   \/ __||_ _|| _ \|_ _|| __|| _ \
+  |   /| _||  o  \__ \ | | |   / | | | _| |  _/
+  |_|_\|___|\___/|___/|___||_|_\|___||___||_|
+  multi-agent red team framework · v{version}
+"""
+
+
+def _banner() -> None:
+    try:
+        from rich.console import Console
+
+        console = Console(highlight=False)
+        console.print(f"[bold red]{LOGO.format(version=__version__)}[/bold red]", end="")
+        console.print(
+            "[dim]authorised engagements only · think like a hacker, protect like a pro[/dim]\n"
+        )
+    except Exception:  # pragma: no cover
+        print(LOGO.format(version=__version__))
+
+
+def _fail(message: str, code: int = 1) -> None:
+    from rich.console import Console
+
+    Console(stderr=True).print(f"[bold red]✘[/bold red] {message}")
+    raise typer.Exit(code)
+
+
+def _quiet_import(module: str) -> None:
+    """Import a module, swallowing the chatter some optional libs print on failure."""
+    import contextlib
+    import io
+    import os
+
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
+            open(os.devnull, "w") as null:
+        __import__(module)
+
+
+def _ok(message: str) -> None:
+    from rich.console import Console
+
+    Console().print(f"[green]✔[/green] {message}")
+
+
+# --------------------------------------------------------------------------- #
+#  version
+# --------------------------------------------------------------------------- #
+@app.command()
+def version() -> None:
+    """Print the framework version."""
+    _banner()
+    _ok(f"redstrike {__version__}")
+
+
+# --------------------------------------------------------------------------- #
+#  run
+# --------------------------------------------------------------------------- #
+@app.command()
+def run(
+    target: str = typer.Argument(..., help="Domain, IP, CIDR or URL in scope"),
+    profile: str = typer.Option("standard", "--profile", "-p",
+                                help=f"Engagement profile: {', '.join(PROFILES)}"),
+    phase: Optional[List[str]] = typer.Option(None, "--phase",
+                                              help="Explicit phases (repeatable): recon, scan, "
+                                                   "enum, vuln, exploit, privesc, persistence, "
+                                                   "cover, report, remedy"),
+    playbook: Optional[str] = typer.Option(None, "--playbook",
+                                            help="Scenario playbook (see `redstrike playbooks`)"),
+    scope_file: Optional[Path] = typer.Option(None, "--scope-file",
+                                              help="Text file: one domain/CIDR per line, ! excludes"),
+    operator: str = typer.Option("operator", "--operator", help="Operator name for the report"),
+    authorization_ref: str = typer.Option("", "--authorization-ref",
+                                          help="Written authorisation reference (contract/ticket)"),
+    authorized: bool = typer.Option(False, "--i-have-authorization",
+                                    help="Confirm you hold written permission to test the target"),
+    active: bool = typer.Option(False, "--active",
+                                help="Enable active exploitation validation (phase 05)"),
+    tor: Optional[bool] = typer.Option(None, "--tor/--no-tor",
+                                       help="Force Tor on/off (default: config)"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Plan only: no commands and no network traffic"),
+    config_path: Optional[Path] = typer.Option(None, "--config", help="Path to config.yaml"),
+    workspace: Optional[Path] = typer.Option(None, "--workspace", help="Engagement output root"),
+    formats: Optional[str] = typer.Option(None, "--formats",
+                                          help="Report formats, comma separated: html,pdf,md,json,csv"),
+    ai: Optional[bool] = typer.Option(None, "--ai/--no-ai",
+                                      help="Enable LLM narrative analysis"),
+    verbose: bool = typer.Option(False, "--verbose", "-v"),
+    quiet: bool = typer.Option(False, "--quiet", "-q"),
+) -> None:
+    """Execute an engagement against an authorised target."""
+    if not quiet:
+        _banner()
+
+    config = Config.load(config_path)
+    if playbook:
+        book = playbook_registry.get(playbook)
+        if book is None:
+            _fail(f"unknown playbook '{playbook}' — run `redstrike playbooks`")
+        phase = phase or book.phases
+        if book.tor is not None and tor is None:
+            tor = book.tor
+        if book.active:
+            config.runtime.allow_active_exploitation = True
+        if book.rate_limit is not None:
+            config.runtime.rate_limit = book.rate_limit
+        if formats is None:
+            formats = ",".join(book.report_formats)
+    if dry_run:
+        config.runtime.dry_run = True
+    if formats:
+        config.report.formats = [f.strip().lower() for f in formats.split(",") if f.strip()]
+    if ai is not None:
+        config.ai.enabled = ai
+    if active:
+        config.runtime.allow_active_exploitation = True
+
+    try:
+        plan = resolve_phases(phase, profile)
+    except ValueError as exc:
+        _fail(str(exc))
+
+    active_phases = {Phase.EXPLOITATION, Phase.SCANNING, Phase.ENUMERATION}
+    needs_auth = config.runtime.require_authorization and bool(active_phases & set(plan))
+
+    scope = ScopeGuard.from_file(scope_file, config.scope) if scope_file else ScopeGuard(config.scope)
+
+    if needs_auth and not dry_run:
+        try:
+            scope.require_authorization(
+                authorization_ref or config.scope.authorization_ref,
+                authorized,
+            )
+        except AuthorizationError as exc:
+            _fail(f"{exc}\n\n  Read SECURITY.md — testing without permission is a crime.")
+
+    orchestrator = Orchestrator(
+        config,
+        target,
+        scope=scope,
+        profile=profile,
+        phases=phase,
+        operator=operator,
+        authorization_ref=authorization_ref,
+        workspace_root=workspace,
+        verbose=verbose,
+        quiet=quiet,
+        use_tor=tor,
+    )
+
+    try:
+        campaign = orchestrator.run(plan)
+    except ScopeViolation as exc:
+        _fail(str(exc))
+    except AuthorizationError as exc:
+        _fail(str(exc))
+    except TorError as exc:
+        _fail(f"{exc}\n\n  Start Tor manually or run with --no-tor (not recommended).")
+    except KeyboardInterrupt:
+        _fail("interrupted — partial state saved in the engagement workspace", code=130)
+
+    _print_summary(campaign, orchestrator.workspace)
+
+
+def _print_summary(campaign: Campaign, workspace: Optional[Workspace]) -> None:
+    from rich.console import Console
+    from rich.table import Table
+
+    console = Console(highlight=False, soft_wrap=True)
+    counts = campaign.severity_counts
+
+    table = Table(title="engagement summary", border_style="cyan", show_header=True)
+    table.add_column("metric", style="dim")
+    table.add_column("value", justify="right")
+    table.add_row("target", campaign.target.value)
+    table.add_row("exposure index", f"{campaign.risk_score}/100")
+    for severity in ("critical", "high", "medium", "low", "info"):
+        style = {"critical": "bold red", "high": "red", "medium": "yellow",
+                 "low": "cyan", "info": "dim"}[severity]
+        table.add_row(severity, f"[{style}]{counts[severity]}[/{style}]")
+    table.add_row("hosts", str(len(campaign.hosts)))
+    table.add_row("open ports", str(campaign.open_port_count))
+    if workspace:
+        table.add_row("workspace", str(workspace.path))
+        report_dir = workspace.path / "report"
+        if report_dir.exists():
+            for path in sorted(report_dir.iterdir()):
+                table.add_row(f"report .{path.suffix}", str(path))
+    console.print()
+    console.print(table)
+
+    top = [f for f in campaign.findings if f.severity.value in ("critical", "high")][:8]
+    if top:
+        console.print("\n[bold]priority findings[/bold]")
+        for finding in top:
+            color = "bold red" if finding.severity.value == "critical" else "red"
+            console.print(
+                f"  [{color}]◆ {finding.severity.value.upper():<8}[/{color}] {finding.title}"
+                f" [dim]({finding.asset})[/dim]"
+            )
+    console.print()
+
+
+# --------------------------------------------------------------------------- #
+#  resume / list / show
+# --------------------------------------------------------------------------- #
+@app.command()
+def resume(
+    workspace_path: Path = typer.Argument(..., help="Path to an engagement workspace"),
+    phase: Optional[List[str]] = typer.Option(None, "--phase"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+    verbose: bool = typer.Option(False, "--verbose", "-v"),
+) -> None:
+    """Continue a previous engagement from its saved campaign.json."""
+    config = Config.load(config_path)
+    if not (workspace_path / "campaign.json").exists():
+        _fail(f"{workspace_path} is not an engagement workspace (no campaign.json)")
+    campaign = json.loads((workspace_path / "campaign.json").read_text(encoding="utf-8"))
+    orchestrator = Orchestrator(
+        config,
+        campaign["target"]["value"],
+        profile=campaign.get("profile", "standard"),
+        phases=phase,
+        operator=campaign.get("operator", "operator"),
+        authorization_ref=campaign.get("authorization_ref", ""),
+        workspace_root=workspace_path.parent,
+        verbose=verbose,
+    )
+    orchestrator.scope.authorized = True
+    orchestrator.scope.authorization_ref = campaign.get("authorization_ref", "")
+    try:
+        result = orchestrator.resume(workspace_path, resolve_phases(phase, campaign.get("profile", "standard")))
+    except TorError as exc:
+        _fail(str(exc))
+    _print_summary(result, orchestrator.workspace)
+
+
+@app.command("list")
+def list_engagements(
+    workspace: Path = typer.Option(Path("engagements"), "--workspace"),
+) -> None:
+    """List saved engagements."""
+    from rich.console import Console
+    from rich.table import Table
+
+    root = Path(workspace)
+    if not root.exists():
+        _fail(f"no engagements under {root}")
+    table = Table(title=f"engagements · {root}", border_style="cyan")
+    table.add_column("workspace", style="cyan")
+    table.add_column("target")
+    table.add_column("findings", justify="right")
+    table.add_column("risk", justify="right")
+    table.add_column("finished", style="dim")
+
+    for entry in sorted(root.iterdir()):
+        manifest = entry / "campaign.json"
+        if not manifest.exists():
+            continue
+        try:
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            continue
+        table.add_row(
+            entry.name,
+            data.get("target", {}).get("value", "?"),
+            str(len(data.get("findings", []))),
+            str(data.get("risk_score", 0)),
+            data.get("finished", "in progress"),
+        )
+    Console().print(table)
+
+
+@app.command("show")
+def show(
+    workspace_path: Path = typer.Argument(...),
+    severity: Optional[str] = typer.Option(None, "--severity"),
+) -> None:
+    """Show the findings of a saved engagement."""
+    from rich.console import Console
+    from rich.table import Table
+
+    manifest = workspace_path / "campaign.json"
+    if not manifest.exists():
+        _fail(f"{manifest} not found")
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    table = Table(title=f"{data.get('target', {}).get('value')} · findings", border_style="cyan")
+    table.add_column("id", style="dim")
+    table.add_column("sev")
+    table.add_column("cvss", justify="right")
+    table.add_column("title")
+    table.add_column("asset", style="dim")
+
+    for finding in data.get("findings", []):
+        if severity and finding.get("severity") != severity.lower():
+            continue
+        color = {"critical": "bold red", "high": "red", "medium": "yellow",
+                 "low": "cyan", "info": "dim"}.get(finding.get("severity"), "white")
+        table.add_row(
+            finding.get("id", ""),
+            f"[{color}]{finding.get('severity', '').upper()}[/{color}]",
+            f"{finding.get('cvss_score', 0):.1f}" if finding.get("cvss_score") else "—",
+            finding.get("title", ""),
+            finding.get("asset", ""),
+        )
+    Console().print(table)
+
+
+# --------------------------------------------------------------------------- #
+#  tor
+# --------------------------------------------------------------------------- #
+@tor_app.command("status")
+def tor_status(config_path: Optional[Path] = typer.Option(None, "--config")) -> None:
+    """Show Tor daemon and circuit status."""
+    from rich.console import Console
+    from rich.table import Table
+
+    config = Config.load(config_path)
+    manager = TorManager(config.tor)
+    status = manager.status()
+    console = Console()
+    table = Table(title="tor status", border_style="magenta")
+    table.add_column("property", style="dim")
+    table.add_column("value")
+    table.add_row("installed", "yes" if status.installed else "no")
+    table.add_row("socks port", f"{config.tor.socks_host}:{config.tor.socks_port} "
+                                f"({'open' if status.socks_ok else 'closed'})")
+    table.add_row("control port", f"{config.tor.socks_host}:{config.tor.control_port} "
+                                  f"({'open' if status.control_ok else 'closed'})")
+    table.add_row("bootstrap", f"{status.bootstrap}% {status.bootstrap_summary}")
+    table.add_row("version", status.version or "unknown")
+    table.add_row("circuits", str(status.circuits))
+    table.add_row("exit nodes", ", ".join(status.exit_nodes) or "—")
+    console.print(table)
+
+    if status.socks_ok:
+        rotator = IPRotator(manager, config.tor)
+        try:
+            record = rotator.current_ip()
+            console.print(
+                f"\n[magenta]◈[/magenta] exit IP [bold]{record.ip}[/bold] "
+                + ("[green](confirmed Tor)[/green]" if record.is_tor
+                   else "[red](NOT Tor — traffic is leaking!)[/red]")
+            )
+        except TorError as exc:
+            console.print(f"[red]✘[/red] {exc}")
+
+    if not status.installed:
+        console.print("\n[yellow]install tor:[/yellow] sudo apt install -y tor tor-geoipdb")
+
+
+@tor_app.command("start")
+def tor_start(config_path: Optional[Path] = typer.Option(None, "--config")) -> None:
+    """Start a RedStrike-managed Tor instance."""
+    config = Config.load(config_path)
+    manager = TorManager(config.tor)
+    try:
+        status = manager.start()
+    except TorError as exc:
+        _fail(str(exc))
+    _ok(status.summary())
+    if manager.process:
+        _ok(f"tor pid {manager.process.pid} · log {manager.log_file}")
+
+
+@tor_app.command("rotate")
+def tor_rotate(
+    times: int = typer.Option(1, "--times", "-n", help="Number of rotations"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Rotate the Tor circuit and print the new exit IP."""
+    config = Config.load(config_path)
+    manager = TorManager(config.tor)
+    rotator = IPRotator(manager, config.tor)
+    if not manager.installed():
+        _fail("Tor is not installed (sudo apt install -y tor)")
+    try:
+        rotator.current_ip()
+    except TorError as exc:
+        _fail(str(exc))
+    for _ in range(times):
+        record = rotator.rotate()
+        _ok(f"exit IP → {record.ip} (tor={record.is_tor})")
+    print()
+    print(rotator.render())
+
+
+@tor_app.command("check")
+def tor_check(config_path: Optional[Path] = typer.Option(None, "--config")) -> None:
+    """Verify anonymity: Tor confirmation plus clearnet comparison."""
+    from rich.console import Console
+
+    config = Config.load(config_path)
+    console = Console()
+    clearnet = check_clearnet_ip()
+    console.print(f"[dim]clearnet IP :[/dim] {clearnet}")
+
+    if not config.tor.enabled:
+        config.tor.enabled = True
+    result = check_tor(config)
+    if not result.get("ok"):
+        _fail(f"could not verify Tor: {result.get('error')}")
+    console.print(f"[dim]tor exit IP :[/dim] {result['ip']}")
+    console.print(
+        "[green]✔ traffic is routed through Tor[/green]" if result["is_tor"]
+        else "[bold red]✘ check.torproject.org says this is NOT a Tor exit — do not proceed[/bold red]"
+    )
+    if result["ip"] == clearnet:
+        console.print("[bold red]✘ exit IP equals your clearnet IP — anonymisation is broken[/bold red]")
+        raise typer.Exit(1)
+
+
+@tor_app.command("monitor")
+def tor_monitor(
+    interval: float = typer.Option(60.0, "--interval", help="Seconds between rotations"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Continuously rotate circuits (Ctrl-C to stop)."""
+    from rich.console import Console
+    import time
+
+    config = Config.load(config_path)
+    config.tor.enabled = True
+    manager = TorManager(config.tor)
+    rotator = IPRotator(manager, config.tor)
+    console = Console()
+    console.print(f"[magenta]◈ rotating every {interval:.0f}s — Ctrl-C to stop[/magenta]")
+    try:
+        while True:
+            try:
+                record = rotator.rotate()
+                console.print(f"  [#] {record.ip:<16} tor={record.is_tor}")
+            except TorError as exc:
+                console.print(f"  [red]{exc}[/red]")
+            time.sleep(interval)
+    except KeyboardInterrupt:
+        console.print("\n[dim]stopped[/dim]")
+        console.print(rotator.render())
+
+
+@tor_app.command("clean")
+def tor_clean(config_path: Optional[Path] = typer.Option(None, "--config")) -> None:
+    """Stop the managed Tor instance."""
+    config = Config.load(config_path)
+    TorManager(config.tor).stop()
+    _ok("managed tor instance stopped")
+
+
+# --------------------------------------------------------------------------- #
+#  tools
+# --------------------------------------------------------------------------- #
+@tools_app.command("list")
+def tools_list(
+    category: Optional[str] = typer.Option(None, "--category",
+                                           help="recon|scan|enum|vuln|exploit|privesc|post"),
+    missing_only: bool = typer.Option(False, "--missing", help="Only show what is not installed"),
+) -> None:
+    """List supported external tools and installation status."""
+    from rich.console import Console
+    from rich.table import Table
+
+    table = Table(title="tool inventory", border_style="cyan")
+    table.add_column("tool", style="cyan", no_wrap=True)
+    table.add_column("category", style="dim")
+    table.add_column("status", no_wrap=True)
+    table.add_column("purpose")
+
+    for name, spec in sorted(registry.TOOLS.items()):
+        if category and spec.category != category:
+            continue
+        present = spec.available()
+        if missing_only and present:
+            continue
+        status = "[green]installed[/green]" if present else "[red]missing[/red]"
+        table.add_row(name, spec.category, status, spec.purpose)
+    Console().print(table)
+
+
+@tools_app.command("install-plan")
+def tools_install_plan(
+    shell: bool = typer.Option(False, "--shell", help="Emit an executable install script"),
+) -> None:
+    """Show how to install every missing tool."""
+    plan = registry.install_plan()
+    missing = registry.missing()
+    if not missing:
+        _ok("all known tools are installed")
+        return
+    if shell:
+        print("#!/usr/bin/env bash\n# RedStrike tool bootstrap — review before running\nset -e")
+        for command, names in plan.items():
+            print(f"\n# {', '.join(names)}")
+            print(command)
+        return
+    from rich.console import Console
+
+    console = Console()
+    console.print(f"[yellow]{len(missing)} tool(s) missing[/yellow]\n")
+    for command, names in sorted(plan.items(), key=lambda kv: -len(kv[1])):
+        console.print(f"[bold cyan]{', '.join(names)}[/bold cyan]\n  {command}\n")
+    no_hint = [n for n, s in missing.items() if not s.install]
+    if no_hint:
+        console.print(f"[dim]no install hint available: {', '.join(no_hint)}[/dim]")
+
+
+@tools_app.command("check")
+def tools_check() -> None:
+    """Quick environment readiness check."""
+    import shutil
+
+    from rich.console import Console
+
+    console = Console()
+    essential = ["nmap", "nuclei", "nikto", "gobuster", "sqlmap", "hydra", "dig", "whois"]
+    console.print("[bold]essential[/bold]")
+    for name in essential:
+        present = bool(shutil.which(name))
+        console.print(f"  {'[green]✔[/green]' if present else '[yellow]○[/yellow]'} {name}")
+    console.print("\n[bold]anonymisation[/bold]")
+    for name in ("tor", "torsocks", "proxychains4"):
+        present = bool(shutil.which(name))
+        console.print(f"  {'[green]✔[/green]' if present else '[yellow]○[/yellow]'} {name}")
+    console.print("\n[dim]run `redstrike tools install-plan --shell > install.sh` for the rest[/dim]")
+
+
+# --------------------------------------------------------------------------- #
+#  config
+# --------------------------------------------------------------------------- #
+@config_app.command("init")
+def config_init(
+    path: Path = typer.Option(DEFAULT_CONFIG_PATH, "--path"),
+    force: bool = typer.Option(False, "--force"),
+) -> None:
+    """Write a default configuration file."""
+    target = write_default_config(Path(path), force=force)
+    _ok(f"configuration written to {target}")
+
+
+@config_app.command("show")
+def config_show(
+    path: Optional[Path] = typer.Option(None, "--path"),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Print the effective configuration."""
+    config = Config.load(path)
+    if as_json:
+        print(json.dumps(config.as_dict(), indent=2))
+        return
+    config.raw = config.as_dict()
+    try:
+        import yaml
+
+        print(yaml.safe_dump(config.as_dict(), sort_keys=False))
+    except Exception:
+        print(json.dumps(config.as_dict(), indent=2))
+
+
+@config_app.command("torrc")
+def config_torrc(path: Optional[Path] = typer.Option(None, "--config")) -> None:
+    """Print the torrc RedStrike would use for a managed instance."""
+    config = Config.load(path)
+    print(TorManager(config.tor).torrc())
+
+
+# --------------------------------------------------------------------------- #
+#  report
+# --------------------------------------------------------------------------- #
+@report_app.command("build")
+def report_build(
+    workspace_path: Path = typer.Argument(...),
+    formats: str = typer.Option("html,md,json", "--formats"),
+    ai: bool = typer.Option(False, "--ai", help="Enable LLM narrative analysis"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Rebuild the deliverables from a saved engagement."""
+    manifest = workspace_path / "campaign.json"
+    if not manifest.exists():
+        _fail(f"{manifest} not found")
+    config = Config.load(config_path)
+    config.ai.enabled = ai
+    campaign = Campaign.from_dict(json.loads(manifest.read_text(encoding="utf-8")))
+    generator = ReportGenerator(config)
+
+    analyst_text = {}
+    if ai:
+        result = AIAnalyst(config.ai).analyse(campaign)
+        analyst_text = {
+            "executive_summary": result.executive_summary,
+            "attack_chains": result.attack_chains,
+            "remediation_plan": result.remediation_plan,
+            "detection_notes": result.detection_notes,
+            "source": result.source,
+        }
+    outputs = generator.generate(
+        campaign,
+        formats=[f.strip() for f in formats.split(",")],
+        ai=False,
+        outdir=workspace_path / "report",
+        analyst_text=analyst_text,
+    )
+    for fmt, path in outputs.items():
+        _ok(f"{fmt.upper():<4} {path}")
+
+
+@report_app.command("serve")
+def report_serve(
+    workspace_path: Path = typer.Argument(...),
+    port: int = typer.Option(8000, "--port"),
+    host: str = typer.Option("127.0.0.1", "--host"),
+) -> None:
+    """Serve the report directory over HTTP for review."""
+    import functools
+    import http.server
+    import socketserver
+
+    directory = workspace_path / "report"
+    if not directory.exists():
+        _fail(f"{directory} does not exist — build the report first")
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(directory))
+    _ok(f"serving {directory} at http://{host}:{port}")
+    with socketserver.TCPServer((host, port), handler) as httpd:
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+# --------------------------------------------------------------------------- #
+#  playbooks
+# --------------------------------------------------------------------------- #
+@app.command()
+def playbooks(
+    show: Optional[str] = typer.Option(None, "--show", help="Print a playbook in full"),
+) -> None:
+    """List scenario playbooks and built-in profiles."""
+    from rich.console import Console
+    from rich.panel import Panel
+    from rich.table import Table
+
+    console = Console()
+    if show:
+        book = playbook_registry.get(show)
+        if book is None:
+            _fail(f"unknown playbook '{show}'")
+        body = (
+            f"[bold]{book.title}[/bold]\n\n{book.description}\n\n"
+            f"[dim]phases[/dim]  {' → '.join(book.phases)}\n"
+            f"[dim]tor[/dim]     {book.tor}\n"
+            f"[dim]active[/dim]  {book.active}\n"
+            f"[dim]formats[/dim] {', '.join(book.report_formats)}\n"
+        )
+        if book.notes:
+            body += "\n[bold]operator notes[/bold]\n" + "\n".join(f"  • {n}" for n in book.notes)
+        console.print(Panel(body, title=f"playbook · {book.name}", border_style="cyan"))
+        console.print(f"[dim]run: redstrike run <target> --playbook {book.name}[/dim]")
+        return
+
+    table = Table(title="scenario playbooks", border_style="cyan")
+    table.add_column("playbook", style="cyan", no_wrap=True)
+    table.add_column("tor", justify="center")
+    table.add_column("active", justify="center")
+    table.add_column("title")
+    for name, book in playbook_registry.available().items():
+        table.add_row(
+            name,
+            "yes" if book.tor else "no",
+            "yes" if book.active else "no",
+            book.title or book.description[:60],
+        )
+    console.print(table)
+
+    profiles = Table(title="engagement profiles (--profile)", border_style="dim")
+    profiles.add_column("profile", style="cyan")
+    profiles.add_column("phases")
+    for name, phases in PROFILES.items():
+        profiles.add_row(
+            name,
+            " → ".join(PHASE_LABELS.get(p, ("--", p.value, ""))[1] for p in phases),
+        )
+    console.print(profiles)
+
+
+@app.command()
+def doctor(config_path: Optional[Path] = typer.Option(None, "--config"),
+           tor: bool = typer.Option(False, "--tor", help="Also verify Tor connectivity")) -> None:
+    """Check the environment before an engagement."""
+    import shutil
+
+    from rich.console import Console
+
+    console = Console()
+    console.print("[bold]environment[/bold]")
+    console.print(f"  python        {sys.version.split()[0]}")
+    console.print(f"  platform      {sys.platform}")
+    console.print(f"  config        {config_path or DEFAULT_CONFIG_PATH} "
+                  f"({'present' if (config_path or DEFAULT_CONFIG_PATH).exists() else 'missing'})")
+
+    required = ["requests", "jinja2", "yaml", "rich", "typer"]
+    console.print("\n[bold]python packages[/bold]")
+    for module in required:
+        try:
+            __import__(module)
+            console.print(f"  [green]✔[/green] {module}")
+        except ImportError:
+            console.print(f"  [red]✘[/red] {module} — pip install -r requirements.txt")
+
+    console.print("\n[bold]optional[/bold]")
+    for module, hint in (("weasyprint", "PDF export"), ("openai", "native OpenAI SDK")):
+        try:
+            _quiet_import(module)
+            console.print(f"  [green]✔[/green] {module} ({hint})")
+        except ImportError:
+            console.print(f"  [dim]○ {module} ({hint}) not installed[/dim]")
+        except Exception as exc:  # installed but system libraries missing
+            console.print(
+                f"  [yellow]▲[/yellow] {module} installed but unusable ({type(exc).__name__}): "
+                f"install libpango-1.0-0 / libcairo2, or use chromium for PDF"
+            )
+
+    for engine in ("chromium", "chromium-browser", "google-chrome", "wkhtmltopdf"):
+        path_engine = shutil.which(engine)
+        if path_engine:
+            console.print(f"  [green]✔[/green] {engine} → PDF fallback available")
+            break
+
+    installed = registry.available()
+    console.print(f"\n[bold]external tools[/bold]  {len(installed)}/{len(registry.TOOLS)} available")
+
+    if tor:
+        config = Config.load(config_path)
+        config.tor.enabled = True
+        result = check_tor(config)
+        if result.get("ok") and result.get("is_tor"):
+            console.print(f"\n[green]✔ Tor verified — exit IP {result['ip']}[/green]")
+        else:
+            console.print(f"\n[yellow]▲ Tor not verified: {result.get('error', 'IsTor=false')}[/yellow]")
+
+
+if __name__ == "__main__":  # pragma: no cover
+    app()

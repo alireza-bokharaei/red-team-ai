@@ -1,0 +1,109 @@
+# Architecture
+
+## Layers
+
+```
+                    ┌──────────────────────────────────────────┐
+                    │                  cli.py                  │
+                    │  run · resume · list · show · tor · tools │
+                    └────────────────────┬─────────────────────┘
+                                         │
+                    ┌────────────────────▼─────────────────────┐
+                    │             orchestrator.py              │
+                    │  profiles · phase registry · workspace   │
+                    └────────────────────┬─────────────────────┘
+                                         │  builds Context
+        ┌────────────────────────────────▼────────────────────────────────┐
+        │                              core.py                            │
+        │   Context (campaign, scope, runner, http, intel, tor, console)   │
+        │   PhaseAgent (timing, status, error isolation, persistence)      │
+        └───────┬───────────────┬──────────────┬──────────────┬───────────┘
+                │               │              │              │
+        ┌───────▼──────┐ ┌──────▼─────┐ ┌──────▼──────┐ ┌─────▼──────┐
+        │   phases/    │ │   tools/   │ │   intel/    │ │    tor/    │
+        │ 10 agents    │ │ registry   │ │ cvss        │ │ controller │
+        │              │ │ runner     │ │ feeds       │ │ manager    │
+        │              │ │ http       │ │             │ │ rotator    │
+        └───────┬──────┘ └──────┬─────┘ └─────────────┘ └────────────┘
+                │               │
+        ┌───────▼───────────────▼──────────────────────────────────────┐
+        │  models.py (Campaign · Finding · Host · Port)                 │
+        │  scope.py  (authorisation + scope gate)                       │
+        │  workspace.py (directories · audit log · state)               │
+        └──────────────────────┬───────────────────────────────────────┘
+                               │
+                    ┌──────────▼───────────┐
+                    │      report/         │
+                    │ generator · templates│
+                    │ markdown · assets    │
+                    └──────────────────────┘
+```
+
+## Data flow of one engagement
+
+1. **CLI** parses flags, loads config, applies playbook overrides.
+2. **ScopeGuard** validates the target; the authorisation gate runs if any active phase is
+   scheduled and `--dry-run` is not set.
+3. **Orchestrator** creates the `Campaign` and a timestamped `Workspace`, starts Tor if enabled,
+   verifies `IsTor=true`, then builds the shared `Context`.
+4. Each **PhaseAgent** runs in registry order. It reads `Context` (subdomains, live hosts, URLs,
+   credentials discovered so far) and writes findings back into the same `Campaign`.
+5. After every phase the campaign is serialised to `campaign.json` and an entry is appended to
+   `audit.log` — an interruption never loses more than one phase.
+6. **ReportingAgent** asks the analyst (LLM or offline) for narrative, then renders all formats.
+7. **RemediationAgent** buckets findings into time windows with control mappings.
+
+## Key invariants
+
+| Invariant | Where enforced | Why |
+|---|---|---|
+| No packet leaves scope | `ScopeGuard.check()` called by every network phase | Legal safety, prevents `/24` accidents |
+| No shell interpolation | `Runner.run()` takes argv lists, `shell=False` | Target strings cannot inject commands |
+| No unproxied HTTP | `HTTPClient` is the only web entry point | Tor cannot be bypassed by accident |
+| Phase failure ≠ engagement failure | `PhaseAgent.run()` try/except | One broken tool must not lose the whole run |
+| Findings always carry severity + vector | `Finding.__post_init__`, phase helpers | Report credibility, reproducible scores |
+| State survives interruption | `workspace.save_campaign()` in `finally` | `--resume` works from any point |
+| Dry-run never executes | `Runner.run()` short-circuits on `dry_run` | Safe rehearsal of full profiles |
+
+## Extension points
+
+**Add a phase**
+
+```python
+# redstrike/phases/my_phase.py
+from ..core import PhaseAgent
+from ..models import Phase
+
+class MyAgent(PhaseAgent):
+    phase = Phase.ENUMERATION          # reuse an existing phase slot
+    key = "03"
+    title = "My Checks"
+    active = True
+
+    def execute(self) -> None:
+        self.finding(
+            title="Something notable",
+            severity="medium",
+            phase=self.phase,
+            description="...", remediation="...",
+            cvss_score=5.3, tool="my-check",
+        )
+```
+
+Register it in `orchestrator.AGENT_REGISTRY`.
+
+**Add a tool** — one entry in `tools/registry.py` (binary, category, purpose, install hint), then
+call `self.run_tool([...], purpose=...)` from any phase. It inherits Tor, logging and dry-run
+automatically.
+
+**Add a playbook** — drop a YAML file in `redstrike/playbooks/`; it is discovered at runtime.
+
+**Swap the analyst** — anything exposing `analyse(campaign) -> AnalystResult` works; the CLI and
+report generator only depend on that interface.
+
+## Why some features are absent
+
+Weaponised exploits, anti-forensics and implants are intentionally out of scope — see the table
+in the README. A red-team framework that a professional can actually use in a client
+environment must be predictable, reversible and defensible in a report. That constraint shapes
+every phase in this repository.
