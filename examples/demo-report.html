@@ -193,6 +193,36 @@
   .bridge-k { font-family: var(--mono); font-size: 10px; letter-spacing: .12em;
     text-transform: uppercase; color: #3fb950; margin-bottom: 8px; }
   .bridge-panel ul { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--ink-dim); }
+  .heat { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 10px; margin: 22px 0 16px; }
+  .heat-cell { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 14px; }
+  .heat-cell.band-strong { border-left: 3px solid #b3123f; }
+  .heat-cell.band-moderate { border-left: 3px solid #d6a400; }
+  .heat-cell.band-thin { border-left: 3px solid #2f7ed8; }
+  .heat-cell.band-blind { border-left: 3px solid #2a3444; }
+  .heat-cell.band-na { border-left: 3px solid #2a3444; opacity: .55; }
+  .heat-title { font-size: 12.5px; font-weight: 600; margin-bottom: 8px; }
+  .heat-bar { height: 4px; background: #1d2534; border-radius: 2px; overflow: hidden; }
+  .heat-bar span { display: block; height: 100%; background: linear-gradient(90deg,#2f7ed8,#b3123f); }
+  .heat-meta { display: flex; justify-content: space-between; align-items: baseline;
+    margin-top: 7px; }
+  .heat-score { font-family: var(--mono); font-size: 13px; color: var(--ink); }
+  .heat-status { font-family: var(--mono); font-size: 9.5px; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--ink-faint); }
+  .heat-techs { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .heat-techs code { font-family: var(--mono); font-size: 9.5px; color: var(--ink-faint);
+    background: rgba(255,255,255,.04); padding: 1px 5px; border-radius: 3px; }
+  .axis { display: flex; flex-wrap: wrap; gap: 18px; font-size: 11.5px;
+    color: var(--ink-faint); margin-bottom: 16px; }
+  .axis-item { display: flex; align-items: center; gap: 6px; }
+  .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .sw.band-strong { background: #b3123f; } .sw.band-moderate { background: #d6a400; }
+  .sw.band-thin { background: #2f7ed8; } .sw.band-blind { background: #2a3444; }
+  .sw.band-na { background: #2a3444; opacity: .5; }
+  .gap-note { background: rgba(214,164,0,.05); border: 1px solid rgba(214,164,0,.22);
+    border-radius: 8px; padding: 14px 18px; font-size: 13.5px; color: var(--ink-dim);
+    line-height: 1.6; }
   .headline { margin-top: 28px; background: var(--panel); border: 1px solid var(--line);
     border-radius: 10px; padding: 20px 24px; }
   .headline-k { font-family: var(--mono); font-size: 10px; letter-spacing: .14em;
@@ -322,8 +352,8 @@
       </div>
       <div class="sig">
         <div>OPERATOR <b>operator</b></div>
-        <div>GENERATED <b>2026-12-11 22:52 UTC</b></div>
-        <div>REPORT ID <b>RS-DC79A070DE00</b></div>
+        <div>GENERATED <b>2026-12-11 23:00 UTC</b></div>
+        <div>REPORT ID <b>RS-D68FD9F3FDCF</b></div>
       </div>
     </div>
   </div>
@@ -1198,6 +1228,148 @@ vpn-old.acme-corp.example</pre>
     </div>
   </section>
 
+  <!-- ======================= 05b ATT&CK COVERAGE ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05b</span>
+      <h2>ATT&amp;CK Coverage</h2>
+      <span class="sub">what was tested<br>and what was not</span>
+    </div>
+
+    <p class="lede">ATT&CK coverage 39/100 across 12 applicable tactics: 4 exercised with findings, 3 exercised and held, 5 never tested.</p>
+
+    <div class="heat">
+      <div class="heat-cell band-strong" title="4 finding(s) across 3 technique(s). Exercised by 2 phase(s).">
+        <div class="heat-title">Reconnaissance</div>
+        <div class="heat-bar"><span style="width: 100%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">100</span>
+          <span class="heat-status">tested</span>
+        </div>
+        <div class="heat-techs"><code>T1590</code><code>T1592</code><code>T1593</code></div>
+      </div>
+      <div class="heat-cell band-blind" title="Out of scope for a network assessment: this tactic happens on attacker infrastructure or requires wielding destructive capability.">
+        <div class="heat-title">Resource Development</div>
+        <div class="heat-bar"><span style="width: 0%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">0</span>
+          <span class="heat-status">not-applicable</span>
+        </div>
+      </div>
+      <div class="heat-cell band-strong" title="5 finding(s) across 3 technique(s). Exercised by 2 phase(s).">
+        <div class="heat-title">Initial Access</div>
+        <div class="heat-bar"><span style="width: 100%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">100</span>
+          <span class="heat-status">tested</span>
+        </div>
+        <div class="heat-techs"><code>T1078</code><code>T1133</code><code>T1190</code></div>
+      </div>
+      <div class="heat-cell band-strong" title="1 finding(s) across 1 technique(s). Exercised by 1 phase(s).">
+        <div class="heat-title">Execution</div>
+        <div class="heat-bar"><span style="width: 75%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">75</span>
+          <span class="heat-status">tested</span>
+        </div>
+        <div class="heat-techs"><code>T1059</code></div>
+      </div>
+      <div class="heat-cell band-blind" title="No phase and no finding touched this tactic. Treat the absence of findings here as a gap in the assessment, not a clean result.">
+        <div class="heat-title">Persistence</div>
+        <div class="heat-bar"><span style="width: 0%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">0</span>
+          <span class="heat-status">blind</span>
+        </div>
+      </div>
+      <div class="heat-cell band-blind" title="No phase and no finding touched this tactic. Treat the absence of findings here as a gap in the assessment, not a clean result.">
+        <div class="heat-title">Privilege Escalation</div>
+        <div class="heat-bar"><span style="width: 0%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">0</span>
+          <span class="heat-status">blind</span>
+        </div>
+      </div>
+      <div class="heat-cell band-blind" title="No phase and no finding touched this tactic. Treat the absence of findings here as a gap in the assessment, not a clean result.">
+        <div class="heat-title">Defense Evasion</div>
+        <div class="heat-bar"><span style="width: 0%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">0</span>
+          <span class="heat-status">blind</span>
+        </div>
+      </div>
+      <div class="heat-cell band-thin" title="1 phase(s) exercised this tactic and it held. Coverage exists, but no finding proves a technique here.">
+        <div class="heat-title">Credential Access</div>
+        <div class="heat-bar"><span style="width: 35%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">35</span>
+          <span class="heat-status">partial</span>
+        </div>
+      </div>
+      <div class="heat-cell band-strong" title="2 finding(s) across 2 technique(s). Exercised by 2 phase(s).">
+        <div class="heat-title">Discovery</div>
+        <div class="heat-bar"><span style="width: 90%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">90</span>
+          <span class="heat-status">tested</span>
+        </div>
+        <div class="heat-techs"><code>T1018</code><code>T1083</code></div>
+      </div>
+      <div class="heat-cell band-thin" title="1 phase(s) exercised this tactic and it held. Coverage exists, but no finding proves a technique here.">
+        <div class="heat-title">Lateral Movement</div>
+        <div class="heat-bar"><span style="width: 35%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">35</span>
+          <span class="heat-status">partial</span>
+        </div>
+      </div>
+      <div class="heat-cell band-thin" title="1 phase(s) exercised this tactic and it held. Coverage exists, but no finding proves a technique here.">
+        <div class="heat-title">Collection</div>
+        <div class="heat-bar"><span style="width: 35%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">35</span>
+          <span class="heat-status">partial</span>
+        </div>
+      </div>
+      <div class="heat-cell band-blind" title="No phase and no finding touched this tactic. Treat the absence of findings here as a gap in the assessment, not a clean result.">
+        <div class="heat-title">Command and Control</div>
+        <div class="heat-bar"><span style="width: 0%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">0</span>
+          <span class="heat-status">blind</span>
+        </div>
+      </div>
+      <div class="heat-cell band-blind" title="No phase and no finding touched this tactic. Treat the absence of findings here as a gap in the assessment, not a clean result.">
+        <div class="heat-title">Exfiltration</div>
+        <div class="heat-bar"><span style="width: 0%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">0</span>
+          <span class="heat-status">blind</span>
+        </div>
+      </div>
+      <div class="heat-cell band-blind" title="Out of scope for a network assessment: this tactic happens on attacker infrastructure or requires wielding destructive capability.">
+        <div class="heat-title">Impact</div>
+        <div class="heat-bar"><span style="width: 0%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">0</span>
+          <span class="heat-status">not-applicable</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="axis">
+      <span class="axis-item"><i class="sw band-strong"></i> exercised, findings recorded</span>
+      <span class="axis-item"><i class="sw band-moderate"></i> exercised and held</span>
+      <span class="axis-item"><i class="sw band-thin"></i> touched only</span>
+      <span class="axis-item"><i class="sw band-blind"></i> not tested</span>
+      <span class="axis-item"><i class="sw band-na"></i> out of scope</span>
+    </div>
+
+    <div class="gap-note">
+      <strong>How to read this.</strong> 5 tactic(s) were not exercised by this engagement: Persistence, Privilege Escalation, Defense Evasion, Command and Control, Exfiltration. If that coverage matters, say so in the next scope — an untested tactic is an unknown, not a pass.
+    </div>
+  </section>
+
   <!-- ======================= 06 REMEDIATION ROADMAP ======================= -->
   <section class="block">
     <div class="sec-head">
@@ -1497,14 +1669,14 @@ vpn-old.acme-corp.example</pre>
       </p>
       <p style="margin: 12px 0 0; font-size: 12.5px; color: var(--ink-faint);">
         Analysis source: offline-analyst+skills-pack · Framework: RedStrike 2.0 · Report ID:
-        RS-DC79A070DE00
+        RS-D68FD9F3FDCF
       </p>
     </div>
   </section>
 
   <footer>
     <div>RedStrike Security · CONFIDENTIAL</div>
-    <div>acme-corp.example · 2026-12-11 22:52 UTC</div>
+    <div>acme-corp.example · 2026-12-11 23:00 UTC</div>
   </footer>
 </div>
 

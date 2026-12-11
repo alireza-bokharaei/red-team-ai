@@ -135,6 +135,28 @@ configuration, toolchain and workspaces. The manifest records a SHA-256 for ever
 `verify` can detect corruption years later; credentials are redacted unless explicitly opted
 in; restore is non-destructive and path-traversal guarded.
 
+## Coverage measurement and durable execution (v2.5)
+
+```
+campaign ──► intel/attack.py ──► 14 tactics × status × score ──► heat map + gap note
+                  │
+                  └── techniques_for(finding) → T-ids → detection + control
+
+queue.add() ──► jobs/<id>.json ──► claim() ──► execute ──► finish()
+                    ▲                  │
+                    │                  └─ heartbeat; a dead worker's job is requeued
+                    └── .pacing.json: one token bucket per host, survives restarts
+```
+
+Three rules, each chosen because the naive version is subtly dishonest:
+
+1. **Coverage needs evidence, not a phase name.** A phase running marks a tactic `partial`;
+   only a finding marks it `tested`. That is why the score is not flattering.
+2. **Blind spots are reported as findings about the assessment.** An untested tactic is an
+   unknown. Presenting it as "no findings" is how reports mislead the people who paid for them.
+3. **Resume is a filesystem property, not a feature.** Atomic per-job files plus heartbeat
+   detection mean the worst case is one re-run phase, never a lost campaign.
+
 ## Key invariants
 
 | Invariant | Where enforced | Why |

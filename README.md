@@ -256,6 +256,60 @@ Two decisions that keep it honest:
 `report build` picks up the latest run automatically and adds a **Retest Results** section with
 the before/after evidence.
 
+## ATT&CK coverage — measured, not claimed
+
+```bash
+redstrike attack engagements/acme-20260112-101500
+```
+
+Fourteen tactics, scored on what this engagement actually exercised against this target:
+
+| Status | Meaning |
+|---|---|
+| `tested` | a phase ran *and* a finding proves a technique in this tactic |
+| `partial` | a phase exercised it and it held — coverage exists, no finding proves it |
+| `blind` | nothing touched it. **A gap in the assessment, not a clean result** |
+| `not-applicable` | out of scope for a network assessment (e.g. resource development) |
+
+The report shows this as a heat map plus a line the client can act on: *"5 tactics were not
+exercised by this engagement: Persistence, Privilege Escalation, Defense Evasion, Command and
+Control, Exfiltration. If that coverage matters, say so in the next scope — an untested tactic
+is an unknown, not a pass."*
+
+The technique catalogue is ~40 curated techniques a network assessment can actually observe,
+each mapped to detection and control, rather than a claim of full coverage over 600.
+
+## Unattended runs: durable queue with per-host pacing
+
+The swarm is in-memory. `redstrike queue` is the durable version — the plan lives on disk, so
+a Ctrl-C, a dropped SSH session or an OOM kill costs you one phase, not the campaign.
+
+```bash
+redstrike queue add acme.com beta.com --profile standard --priority 10
+redstrike queue add --file targets.txt -p quick
+redstrike queue run --i-have-authorization --limit 20
+redstrike queue list
+redstrike queue retry <job-id> | cancel <job-id> | prune --keep 100
+```
+
+| Guarantee | How |
+|---|---|
+| **Resume after a crash** | every state change is an atomic `os.replace` of a job file; a `running` job whose worker heartbeat expired (or whose PID is dead) is requeued automatically |
+| **No job lost** | a failure retries up to `max_retries`, then lands in `failed` and is reported — never silently dropped |
+| **Per-host pacing** | a token bucket per host, persisted in `.pacing.json`, so resuming does not re-hammer a host that just rate-limited you |
+| **Adaptive backoff** | the HTTP client learns from `429`/`503` (honouring `Retry-After`), backs off exponentially per host, and forgives on a clean response |
+| **One failing job doesn't stop the run** | each job is isolated; the queue keeps draining and reports a tally |
+
+Tuning lives in config:
+
+```yaml
+runtime:
+  burst: 60               # token bucket capacity per host
+  rate_limit: 0.0         # seconds between requests (per client)
+  max_retries: 3
+  heartbeat_timeout: 300  # seconds before a dead worker's job is requeued
+```
+
 ## Reports people actually read
 
 The output is written, not dumped. Every finding is rendered through a humanising layer
@@ -632,10 +686,11 @@ redstrike/
 ├── tools/              registry.py (55+ tools) · runner.py (safe exec) · http.py (proxied client)
 ├── intel/              cvss.py (CVSS 3.1 calculator) · feeds.py (CVE cache + offline KB)
 ├── ai/                 analyst.py (LLM + offline) · backend.py (local models) · skills.py
-├── intel/              cvss.py · feeds.py · scanners.py · chains.py · codereview.py
+├── intel/              cvss.py · feeds.py · scanners.py · chains.py · codereview.py · attack.py
 ├── swarm.py            parallel + multi-terminal orchestration
 ├── retest.py           baseline → check → diff (proves a fix)
 ├── backup.py           full archive: config, env, toolchain, workspaces
+├── queue.py            durable job queue, per-host token buckets, crash resume
 ├── dashboard/          app.py (stdlib HTTP) · state.py · static/index.html
 ├── validation/         payloads.py (labelled artefacts) · server.py (TTL C2 listener)
 ├── report/             generator.py · voice.py (humanised prose) · bugbounty.py · templates/
@@ -695,7 +750,7 @@ pip install -e ".[dev]"
 pytest -q          # 100% offline: no packets leave the machine
 ```
 
-176 tests, all offline. Coverage includes scope enforcement, the authorisation gate, CVSS 3.1
+216 tests, all offline. Coverage includes scope enforcement, the authorisation gate, CVSS 3.1
 scoring against known vectors, the Tor control protocol (parsers, torrc, rotation logic), tool
 execution and dry-run semantics, report rendering in all formats, XSS-safety of the Markdown
 renderer, all ten scanner export parsers, dashboard API + path-traversal and token enforcement,

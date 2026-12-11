@@ -44,6 +44,47 @@ class HTTPClient:
         self._requests_since_rotation = 0
         self.history: List[Dict[str, Any]] = []
         self.dry_run = config.runtime.dry_run
+        # Adaptive pacing: a host that answers 429/503 slows *that host* down, not the run.
+        # Populated by attach_pacing() when the caller has a queue-level RateLimiter, so
+        # batch runs share one view of which hosts are currently angry.
+        self.limiter = None
+        self._strikes: Dict[str, int] = {}
+        self._host_backoff: Dict[str, float] = {}
+        self.status_counts: Dict[int, int] = {}
+
+    # ------------------------------------------------------------------ #
+    def attach_pacing(self, limiter) -> None:
+        """Share a queue RateLimiter so pacing survives sweeps across many targets."""
+        self.limiter = limiter
+
+    def _host_of(self, url: str) -> str:
+        from ..utils import bare_host
+
+        return bare_host(url)
+
+    def _respect_backoff(self, host: str) -> None:
+        """Honour a server's Retry-After before spending another request on that host."""
+        delay = self._host_backoff.get(host, 0.0) - time.time()
+        if delay > 0:
+            time.sleep(min(delay, 60.0))
+        if self.limiter is not None:
+            self.limiter.acquire(host, max_wait=30.0)
+
+    def _note_status(self, url: str, status: int) -> None:
+        """Learn from 429/503: back off exponentially, and remember it between runs."""
+        self.status_counts[status] = self.status_counts.get(status, 0) + 1
+        if status not in (429, 503, 420):
+            return
+        host = self._host_of(url)
+        strikes = self._strikes.get(host, 0) + 1
+        self._strikes[host] = strikes
+        delay = min(300.0, 5.0 * (2 ** (strikes - 1)))
+        self._host_backoff[host] = time.time() + delay
+        if self.limiter is not None:
+            self.limiter.penalise(host, delay)
+        if self.workspace is not None:
+            self.workspace.audit("http_rate_limited", host=host, status=status,
+                                 backoff_seconds=round(delay, 1))
 
     # ------------------------------------------------------------------ #
     def _maybe_rotate(self) -> None:
@@ -83,6 +124,7 @@ class HTTPClient:
             return None
 
         self._maybe_rotate()
+        self._respect_backoff(self._host_of(url))
         self._rate_limit()
         timeout = timeout or min(self.config.runtime.timeout, 30)
         last_error: Optional[Exception] = None
@@ -106,6 +148,19 @@ class HTTPClient:
                         "at": time.time(),
                     }
                 )
+                self._note_status(url, response.status_code)
+                if response.status_code in (429, 503) and attempt < retries:
+                    retry_after = response.headers.get("Retry-After", "")
+                    wait = None
+                    if retry_after.isdigit():
+                        wait = min(float(retry_after), 120.0)
+                    time.sleep(wait if wait is not None else min(30.0, 2.0 * (attempt + 1)))
+                    continue
+                if response.status_code not in (429, 503):
+                    # A clean response forgives one strike, so recovery is possible.
+                    self._strikes.pop(self._host_of(url), None)
+                    if self.limiter is not None:
+                        self.limiter.reward(self._host_of(url))
                 return response
             except requests.RequestException as exc:
                 last_error = exc

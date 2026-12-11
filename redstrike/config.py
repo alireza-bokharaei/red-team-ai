@@ -55,6 +55,9 @@ class ScopeConfig:
 class RuntimeConfig:
     workspace: str = "engagements"
     rate_limit: float = 0.0          # seconds between requests
+    burst: int = 60                  # token bucket capacity per host in the job queue
+    max_retries: int = 3             # attempts before a queued job is marked failed
+    heartbeat_timeout: int = 300     # seconds before an abandoned job is requeued
     timeout: int = 300
     threads: int = 10
     dry_run: bool = False

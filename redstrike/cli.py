@@ -909,6 +909,237 @@ def backup_restore(
         _note(step)
 
 
+# --------------------------------------------------------------------------- #
+#  queue — durable batch runs
+# --------------------------------------------------------------------------- #
+queue_app = typer.Typer(no_args_is_help=True, help="Durable job queue with per-host pacing.")
+app.add_typer(queue_app, name="queue")
+
+
+def _queue(config_path: Optional[Path] = None) -> "object":
+    from .queue import JobQueue
+
+    config = Config.load(config_path)
+    root = Path(config.runtime.workspace) / ".queue"
+    return JobQueue(
+        root,
+        capacity=float(getattr(config.runtime, "burst", 60) or 60),
+        refill_per_second=float(getattr(config.runtime, "rate_limit", 0) or 1) or 1.0,
+    )
+
+
+@queue_app.command("add")
+def queue_add(
+    targets: List[str] = typer.Argument(..., help="One or more targets"),
+    profile: str = typer.Option("standard", "--profile", "-p"),
+    phases: Optional[str] = typer.Option(None, "--phases", help="Comma-separated phase names"),
+    priority: int = typer.Option(100, "--priority", "-P", help="Lower runs first"),
+    from_file: Optional[Path] = typer.Option(None, "--file", help="Read targets from a file"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Queue engagements for unattended, resumable execution."""
+    queue = _queue(config_path)
+    listed = list(targets)
+    if from_file:
+        listed.extend(
+            line.strip() for line in from_file.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        )
+    phase_list = [p.strip() for p in phases.split(",")] if phases else []
+    added = 0
+    for target in listed:
+        job = queue.add(target, profile=profile, phases=phase_list, priority=priority)
+        _ok(f"{job.id}  {target}")
+        added += 1
+    _note(f"{added} job(s) queued · run them with `redstrike queue run`")
+
+
+@queue_app.command("list")
+def queue_list(
+    state: Optional[str] = typer.Option(None, "--state", help="queued|running|done|failed|cancelled"),
+    json_out: bool = typer.Option(False, "--json"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Show the queue."""
+    from rich.console import Console
+    from rich.table import Table
+
+    queue = _queue(config_path)
+    jobs = [job for job in queue.jobs() if state is None or job.state == state]
+    jobs.sort(key=lambda j: (j.priority, j.created))
+    counts = queue.counts()
+
+    if json_out:
+        print(json.dumps({"counts": counts, "jobs": [j.to_dict() for j in jobs],
+                          "pacing": queue.limiter.snapshot()}, indent=2))
+        return
+
+    console = Console()
+    if not jobs:
+        _note("queue is empty")
+    else:
+        table = Table(box=None, show_header=True, header_style="bold", padding=(0, 2))
+        table.add_column("job", style="dim")
+        table.add_column("target")
+        table.add_column("profile")
+        table.add_column("state")
+        table.add_column("try", justify="right")
+        table.add_column("note")
+        colours = {"done": "green", "failed": "bold red", "running": "cyan",
+                   "queued": "white", "cancelled": "dim"}
+        for job in jobs:
+            note = job.error or (job.notes[-1] if job.notes else "")
+            table.add_row(job.id, job.target, job.profile,
+                          f"[{colours.get(job.state, 'white')}]{job.state}[/]",
+                          f"{job.attempts}/{job.max_attempts}", note[:40])
+        console.print(table)
+    console.print(
+        f"  [dim]queued {counts.get('queued', 0)} · running {counts.get('running', 0)} · "
+        f"done {counts.get('done', 0)} · failed {counts.get('failed', 0)} · "
+        f"cancelled {counts.get('cancelled', 0)}[/dim]"
+    )
+    pacing = queue.limiter.snapshot()
+    cooling = {h: v for h, v in pacing.items() if v["cooldown_seconds"] > 0}
+    if cooling:
+        for host, info in cooling.items():
+            _warn(f"{host} cooling down for {info['cooldown_seconds']}s "
+                  f"({info['strikes']} rate-limit responses)")
+
+
+@queue_app.command("run")
+def queue_run(
+    limit: Optional[int] = typer.Option(None, "--limit", help="Stop after N jobs"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Execute without touching targets"),
+    no_tor: bool = typer.Option(False, "--no-tor"),
+    authorization_ref: str = typer.Option("", "--authorization-ref"),
+    authorized: bool = typer.Option(False, "--i-have-authorization"),
+    verbose: bool = typer.Option(False, "--verbose"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Drain the queue. Safe to stop and restart: state lives on disk."""
+    from rich.console import Console
+
+    from .orchestrator import Orchestrator
+    from .queue import JOB_DONE, JOB_FAILED
+
+    if not authorized:
+        _fail("active operations require --i-have-authorization")
+    config = Config.load(config_path)
+    if dry_run:
+        config.runtime.dry_run = True
+    queue = _queue(config_path)
+    console = Console()
+
+    def execute(job):
+        orchestrator = Orchestrator(
+            config, job.target,
+            profile=job.profile,
+            phases=job.phases or None,
+            authorization_ref=job.options.get("authorization_ref", authorization_ref),
+            verbose=verbose, quiet=True,
+            use_tor=False if no_tor else None,
+        )
+        campaign = orchestrator.run()
+        workspace = str(orchestrator.workspace.path) if orchestrator.workspace else ""
+        queue.heartbeat(job.id)
+        console.print(
+            f"  [dim]{job.target}: {len(campaign.findings)} finding(s), "
+            f"risk {campaign.risk_score}[/dim]"
+        )
+        return workspace
+
+    with console.status("draining the queue…"):
+        tally = queue.run_until_empty(
+            execute, max_jobs=limit, sleep_when_empty=30.0,
+            on_event=lambda msg: console.print(f"  [dim]{msg}[/dim]"),
+        )
+    console.print()
+    _ok(f"{tally[JOB_DONE]} job(s) completed")
+    if tally[JOB_FAILED]:
+        _warn(f"{tally[JOB_FAILED]} job(s) failed after their retries — see `redstrike queue list`")
+    _note("resume any time with `redstrike queue run`; state is on disk")
+
+
+@queue_app.command("retry")
+def queue_retry(
+    job_id: str = typer.Argument(...),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Put a failed or cancelled job back in the queue."""
+    job = _queue(config_path).retry(job_id)
+    if job is None:
+        _fail(f"no job {job_id}")
+    _ok(f"{job.id} queued again")
+
+
+@queue_app.command("cancel")
+def queue_cancel(
+    job_id: str = typer.Argument(...),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Cancel a queued or running job."""
+    job = _queue(config_path).cancel(job_id)
+    if job is None:
+        _fail(f"no job {job_id}")
+    _ok(f"{job.id} cancelled")
+
+
+@queue_app.command("prune")
+def queue_prune(
+    keep: int = typer.Option(200, "--keep", help="Finished jobs to retain"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Delete old finished jobs."""
+    removed = _queue(config_path).prune(keep_done=keep)
+    _ok(f"{removed} job file(s) removed")
+
+
+@app.command("attack")
+def attack_coverage(
+    workspace_path: Path = typer.Argument(...),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Show MITRE ATT&CK coverage: tested tactics, blind spots, mapped techniques."""
+    from rich.console import Console
+    from rich.table import Table
+
+    from .intel import attack as attack_engine
+
+    manifest = workspace_path / "campaign.json"
+    if not manifest.exists():
+        _fail(f"{manifest} not found")
+    campaign = Campaign.from_dict(json.loads(manifest.read_text(encoding="utf-8")))
+    summary = attack_engine.for_report(campaign)
+
+    if json_out:
+        print(json.dumps(summary, indent=2))
+        return
+
+    console = Console()
+    table = Table(title="ATT&CK coverage", border_style="cyan", header_style="bold")
+    table.add_column("tactic", width=24)
+    table.add_column("bar", width=18)
+    table.add_column("score", justify="right", width=6)
+    table.add_column("status", width=15)
+    table.add_column("techniques", overflow="fold")
+    colours = {"strong": "bold red", "moderate": "yellow", "thin": "cyan", "blind": "dim"}
+    for row in summary["tactics"]:
+        filled = int(row["score"] / 5)
+        bar = "█" * filled + "[dim]" + "·" * (20 - filled) + "[/dim]"
+        table.add_row(
+            row["title"], bar, str(row["score"]),
+            f"[{colours.get(row['band'], 'white')}]{row['status']}[/]",
+            ", ".join(row["techniques"]) or "—",
+        )
+    console.print()
+    console.print(table)
+    console.print()
+    _ok(summary["headline"])
+    if summary["blind_tactics"]:
+        _warn("not tested: " + ", ".join(summary["blind_tactics"]))
+    _note(summary["gap_note"])
+
+
 @app.command("code")
 def code_review(
     repo_path: Path = typer.Argument(..., help="Directory (or single file) to review"),

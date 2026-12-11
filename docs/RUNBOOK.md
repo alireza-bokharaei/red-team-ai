@@ -402,3 +402,59 @@ redstrike backup restore <archive> --to /srv/recovery --only config,workspaces
 Never restore with `--overwrite` on a live host unless you have already copied the current
 state somewhere else. The default keeps existing files precisely so that "recover" never
 means "replace the evidence".
+
+---
+
+## Running unattended at scale
+
+### The first rule: pace per host, not per run
+
+A hundred targets on a schedule will trip WAFs if you let the queue run flat out. The token
+bucket exists so that does not happen by accident:
+
+```yaml
+runtime:
+  burst: 60              # how many requests a host can absorb back-to-back
+  rate_limit: 0.15       # sustained seconds between requests per client
+```
+
+Start conservative. A host that returns `429` is telling you it noticed, and the client will
+ask about it. The HTTP client honours `Retry-After` and backs off exponentially per host;
+`redstrike queue list` shows any host currently cooling down.
+
+### Resuming honestly
+
+```bash
+redstrike queue run --limit 50     # stop after 50 jobs
+# … something dies, or you stop it …
+redstrike queue list --state running
+redstrike queue run                # the dead worker's job is requeued and finished
+```
+
+A job that claims to be running while its worker is gone is the classic bug in this kind of
+tool. Two checks catch it: the heartbeat timestamp and the worker PID, both in the job file.
+
+### When a job exhausts its retries
+
+It lands in `failed` with the last error and every attempt noted. Do not delete it — read the
+error first:
+
+- `TorError` → the circuit died mid-run; retry with `--no-tor` or restart Tor
+- `ScopeViolation` → the target drifted out of the allowlist; that is a scope conversation
+- `AuthorizationError` → the engagement reference is missing; that is a paperwork conversation
+
+`redstrike queue retry <id>` puts it back.
+
+### Reading the ATT&CK gap after a batch
+
+Run the batch, then look at coverage per engagement. Patterns show up fast:
+
+- **Persistence blind everywhere** → you are not testing persistence at all; either scope it
+  in, or say so plainly in every report
+- **Credential Access partial but never tested** → you are finding credentials without using
+  them; that is defensible, but the client should hear the distinction
+- **Lateral Movement blind** → normal for an external assessment, and worth stating so nobody
+  reads the empty tactic as a pass
+
+The number that matters is not the score. It is the sentence the client can repeat to their
+board: *"we covered seven of twelve applicable tactics, and here is what we did not look at."*
