@@ -113,6 +113,12 @@ class Orchestrator:
         verbose: bool = False,
         quiet: bool = False,
         use_tor: Optional[bool] = None,
+        scanner_imports: Optional[List[Path]] = None,
+        dashboard=None,
+        parallel: bool = False,
+        max_workers: int = 4,
+        backend: str = "thread",
+        on_event=None,
     ) -> None:
         self.config = config
         if use_tor is not None:
@@ -129,6 +135,12 @@ class Orchestrator:
         self.rotator: Optional[IPRotator] = None
         self.workspace: Optional[Workspace] = None
         self.ctx: Optional[Context] = None
+        self.scanner_imports = [Path(p) for p in (scanner_imports or [])]
+        self.dashboard = dashboard
+        self.parallel = parallel
+        self.max_workers = max_workers
+        self.backend = backend
+        self.on_event = on_event
 
     # ------------------------------------------------------------------ #
     def _prepare(self, campaign: Optional[Campaign] = None) -> Context:
@@ -208,6 +220,10 @@ class Orchestrator:
         started = time.time()
 
         self._banner(plan)
+
+        if self.parallel and len(plan) > 1:
+            return self._run_parallel(ctx, plan)
+
         for phase in plan:
             agent_cls = AGENT_REGISTRY.get(phase)
             if agent_cls is None:
@@ -222,9 +238,16 @@ class Orchestrator:
             except ScopeViolation as exc:
                 self.console.fail(str(exc))
                 break
-            # light artefacts help later phases without re-scanning
-            if phase is Phase.REPORTING and ctx.config.report.formats:
-                pass
+            if phase is Phase.VULN_ANALYSIS and self.scanner_imports:
+                from .phases.scanner_import import cross_reference, import_scans
+
+                summary = import_scans(ctx, self.scanner_imports)
+                ctx.artifacts["scanner_import"] = summary
+                if self.workspace:
+                    self.workspace.write_json(
+                        "vulnerability_analysis", "scanner-import.json", summary
+                    )
+                cross_reference(ctx)
 
         if self.rotator:
             ctx.campaign.metadata["tor"] = {
@@ -238,6 +261,68 @@ class Orchestrator:
             self.workspace.save_campaign(ctx.campaign)
             self.workspace.audit("campaign_end", duration=round(time.time() - started, 1),
                                  findings=len(ctx.campaign.findings))
+        return ctx.campaign
+
+    def _run_parallel(self, ctx, plan: List[Phase]) -> Campaign:
+        """Execute phases in dependency stages, several at a time."""
+        from .swarm import Swarm
+
+        started = time.time()
+        agents = {}
+        for phase in plan:
+            agent_cls = AGENT_REGISTRY.get(phase)
+            if agent_cls is None:
+                continue
+            agent = agent_cls(ctx)
+            if not agent.should_run():
+                ctx.campaign.ensure_phase(phase).status = "skipped"
+                self.console.skip(f"{agent.title} skipped (authorisation not confirmed)")
+                continue
+            agents[phase] = lambda cls=agent_cls: cls(ctx)
+
+        if not agents:
+            ctx.campaign.finished = utcnow()
+            return ctx.campaign
+
+        swarm = Swarm(
+            ctx, agents,
+            max_workers=self.max_workers,
+            backend=self.backend,
+            session_name=f"redstrike-{ctx.campaign.name}"[:40],
+            on_event=self.on_event or (lambda m: self.console.info(f"[dim]{m}[/dim]")),
+        )
+        runs = swarm.execute([p for p in plan if p in agents])
+
+        if self.scanner_imports and Phase.VULN_ANALYSIS in agents:
+            from .phases.scanner_import import cross_reference, import_scans
+
+            summary = import_scans(ctx, self.scanner_imports)
+            ctx.artifacts["scanner_import"] = summary
+            if self.workspace:
+                self.workspace.write_json("vulnerability_analysis", "scanner-import.json", summary)
+            cross_reference(ctx)
+
+        if self.rotator:
+            ctx.campaign.metadata["tor"] = {
+                **ctx.campaign.metadata.get("tor", {}),
+                **self.rotator.report(),
+            }
+        ctx.campaign.metadata["swarm"] = {
+            "backend": self.backend,
+            "workers": self.max_workers,
+            "runs": [r.to_dict() for r in runs],
+        }
+        ctx.campaign.finished = utcnow()
+        if self.workspace:
+            self.workspace.save_campaign(ctx.campaign)
+            self.workspace.write_json("reporting", "swarm.json", ctx.campaign.metadata["swarm"])
+            self.workspace.audit("campaign_end", parallel=True,
+                                 duration=round(time.time() - started, 1),
+                                 findings=len(ctx.campaign.findings))
+        if not self.console.quiet:
+            from .swarm import Swarm as _Swarm
+
+            _Swarm.render(runs)
         return ctx.campaign
 
     def resume(self, workspace_path: Path, phases: Optional[Sequence[Phase]] = None) -> Campaign:

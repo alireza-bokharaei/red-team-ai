@@ -1,24 +1,28 @@
 """Optional LLM analyst for narrative findings and remediation strategy.
 
-Works with any OpenAI-compatible endpoint (OpenAI, Azure OpenAI, Groq, local
-Ollama, LM Studio, or an internal gateway) so the engagement can stay inside a
-controlled network. When no key is configured, a deterministic offline analyst
-produces the same report sections from structured data — the report never
-depends on a network call.
+Two operating modes, both usable fully offline:
+
+  * **local model** — any OpenAI-compatible server on this machine (Ollama,
+    llama.cpp, LM Studio, vLLM). Auto-discovered on localhost; no cloud call,
+    no data leaves the host.
+  * **offline analyst** — a deterministic engine over the curated skills pack.
+    Always available, always the same output for the same input.
 
 The analyst is deliberately constrained:
-  * it receives only findings + asset metadata (never raw loot or credentials);
-  * it cannot invent findings: the prompt requires it to reason over the supplied set;
-  * its output is advisory text in the report, clearly labelled "AI-assisted".
+  * it receives only findings + asset metadata (never loot or credentials);
+  * it cannot invent findings: the prompt requires reasoning over the supplied set;
+  * its output is advisory text in the report, clearly labelled with its source.
 """
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from ..config import AIConfig
 from ..models import Campaign, Severity
+from . import backend
+from . import skills
 
 
 SYSTEM_PROMPT = """You are the senior lead of a professional red team writing the analysis
@@ -30,9 +34,16 @@ Rules:
    need concrete, ordered remediation steps.
 3. Be specific about attack chains — which finding enables which. Name the chain explicitly.
 4. Prioritise ruthlessly: what must be fixed in 24 hours, 7 days, 30 days, 90 days.
-5. No marketing language, no filler, no emoji. Dense and technical.
-6. Never provide instructions for attacking systems outside the described scope.
+5. For every chain, state what the blue team would observe (telemetry + rule idea) and the
+   control that breaks the chain. Detection value matters as much as the finding.
+6. No marketing language, no filler, no emoji. Dense and technical.
+7. Never provide instructions for attacking systems outside the described scope.
 """
+
+RESPONSE_CONTRACT = (
+    "Return STRICT JSON with exactly these keys: executive_summary, attack_chains, "
+    "remediation_plan, detection_notes. Each value is markdown prose. No text outside the JSON."
+)
 
 
 @dataclass
@@ -42,33 +53,49 @@ class AnalystResult:
     remediation_plan: str = ""
     detection_notes: str = ""
     source: str = "offline"
+    model: str = ""
     error: str = ""
 
 
 class AIAnalyst:
     def __init__(self, config: AIConfig) -> None:
         self.config = config
+        self._backend: Optional[backend.Backend] = None
+        self._probed = False
 
     # ------------------------------------------------------------------ #
     @property
-    def available(self) -> bool:
-        return bool(self.config.enabled and self.config.api_key) or self._local_endpoint()
+    def backend(self) -> Optional[backend.Backend]:
+        if not self._probed:
+            self._probed = True
+            try:
+                self._backend = backend.resolve(self.config)
+            except Exception:
+                self._backend = None
+        return self._backend
 
-    def _local_endpoint(self) -> bool:
-        return bool(self.config.base_url and ("localhost" in self.config.base_url
-                                              or "127.0.0.1" in self.config.base_url))
+    @property
+    def available(self) -> bool:
+        return bool(self.backend and self.backend.reachable)
+
+    def describe(self) -> str:
+        if not self.config.enabled:
+            return "AI analysis disabled (offline analyst will be used)"
+        found = self.backend
+        if found and found.reachable:
+            return f"{found.name} @ {found.base_url} · model {found.model}"
+        return "no model reachable — offline analyst will be used"
 
     # ------------------------------------------------------------------ #
     def analyse(self, campaign: Campaign) -> AnalystResult:
-        payload = self._payload(campaign)
         if self.config.enabled and self.available:
             try:
-                return self._remote(payload)
+                return self._remote(campaign)
             except Exception as exc:  # noqa: BLE001
                 if not self.config.offline_fallback:
                     raise
                 result = self._offline(campaign)
-                result.error = f"LLM unavailable ({exc}); offline analysis used."
+                result.error = f"model call failed ({type(exc).__name__}: {exc}); offline used"
                 return result
         return self._offline(campaign)
 
@@ -88,6 +115,8 @@ class AIAnalyst:
                     "impact": finding.impact,
                     "remediation": finding.remediation,
                     "confidence": finding.confidence,
+                    "tags": finding.tags,
+                    "mitre": skills.mitre_coverage(finding.tags + [finding.phase.value]),
                 }
             )
         return {
@@ -107,48 +136,50 @@ class AIAnalyst:
                 for h in campaign.hosts
             ],
             "findings": findings,
+            "skills_library": (
+                [s.title for s in skills.SKILLS.values()] if self.config.skills_pack else []
+            ),
         }
 
-    def _remote(self, payload: Dict[str, Any]) -> AnalystResult:
-        import requests
-
-        base = self.config.base_url or "https://api.openai.com/v1"
-        url = base.rstrip("/") + "/chat/completions"
+    def _remote(self, campaign: Campaign) -> AnalystResult:
+        found = self.backend
+        assert found is not None
+        payload = self._payload(campaign)
         user_prompt = (
-            "Analyse this engagement data and return STRICT JSON with exactly these keys: "
-            "executive_summary, attack_chains, remediation_plan, detection_notes. "
-            "Each value is markdown prose (no code fences outside the JSON).\n\n"
-            + json.dumps(payload, indent=2)[:60000]
+            f"Engagement data follows. {RESPONSE_CONTRACT}\n\n"
+            + json.dumps(payload, indent=2)[:55000]
         )
-        response = requests.post(
-            url,
-            headers={
-                "Authorization": f"Bearer {self.config.api_key}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": self.config.model,
-                "temperature": self.config.temperature,
-                "max_tokens": self.config.max_tokens,
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": user_prompt},
-                ],
-                "response_format": {"type": "json_object"},
-            },
-            timeout=180,
+        content = backend.chat(
+            found.base_url,
+            self.config.model or found.model,
+            [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": user_prompt},
+            ],
+            api_key=self.config.api_key,
+            temperature=self.config.temperature,
+            max_tokens=self.config.max_tokens,
+            json_mode=True,
         )
-        response.raise_for_status()
-        content = response.json()["choices"][0]["message"]["content"]
-        data = _extract_json(content)
+        data = backend.parse_json(content)
+        if not data.get("executive_summary"):
+            # model returned prose instead of JSON — keep it rather than lose it
+            fallback = self._offline(campaign)
+            fallback.executive_summary = content[:6000] or fallback.executive_summary
+            fallback.source = f"{found.name}:{found.model}"
+            fallback.model = found.model
+            return fallback
         return AnalystResult(
             executive_summary=data.get("executive_summary", ""),
             attack_chains=data.get("attack_chains", ""),
             remediation_plan=data.get("remediation_plan", ""),
             detection_notes=data.get("detection_notes", ""),
-            source=f"{self.config.provider}:{self.config.model}",
+            source=f"{found.name}:{found.model}",
+            model=found.model,
         )
 
+    # ------------------------------------------------------------------ #
+    #  Offline analyst
     # ------------------------------------------------------------------ #
     def _offline(self, campaign: Campaign) -> AnalystResult:
         counts = campaign.severity_counts
@@ -194,124 +225,125 @@ class AIAnalyst:
                 "No critical or high-severity issues were validated. The remaining items are "
                 "hardening opportunities that reduce attack surface and improve detectability.\n\n"
             )
+
+        techniques = skills.mitre_coverage(
+            [t for f in campaign.findings for t in (f.tags + [f.phase.value])]
+        )
         executive += (
-            f"Testing covered {len(campaign.phases)} phases of the red-team lifecycle: "
-            + ", ".join(p.phase.value.replace("_", " ") for p in campaign.phases)
+            f"Testing covered {len(campaign.phases)} phases of the red-team lifecycle"
+            + (f", mapping to {len(techniques)} MITRE ATT&CK techniques ({', '.join(techniques[:8])})"
+               if techniques else "")
             + "."
         )
 
-        chains = self._offline_chains(campaign, top)
-
-        buckets = {
-            "Within 24 hours": [f for f in top if f.severity in (Severity.CRITICAL,)],
-            "Within 7 days": [f for f in top if f.severity is Severity.HIGH],
-            "Within 30 days": [f for f in top if f.severity is Severity.MEDIUM],
-            "Within 90 days": [f for f in top if f.severity in (Severity.LOW, Severity.INFO)],
-        }
-        remediation_lines = []
-        for window, items in buckets.items():
-            if not items:
-                continue
-            remediation_lines.append(f"### {window}")
-            for finding in items[:8]:
-                remediation_lines.append(
-                    f"- **{finding.title}** ({finding.asset}) — {finding.remediation}"
-                )
-            remediation_lines.append("")
-        remediation = "\n".join(remediation_lines) or "No remediation items were generated."
-
-        detection = self._offline_detections(campaign)
         return AnalystResult(
             executive_summary=executive,
-            attack_chains=chains,
-            remediation_plan=remediation,
-            detection_notes=detection,
-            source="offline-analyst",
+            attack_chains=self._offline_chains(campaign, top),
+            remediation_plan=self._offline_remediation(top),
+            detection_notes=self._offline_detections(campaign, top),
+            source="offline-analyst+skills-pack",
         )
 
     def _offline_chains(self, campaign: Campaign, findings: List[Any]) -> str:
+        all_tags = [t for f in findings for t in (f.tags + [f.phase.value])]
+        skillset = skills.for_tags(all_tags)
         lines = ["### Validated exposure chains", ""]
+        if not skillset:
+            lines.append(
+                "No multi-step chain was validated in this engagement. Individual findings remain "
+                "worth fixing, but no confirmed combination currently yields end-to-end compromise."
+            )
+            return "\n".join(lines)
+
+        for index, skill in enumerate(skillset, start=1):
+            related = [f for f in findings if set(f.tags) & set(skill.tags) or
+                       skill.key == {"gaining_access": "injection",
+                                     "privilege_escalation": "privesc",
+                                     "maintaining_access": "persistence",
+                                     "scanning": "exposed_service"}.get(f.phase.value)]
+            exemplars = ", ".join(f.title for f in related[:3]) or "see related findings"
+            mitre = ", ".join(skill.mitre) if skill.mitre else "—"
+            lines.append(f"**{index}. {skill.title}** · MITRE {mitre}")
+            lines.append("")
+            lines.append(f"- *Technique*: {skill.technique}")
+            if related:
+                lines.append(f"- *Enabled by*: {exemplars}")
+            lines.append(f"- *What the SOC sees*: {skill.detection}")
+            lines.append(f"- *Control that breaks it*: {skill.control}")
+            lines.append("")
+        # explicit combo chains
         by_tag = {}
         for finding in findings:
             for tag in set(finding.tags + [finding.phase.value]):
                 by_tag.setdefault(tag, []).append(finding)
-
-        chains = []
+        combos = []
         if "takeover" in by_tag and "phishing" in by_tag:
-            chains.append(
+            combos.append(
                 "**Brand-trust chain** — a subdomain takeover plus harvested employee emails lets "
-                "an attacker host phishing on the target's own domain, which defeats domain-based "
-                "email filtering and user suspicion."
+                "an attacker host phishing on the target's own domain, defeating domain-based "
+                "filtering and user suspicion."
             )
         if "exposure" in by_tag and "credentials" in by_tag:
-            chains.append(
+            combos.append(
                 "**Direct-access chain** — an internet-exposed management service with default or "
                 "weak credentials converts a port finding into an authenticated foothold without "
                 "any application-level exploitation."
             )
-        if "sqli" in by_tag or "injection" in by_tag:
-            chains.append(
-                "**Data-exfiltration chain** — an injection primitive reached through the web tier "
-                "provides database read access; combined with any exposed backup or config path it "
-                "escalates to full credential disclosure."
-            )
-        if "privesc" in by_tag:
-            chains.append(
-                "**Escalation chain** — a low-privilege foothold plus a local escalation vector "
-                "(sudo rule, SUID binary or outdated kernel) yields root, which turns a contained "
-                "web compromise into full host control."
-            )
-        if "cors" in by_tag:
-            chains.append(
-                "**Session-theft chain** — permissive CORS with credentials allows any attacker "
-                "page to read authenticated API responses from a victim's browser, bypassing "
-                "cookie protections entirely."
-            )
-        if not chains:
-            chains.append(
-                "No multi-step chain was validated in this engagement. Individual findings remain "
-                "worth fixing, but no confirmed combination currently yields end-to-end compromise."
-            )
-        lines.extend(f"{i+1}. {c}" for i, c in enumerate(chains))
+        if combos:
+            lines.append("### Combined kill paths")
+            lines.append("")
+            lines.extend(f"- {c}" for c in combos)
         return "\n".join(lines)
 
-    def _offline_detections(self, campaign: Campaign) -> str:
-        lines = [
-            "### Detection opportunities for the blue team",
-            "",
-            "| Activity | Telemetry source | Suggested detection |",
-            "|---|---|---|",
-            "| Port/service scanning | Firewall, NetFlow | Alert on a single source touching >20 "
-            "distinct ports within 60s |",
-            "| Content discovery | Web server logs | Alert on >100 404s from one source in 5 min |",
-            "| Injection attempts | WAF, app logs | Match SQL/XSS metacharacter patterns in "
-            "query strings |",
-            "| Credential attempts | auth.log / Windows 4625 | Alert on >5 failures across "
-            "multiple accounts from one source |",
-            "| Vulnerability scanning | IDS signatures | Nuclei/Nikto user-agents and template "
-            "probe paths |",
-            "| Tor egress | Proxy/DNS logs | Block and alert on connections to known Tor "
-            "exit-node lists |",
-            "",
+    def _offline_remediation(self, findings: List[Any]) -> str:
+        buckets = {
+            "Within 24 hours": [f for f in findings if f.severity is Severity.CRITICAL],
+            "Within 7 days": [f for f in findings if f.severity is Severity.HIGH],
+            "Within 30 days": [f for f in findings if f.severity is Severity.MEDIUM],
+            "Within 90 days": [f for f in findings if f.severity in (Severity.LOW, Severity.INFO)],
+        }
+        lines: List[str] = []
+        for window, items in buckets.items():
+            if not items:
+                continue
+            lines.append(f"### {window}")
+            for finding in items[:8]:
+                lines.append(f"- **{finding.title}** ({finding.asset}) — {finding.remediation}")
+            lines.append("")
+        return "\n".join(lines) or "No remediation items were generated."
+
+    def _offline_detections(self, campaign: Campaign, findings: List[Any]) -> str:
+        all_tags = [t for f in findings for t in (f.tags + [f.phase.value])]
+        skillset = skills.for_tags(all_tags)
+        lines = ["### Detection opportunities for the blue team", ""]
+        lines.append("| Activity | Telemetry source | Suggested detection |")
+        lines.append("|---|---|---|")
+        generic = [
+            ("Port/service scanning", "Firewall, NetFlow",
+             "One source touching >20 distinct ports within 60s"),
+            ("Content discovery", "Web server logs", ">100 404s from one source in 5 min"),
+            ("Injection attempts", "WAF, app logs",
+             "SQL/XSS metacharacter patterns in query strings"),
+            ("Credential attempts", "auth.log / 4625",
+             ">5 failures across multiple accounts from one source"),
+            ("Vulnerability scanning", "IDS signatures",
+             "Nuclei/Nikto user-agents and template probe paths"),
+            ("Tor egress", "Proxy/DNS logs",
+             "Connections to known Tor exit-node lists"),
         ]
-        if any(f.tags and "cve" in f.tags for f in campaign.findings):
+        for activity, source, rule in generic:
+            lines.append(f"| {activity} | {source} | {rule} |")
+        for skill in skillset:
+            lines.append(f"| {skill.title} | {', '.join(skill.mitre) or '—'} | {skill.detection} |")
+        lines.append("")
+        if any("cve" in f.tags for f in campaign.findings):
             lines.append(
                 "Because version-based CVEs were identified, ensure vulnerability management "
                 "continuously reconciles installed versions against the CVE feed rather than "
                 "relying on periodic scans."
             )
+        if skillset:
+            lines.append("")
+            lines.append("**Purple-team check**: replay each row above in the test window and "
+                         "confirm an alert fires. Rows with no alert are the gaps to close first.")
         return "\n".join(lines)
-
-
-def _extract_json(text: str) -> Dict[str, Any]:
-    text = text.strip()
-    if text.startswith("```"):
-        text = text.split("```")[1]
-        text = text[4:] if text.lower().startswith("json") else text
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        start, end = text.find("{"), text.rfind("}")
-        if start >= 0 and end > start:
-            return json.loads(text[start : end + 1])
-        return {}

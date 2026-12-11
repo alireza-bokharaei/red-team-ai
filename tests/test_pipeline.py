@@ -129,7 +129,7 @@ def test_offline_analyst_produces_all_sections(ctx: Context):
     )
     config = Config.load(Path("/nonexistent.yaml"))
     result = AIAnalyst(config.ai).analyse(ctx.campaign)
-    assert result.source == "offline-analyst"
+    assert result.source.startswith("offline-analyst")
     assert "critically exposed" in result.executive_summary
     assert "Remediation" in result.remediation_plan or "Within" in result.remediation_plan
     assert result.attack_chains

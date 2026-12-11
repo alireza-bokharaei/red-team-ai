@@ -49,11 +49,34 @@ authorised to access, or any sign the target is degrading in availability.
 - Reports are classified `CONFIDENTIAL` by default; change `report.classification` per contract.
 - Delete workspaces at the end of the contractual retention window, and record the deletion.
 
+## 3b. Depth-of-access validation channel
+
+`redstrike validation` exists so a purple-team exercise can measure how deep an intrusion would
+reach and whether defenders see it. Its rules are non-negotiable:
+
+- **Written approval per exercise.** Name the exact hosts, the window, the labelled artefact
+  (`RS-VALIDATION-<campaign>`) and the person on the SOC who expects to see it.
+- **Labelled, not stealthy.** Every artefact carries the label in its filename, process title and
+  traffic. If a client asks for an unlabelled implant, that is a different engagement with a
+  licensed C2 platform — not this framework.
+- **Time-boxed.** Sessions carry a hard TTL (default 45 min). Beacons self-delete on exit.
+- **Scope-checked.** Beacons from hosts outside the engagement scope are rejected and logged.
+- **Shell is opt-in.** Interactive commands are disabled unless `--allow-shell` is passed, and
+  every command is recorded in the report.
+- **Cleanup is a deliverable.** Run the generated `cleanup.sh` on every target and attach its
+  output. An unverified cleanup is an incomplete engagement.
+- **Never** point a beacon at infrastructure you do not control, and never leave one running past
+  the agreed window.
+
 ## 4. Operator security
 
 - `~/.redstrike/config.yaml` is written mode `0600` — it can contain an AI provider key and a
   Tor control password. Never commit it.
 - Prefer `REDSTRIKE_AI_KEY` in the environment over the config file.
+- The dashboard binds `127.0.0.1` by default. Exposing it on `0.0.0.0` without `--token` lets
+  anyone who can reach the port read your findings — always set a token when you widen the bind.
+- Scanner API credentials are read from `REDSTRIKE_*` environment variables only; they are never
+  written to the config file or the report.
 - With `tor.require_tor: true` (default) the framework refuses to continue when
   `check.torproject.org` reports `IsTor=false`, so a broken proxy cannot leak your address.
 - Rotate circuits between sensitive requests; `redstrike tor monitor` does it continuously.

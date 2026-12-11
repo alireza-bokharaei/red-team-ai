@@ -71,10 +71,8 @@ def _quiet_import(module: str) -> None:
     """Import a module, swallowing the chatter some optional libs print on failure."""
     import contextlib
     import io
-    import os
 
-    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
-            open(os.devnull, "w") as null:
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         __import__(module)
 
 
@@ -110,6 +108,11 @@ def run(
                                             help="Scenario playbook (see `redstrike playbooks`)"),
     scope_file: Optional[Path] = typer.Option(None, "--scope-file",
                                               help="Text file: one domain/CIDR per line, ! excludes"),
+    scanner_import: Optional[List[Path]] = typer.Option(
+        None, "--scanner-import",
+        help="Import a commercial scanner export (repeatable): Nessus, Qualys, OpenVAS, "
+             "Burp, Acunetix, Nexpose, Nuclei JSONL, Snyk, DefectDojo, CSV",
+    ),
     operator: str = typer.Option("operator", "--operator", help="Operator name for the report"),
     authorization_ref: str = typer.Option("", "--authorization-ref",
                                           help="Written authorisation reference (contract/ticket)"),
@@ -187,6 +190,7 @@ def run(
         verbose=verbose,
         quiet=quiet,
         use_tor=tor,
+        scanner_imports=scanner_import,
     )
 
     try:
@@ -767,6 +771,19 @@ def doctor(config_path: Optional[Path] = typer.Option(None, "--config"),
     installed = registry.available()
     console.print(f"\n[bold]external tools[/bold]  {len(installed)}/{len(registry.TOOLS)} available")
 
+    console.print("\n[bold]subsystems[/bold]")
+    from .ai import backend as _ai_backend
+
+    models = [b for b in _ai_backend.discover(timeout=0.4) if b.reachable]
+    console.print(
+        f"  {'[green]✔[/green]' if models else '[dim]○[/dim]'} local model "
+        f"({models[0].name if models else 'none running — offline analyst will be used'})"
+    )
+    for binary, label in (("tmux", "tmux (swarm terminals)"), ("screen", "screen (swarm terminals)"),
+                          ("openssl", "openssl (validation TLS certs)")):
+        present = bool(shutil.which(binary))
+        console.print(f"  {'[green]✔[/green]' if present else '[dim]○[/dim]'} {label}")
+
     if tor:
         config = Config.load(config_path)
         config.tor.enabled = True
@@ -779,3 +796,408 @@ def doctor(config_path: Optional[Path] = typer.Option(None, "--config"),
 
 if __name__ == "__main__":  # pragma: no cover
     app()
+
+
+# --------------------------------------------------------------------------- #
+#  swarm — parallel / multi-terminal execution
+# --------------------------------------------------------------------------- #
+@app.command()
+def swarm(
+    target: str = typer.Argument(..., help="Domain, IP, CIDR or URL in scope"),
+    profile: str = typer.Option("full", "--profile", "-p"),
+    phase: Optional[List[str]] = typer.Option(None, "--phase"),
+    workers: int = typer.Option(4, "--workers", "-w", help="Concurrent phases per stage"),
+    backend: str = typer.Option("thread", "--backend",
+                                help="thread | tmux | screen (one window per phase)"),
+    scope_file: Optional[Path] = typer.Option(None, "--scope-file"),
+    authorization_ref: str = typer.Option("", "--authorization-ref"),
+    authorized: bool = typer.Option(False, "--i-have-authorization"),
+    active: bool = typer.Option(False, "--active"),
+    tor: Optional[bool] = typer.Option(None, "--tor/--no-tor"),
+    dry_run: bool = typer.Option(False, "--dry-run"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+    workspace: Optional[Path] = typer.Option(None, "--workspace"),
+    verbose: bool = typer.Option(False, "--verbose", "-v"),
+) -> None:
+    """Run phases in parallel, optionally in separate terminal windows.
+
+    \b
+    Staging: discovery (recon+scan) -> analysis (enum+vuln)
+             -> access -> post-exploitation -> deliverables
+
+    With --backend tmux every phase gets its own window:
+        redstrike swarm acme.com --backend tmux --i-have-authorization --authorization-ref PO-1
+        tmux attach -t redstrike-acme.com
+    """
+    _banner()
+    config = Config.load(config_path)
+    if dry_run:
+        config.runtime.dry_run = True
+    if active:
+        config.runtime.allow_active_exploitation = True
+
+    try:
+        plan = resolve_phases(phase, profile)
+    except ValueError as exc:
+        _fail(str(exc))
+
+    scope = ScopeGuard.from_file(scope_file, config.scope) if scope_file else ScopeGuard(config.scope)
+    if not dry_run and config.runtime.require_authorization:
+        try:
+            scope.require_authorization(authorization_ref or config.scope.authorization_ref, authorized)
+        except AuthorizationError as exc:
+            _fail(str(exc))
+
+    orchestrator = Orchestrator(
+        config, target, scope=scope, profile=profile, phases=phase,
+        authorization_ref=authorization_ref, workspace_root=workspace,
+        verbose=verbose, use_tor=tor, parallel=True, max_workers=workers, backend=backend,
+    )
+    try:
+        campaign = orchestrator.run(plan)
+    except (ScopeViolation, AuthorizationError) as exc:
+        _fail(str(exc))
+    except TorError as exc:
+        _fail(str(exc))
+    except KeyboardInterrupt:
+        _fail("interrupted — partial state saved", code=130)
+    _print_summary(campaign, orchestrator.workspace)
+
+
+@app.command("phase")
+def phase_command(
+    phase_name: str = typer.Argument(..., help="Phase to run in this terminal"),
+    workspace: Path = typer.Option(..., "--workspace", help="Engagement workspace"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+    no_banner: bool = typer.Option(False, "--no-banner"),
+) -> None:
+    """Run a single phase against an existing workspace (used by swarm terminals)."""
+    import json as _json
+
+    if not no_banner:
+        _banner()
+    manifest = workspace / "campaign.json"
+    if not manifest.exists():
+        _fail(f"{manifest} not found")
+    data = _json.loads(manifest.read_text(encoding="utf-8"))
+    try:
+        phases = resolve_phases([phase_name], data.get("profile", "standard"))
+    except ValueError as exc:
+        _fail(str(exc))
+
+    config = Config.load(config_path)
+    orchestrator = Orchestrator(
+        config,
+        data["target"]["value"],
+        profile=data.get("profile", "standard"),
+        authorization_ref=data.get("authorization_ref", ""),
+        workspace_root=workspace.parent,
+        quiet=False,
+    )
+    orchestrator.scope.authorized = True
+    orchestrator.workspace = Workspace.__new__(Workspace)
+    orchestrator.workspace.root = workspace.parent
+    orchestrator.workspace.path = workspace
+    orchestrator.workspace.slug = workspace.name
+    orchestrator.workspace._audit = workspace / "audit.log"
+    orchestrator.workspace.campaign_file = manifest
+    try:
+        orchestrator.resume(workspace, phases)
+    except Exception as exc:  # noqa: BLE001
+        _fail(f"{type(exc).__name__}: {exc}")
+    _ok(f"phase {phase_name} complete")
+
+
+@app.command("swarm-status")
+def swarm_status(workspace: Path = typer.Option(Path("engagements"), "--workspace")) -> None:
+    """Live phase status for a workspace (used inside the tmux overview pane)."""
+    from rich.console import Console
+    from rich.table import Table
+
+    from .swarm import status_from_workspace
+
+    latest = None
+    if workspace.is_dir():
+        candidates = [p for p in workspace.iterdir()
+                      if p.is_dir() and (p / "campaign.json").exists()]
+        if candidates:
+            latest = max(candidates, key=lambda p: (p / "campaign.json").stat().st_mtime)
+    if latest is None:
+        print("no engagement yet")
+        return
+    data = status_from_workspace(latest)
+    table = Table(title=f"{latest.name} · live", border_style="cyan")
+    table.add_column("phase", style="cyan")
+    table.add_column("status")
+    table.add_column("findings", justify="right")
+    for name, status, count in data.get("phases", []):  # type: ignore[union-attr]
+        color = {"ok": "green", "running": "blue", "failed": "red",
+                 "skipped": "dim"}.get(str(status), "white")
+        table.add_row(str(name), f"[{color}]{status}[/{color}]", str(count))
+    Console().print(table)
+    print(f"total findings: {data.get('findings', 0)} · risk {data.get('risk', 0)}/100")
+
+
+# --------------------------------------------------------------------------- #
+#  dashboard — browser mission control
+# --------------------------------------------------------------------------- #
+@app.command()
+def dashboard(
+    workspace: Path = typer.Option(Path("engagements"), "--workspace",
+                                   help="Root directory containing engagements"),
+    host: str = typer.Option("127.0.0.1", "--host",
+                             help="Bind address (0.0.0.0 to expose on the network)"),
+    port: int = typer.Option(8787, "--port", "-p"),
+    token: str = typer.Option("", "--token", help="Shared secret required for the API"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+    open_browser: bool = typer.Option(False, "--open", help="Open a browser locally"),
+) -> None:
+    """Serve the live browser dashboard for monitoring engagements."""
+    import webbrowser
+
+    from .dashboard import DashboardServer
+
+    config = Config.load(config_path)
+    host = host or config.dashboard.host
+    port = port or config.dashboard.port
+    token = token or config.dashboard.token
+
+    server = DashboardServer(workspace, host=host, port=port, token=token)
+    url = server.url + (f"?token={token}" if token else "")
+    _banner()
+    _ok(f"dashboard listening on http://{host}:{port}")
+    if token:
+        _ok(f"token required: {token}")
+    print(f"\n  open: {url}\n  data root: {workspace.resolve()}\n")
+    if open_browser:
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
+    try:
+        server.start(background=False)
+        server.serve_forever()
+    except KeyboardInterrupt:
+        server.stop()
+        print("\nstopped")
+
+
+# --------------------------------------------------------------------------- #
+#  validation — depth-of-access channel (labelled, time-boxed)
+# --------------------------------------------------------------------------- #
+validation_app = typer.Typer(no_args_is_help=True,
+                             help="Depth-of-access validation channel (purple team).")
+app.add_typer(validation_app, name="validation")
+
+
+@validation_app.command("serve")
+def validation_serve(
+    workspace: Path = typer.Option(Path("engagements"), "--workspace"),
+    host: str = typer.Option("0.0.0.0", "--host"),
+    port: int = typer.Option(8443, "--port"),
+    minutes: int = typer.Option(45, "--minutes", help="Hard session TTL"),
+    allow_shell: bool = typer.Option(False, "--allow-shell",
+                                     help="Permit interactive commands from beacons"),
+    tls: bool = typer.Option(True, "--tls/--no-tls"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Start the operator listener for labelled validation beacons."""
+    import time as _time
+
+    from .scope import ScopeGuard
+    from .validation import ValidationServer, self_signed_cert
+
+    config = Config.load(config_path)
+    _banner()
+    engagement = None
+    if workspace.is_dir():
+        candidates = [p for p in workspace.iterdir()
+                      if p.is_dir() and (p / "campaign.json").exists()]
+        if candidates:
+            engagement = max(candidates, key=lambda p: (p / "campaign.json").stat().st_mtime)
+
+    cert = key = None
+    if tls:
+        target_dir = (engagement / "validation") if engagement else Path(".")
+        cert, key = self_signed_cert(target_dir)
+        if cert is None:
+            print("[!] openssl unavailable — continuing without TLS")
+
+    log_path = (engagement / "validation" / "sessions.jsonl") if engagement else None
+    scope_guard = ScopeGuard(config.scope)
+    server = ValidationServer(
+        host=host, port=port, session_minutes=minutes, scope_check=scope_guard,
+        log_path=log_path, certfile=cert, keyfile=key, allow_shell=allow_shell,
+    )
+    try:
+        server.start()
+    except OSError as exc:
+        _fail(f"cannot bind {host}:{port} — {exc}")
+
+    _ok(f"validation listener on {host}:{port} "
+        f"({'TLS' if server.tls_enabled else 'plaintext'}), TTL {minutes}m, "
+        f"shell {'ENABLED' if allow_shell else 'disabled'}")
+    if engagement:
+        _ok(f"logging to {log_path}")
+    print("\n  beacons must carry the RS-VALIDATION label to be served.")
+    print("  Ctrl-C kills every session and exits.\n")
+    try:
+        while True:
+            _time.sleep(5)
+            snap = server.snapshot()
+            live = [s for s in snap["sessions"] if s["alive"]]
+            if live:
+                for session in live:
+                    print(f"  ● {session['label']} · {session['host']} · "
+                          f"{session['user']} · {session['events']} events · "
+                          f"{session['remaining_seconds']}s left")
+    except KeyboardInterrupt:
+        killed = server.kill()
+        server.stop()
+        print(f"\nstopped — {killed} session(s) told to exit")
+
+
+@validation_app.command("build")
+def validation_build(
+    workspace: Path = typer.Argument(..., help="Engagement workspace"),
+    operator_host: str = typer.Option(..., "--operator-host", help="Your reachable IP/hostname"),
+    operator_port: int = typer.Option(8443, "--operator-port"),
+    minutes: int = typer.Option(30, "--minutes"),
+    shell: bool = typer.Option(False, "--shell", help="Also generate the reverse-shell variant"),
+    persistence: bool = typer.Option(False, "--persistence",
+                                     help="Also generate the self-removing systemd unit"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Generate the labelled validation artefact set for an engagement."""
+    import json as _json
+
+    from .validation import build
+
+    manifest = workspace / "campaign.json"
+    if not manifest.exists():
+        _fail(f"{manifest} not found")
+    data = _json.loads(manifest.read_text(encoding="utf-8"))
+    config = Config.load(config_path)
+
+    payloads = build(
+        workspace / "validation" / "artefacts",
+        engagement=data.get("name", "engagement"),
+        campaign_id=data.get("id", "000000"),
+        operator_host=operator_host,
+        operator_port=operator_port,
+        ttl_minutes=minutes,
+        heartbeat=config.c2.heartbeat_seconds,
+        jitter=config.c2.jitter,
+        use_tls=config.c2.tls,
+        allow_shell=config.c2.allow_shell,
+        label_prefix=config.c2.label_prefix,
+        include_shell=shell,
+        include_persistence=persistence,
+    )
+    _banner()
+    _ok(f"label: {payloads.label}")
+    for artefact in payloads.artefacts:
+        print(f"  {artefact.kind:18} {artefact.path}")
+        if artefact.description:
+            print(f"  {'':18} {artefact.description}")
+    print("\n  transfer only to hosts inside the signed scope.")
+    print("  run ./cleanup.sh afterwards and attach its output to the report.")
+
+
+# --------------------------------------------------------------------------- #
+#  ai — local model control
+# --------------------------------------------------------------------------- #
+ai_app = typer.Typer(no_args_is_help=True, help="Offline / local model controls.")
+app.add_typer(ai_app, name="ai")
+
+
+@ai_app.command("status")
+def ai_status(config_path: Optional[Path] = typer.Option(None, "--config")) -> None:
+    """Detect local LLM servers and show what the analyst will use."""
+    from rich.console import Console
+    from rich.table import Table
+
+    from .ai import backend as ai_backend
+
+    config = Config.load(config_path)
+    console = Console()
+    found = ai_backend.discover()
+    table = Table(title="local model discovery", border_style="cyan")
+    table.add_column("backend", style="cyan")
+    table.add_column("endpoint")
+    table.add_column("models")
+    table.add_column("state")
+    if not found:
+        table.add_row("—", "—", "—", "[yellow]nothing listening[/yellow]")
+    for item in found:
+        table.add_row(
+            item.name, item.base_url, ", ".join(item.models[:3]) or "—",
+            "[green]ready[/green]" if item.reachable else f"[yellow]{item.error}[/yellow]",
+        )
+    console.print(table)
+
+    analyst = AIAnalyst(config.ai)
+    console.print(f"\nanalyst: {analyst.describe()}")
+    if not found:
+        console.print(
+            "\n[yellow]start a local model, e.g.:[/yellow]\n"
+            "  ollama serve && ollama pull qwen2.5:14b\n"
+            "  # or: llama.cpp server -m model.gguf -c 8192 --port 8080\n"
+            "then: redstrike ai enable"
+        )
+
+
+@ai_app.command("enable")
+def ai_enable(
+    model: str = typer.Option("", "--model"),
+    base_url: str = typer.Option("", "--base-url"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Turn on AI analysis and persist the chosen endpoint."""
+    import yaml
+
+    from .ai import backend as ai_backend
+
+    path = Path(config_path) if config_path else DEFAULT_CONFIG_PATH
+    config = Config.load(path)
+    found = ai_backend.resolve(config.ai)
+    if found is None and not base_url:
+        _fail("no local model reachable — start Ollama/llama.cpp first, or pass --base-url")
+    target = base_url or (found.base_url if found else "")
+    model_name = model or (found.model if found else "")
+
+    data = {}
+    if path.exists():
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    ai_section = data.setdefault("ai", {})
+    ai_section.update({"enabled": True, "provider": "local", "base_url": target, "model": model_name})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    try:
+        path.chmod(0o600)
+    except OSError:
+        pass
+    _ok(f"AI analysis enabled · {target} · model {model_name or 'auto'}")
+    _ok(f"written to {path}")
+
+
+@ai_app.command("test")
+def ai_test(config_path: Optional[Path] = typer.Option(None, "--config")) -> None:
+    """Send one prompt to the configured model and show the answer."""
+    from .ai import backend as ai_backend
+
+    config = Config.load(config_path)
+    config.ai.enabled = True
+    analyst = AIAnalyst(config.ai)
+    found = analyst.backend
+    if not found or not found.reachable:
+        _fail("no reachable model — run `redstrike ai status` for hints")
+    try:
+        reply = ai_backend.chat(
+            found.base_url, config.ai.model or found.model,
+            [{"role": "user", "content": "Reply with JSON: {\"ok\": true, \"model\": \"<your name>\"}"}],
+            json_mode=True, max_tokens=80,
+        )
+    except Exception as exc:  # noqa: BLE001
+        _fail(f"model call failed: {exc}")
+    _ok(f"{found.name} replied: {reply.strip()[:300]}")

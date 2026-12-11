@@ -1,5 +1,5 @@
 {
-  "id": "b92c4f40750b",
+  "id": "83f79b088c25",
   "name": "acme-corp-external",
   "target": {
     "value": "acme-corp.example",
@@ -25,7 +25,7 @@
       "unique_exit_ips": 29
     }
   },
-  "ai_summary": "**acme-corp.example** is critically exposed. The assessment produced **7 findings** (1 critical, 2 high, 2 medium, 1 low, 1 informational) across 2 host(s) and 4 exposed service(s). Composite exposure score: **81.5/100**.\n\nImmediate attention is required for: Unauthenticated Redis exposed to the internet. These represent paths to direct compromise and should be treated as incidents in progress until proven otherwise.\n\nTesting covered 7 phases of the red-team lifecycle: scanning, gaining access, vulnerability analysis, reconnaissance, enumeration, reporting, remediation.",
+  "ai_summary": "**acme-corp.example** is critically exposed. The assessment produced **7 findings** (1 critical, 2 high, 2 medium, 1 low, 1 informational) across 2 host(s) and 4 exposed service(s). Composite exposure score: **81.5/100**.\n\nImmediate attention is required for: Unauthenticated Redis exposed to the internet. These represent paths to direct compromise and should be treated as incidents in progress until proven otherwise.\n\nTesting covered 7 phases of the red-team lifecycle, mapping to 6 MITRE ATT&CK techniques (T1021, T1133, T1185, T1190, T1539, T1584).",
   "ai_remediation": "### Within 24 hours\n- **Unauthenticated Redis exposed to the internet** (203.0.113.24:6379) — Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`, and block 6379 at the edge.\n\n### Within 7 days\n- **SQL injection in product category filter** (https://www.acme-corp.example/shop?cat=12) — Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors, and add a regression test with a malicious `cat` value.\n- **CORS reflects arbitrary origins with credentials** (https://api.acme-corp.example/v2/profile) — Replace origin reflection with a strict allowlist and never combine wildcards with credentials.\n\n### Within 30 days\n- **CVE-2021-41773: Apache path traversal (version match)** (203.0.113.10:8080) — Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.\n- **Dangling CNAME: legacy.acme-corp.example** (legacy.acme-corp.example) — Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline.\n\n### Within 90 days\n- **Missing HTTP security headers** (https://www.acme-corp.example) — Terminate TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge.\n- **14 subdomains disclosed via certificate transparency** () — Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain.\n",
   "risk_score": 81.5,
   "severity_counts": {
@@ -102,7 +102,7 @@
     {
       "phase": "scanning",
       "status": "ok",
-      "started": "2026-12-11T21:57:35+00:00",
+      "started": "2026-12-11T22:18:41+00:00",
       "finished": "",
       "duration": 486.2,
       "summary": "3 open ports on the edge, Redis exposed on the cache node.",
@@ -113,7 +113,7 @@
           "cmd": "nmap -Pn -sV -p 22,80,443,6379 203.0.113.0/24",
           "purpose": "Service discovery on the in-scope range",
           "output": "",
-          "at": "2026-12-11T21:57:35+00:00"
+          "at": "2026-12-11T22:18:41+00:00"
         }
       ],
       "findings": [
@@ -150,7 +150,7 @@
     {
       "phase": "gaining_access",
       "status": "ok",
-      "started": "2026-12-11T21:57:35+00:00",
+      "started": "2026-12-11T22:18:41+00:00",
       "finished": "",
       "duration": 61.3,
       "summary": "SQL injection confirmed with non-destructive probes.",
@@ -161,7 +161,7 @@
           "cmd": "curl 'https://www.acme-corp.example/shop?cat=12%27'",
           "purpose": "SQL injection validation (error based)",
           "output": "",
-          "at": "2026-12-11T21:57:35+00:00"
+          "at": "2026-12-11T22:18:41+00:00"
         }
       ],
       "findings": [
@@ -195,7 +195,7 @@
     {
       "phase": "vulnerability_analysis",
       "status": "ok",
-      "started": "2026-12-11T21:57:35+00:00",
+      "started": "2026-12-11T22:18:41+00:00",
       "finished": "",
       "duration": 302.4,
       "summary": "CORS misconfiguration validated; one version-based CVE.",
@@ -206,7 +206,7 @@
           "cmd": "nuclei -u https://www.acme-corp.example -severity high,critical",
           "purpose": "Template scan",
           "output": "",
-          "at": "2026-12-11T21:57:35+00:00"
+          "at": "2026-12-11T22:18:41+00:00"
         }
       ],
       "findings": [
@@ -269,7 +269,7 @@
     {
       "phase": "reconnaissance",
       "status": "ok",
-      "started": "2026-12-11T21:57:35+00:00",
+      "started": "2026-12-11T22:18:41+00:00",
       "finished": "",
       "duration": 214.6,
       "summary": "6 hostnames and 14 CT entries; web stack fingerprinted.",
@@ -280,13 +280,13 @@
           "cmd": "dig +short A acme-corp.example",
           "purpose": "Resolve the primary target",
           "output": "",
-          "at": "2026-12-11T21:57:35+00:00"
+          "at": "2026-12-11T22:18:41+00:00"
         },
         {
           "cmd": "curl -sI https://www.acme-corp.example",
           "purpose": "HTTP fingerprint",
           "output": "",
-          "at": "2026-12-11T21:57:35+00:00"
+          "at": "2026-12-11T22:18:41+00:00"
         }
       ],
       "findings": [
@@ -365,7 +365,7 @@
     {
       "phase": "enumeration",
       "status": "ok",
-      "started": "2026-12-11T21:57:35+00:00",
+      "started": "2026-12-11T22:18:41+00:00",
       "finished": "",
       "duration": 173.9,
       "summary": "Login portal and API surface enumerated; no secret paths exposed.",
@@ -376,7 +376,7 @@
           "cmd": "gobuster dir -u https://www.acme-corp.example -w common.txt",
           "purpose": "Content discovery",
           "output": "",
-          "at": "2026-12-11T21:57:35+00:00"
+          "at": "2026-12-11T22:18:41+00:00"
         }
       ],
       "findings": []
@@ -384,7 +384,7 @@
     {
       "phase": "reporting",
       "status": "ok",
-      "started": "2026-12-11T21:57:35+00:00",
+      "started": "2026-12-11T22:18:41+00:00",
       "finished": "",
       "duration": 2.1,
       "summary": "HTML / MD / JSON deliverables generated.",
@@ -395,7 +395,7 @@
           "cmd": "redstrike report build",
           "purpose": "Assemble the deliverable",
           "output": "",
-          "at": "2026-12-11T21:57:35+00:00"
+          "at": "2026-12-11T22:18:41+00:00"
         }
       ],
       "findings": []
@@ -403,7 +403,7 @@
     {
       "phase": "remediation",
       "status": "ok",
-      "started": "2026-12-11T21:57:35+00:00",
+      "started": "2026-12-11T22:18:41+00:00",
       "finished": "",
       "duration": 0.4,
       "summary": "Findings bucketed into 24h / 7d / 30d / 90d windows.",
@@ -593,10 +593,10 @@
     }
   ],
   "analyst": {
-    "executive_summary": "**acme-corp.example** is critically exposed. The assessment produced **7 findings** (1 critical, 2 high, 2 medium, 1 low, 1 informational) across 2 host(s) and 4 exposed service(s). Composite exposure score: **81.5/100**.\n\nImmediate attention is required for: Unauthenticated Redis exposed to the internet. These represent paths to direct compromise and should be treated as incidents in progress until proven otherwise.\n\nTesting covered 7 phases of the red-team lifecycle: scanning, gaining access, vulnerability analysis, reconnaissance, enumeration, reporting, remediation.",
-    "attack_chains": "### Validated exposure chains\n\n1. **Direct-access chain** — an internet-exposed management service with default or weak credentials converts a port finding into an authenticated foothold without any application-level exploitation.\n2. **Data-exfiltration chain** — an injection primitive reached through the web tier provides database read access; combined with any exposed backup or config path it escalates to full credential disclosure.\n3. **Session-theft chain** — permissive CORS with credentials allows any attacker page to read authenticated API responses from a victim's browser, bypassing cookie protections entirely.",
+    "executive_summary": "**acme-corp.example** is critically exposed. The assessment produced **7 findings** (1 critical, 2 high, 2 medium, 1 low, 1 informational) across 2 host(s) and 4 exposed service(s). Composite exposure score: **81.5/100**.\n\nImmediate attention is required for: Unauthenticated Redis exposed to the internet. These represent paths to direct compromise and should be treated as incidents in progress until proven otherwise.\n\nTesting covered 7 phases of the red-team lifecycle, mapping to 6 MITRE ATT&CK techniques (T1021, T1133, T1185, T1190, T1539, T1584).",
+    "attack_chains": "### Validated exposure chains\n\n**1. Injection to data access** · MITRE T1190\n\n- *Technique*: Turn SQL/command injection in the web tier into database read, file read, or OS command execution.\n- *Enabled by*: SQL injection in product category filter, CORS reflects arbitrary origins with credentials, Missing HTTP security headers\n- *What the SOC sees*: WAF matches on quote/union/sleep patterns, DB error pages in logs, unusual outbound traffic from the app server.\n- *Control that breaks it*: Parameterised queries, argument arrays instead of shells, least-privilege DB and service accounts, verbose errors disabled.\n\n**2. Cross-origin data theft** · MITRE T1185, T1539\n\n- *Technique*: Read authenticated API responses from an attacker page via permissive CORS.\n- *Enabled by*: CORS reflects arbitrary origins with credentials, Missing HTTP security headers\n- *What the SOC sees*: Requests with unexpected Origin headers, ACAO reflecting arbitrary origins.\n- *Control that breaks it*: Strict origin allowlist, never wildcard with credentials, short session lifetimes.\n\n**3. Subdomain takeover** · MITRE T1584\n\n- *Technique*: Claim a dangling cloud resource referenced by a DNS record.\n- *Enabled by*: Dangling CNAME: legacy.acme-corp.example\n- *What the SOC sees*: DNS records pointing at unclaimed provider names; monitoring of CNAME targets.\n- *Control that breaks it*: CNAME hygiene checks in CI, provider-integrated takeover monitoring, DNS inventory with owners.\n\n**4. Internet-exposed management service** · MITRE T1133, T1021\n\n- *Technique*: Reach a database/cache/management API directly (Redis, Mongo, Elastic, Docker, RDP, SMB) and use missing authentication.\n- *Enabled by*: Unauthenticated Redis exposed to the internet\n- *What the SOC sees*: New inbound sessions to 6379/27017/9200/2375 from external ranges; process trees spawning shells from DB services.\n- *Control that breaks it*: Default-deny ingress, management plane behind VPN/jump host, authentication enforced at the service, service inventory reconciled monthly.\n\n### Combined kill paths\n\n- **Direct-access chain** — an internet-exposed management service with default or weak credentials converts a port finding into an authenticated foothold without any application-level exploitation.",
     "remediation_plan": "### Within 24 hours\n- **Unauthenticated Redis exposed to the internet** (203.0.113.24:6379) — Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`, and block 6379 at the edge.\n\n### Within 7 days\n- **SQL injection in product category filter** (https://www.acme-corp.example/shop?cat=12) — Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors, and add a regression test with a malicious `cat` value.\n- **CORS reflects arbitrary origins with credentials** (https://api.acme-corp.example/v2/profile) — Replace origin reflection with a strict allowlist and never combine wildcards with credentials.\n\n### Within 30 days\n- **CVE-2021-41773: Apache path traversal (version match)** (203.0.113.10:8080) — Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.\n- **Dangling CNAME: legacy.acme-corp.example** (legacy.acme-corp.example) — Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline.\n\n### Within 90 days\n- **Missing HTTP security headers** (https://www.acme-corp.example) — Terminate TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge.\n- **14 subdomains disclosed via certificate transparency** () — Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain.\n",
-    "detection_notes": "### Detection opportunities for the blue team\n\n| Activity | Telemetry source | Suggested detection |\n|---|---|---|\n| Port/service scanning | Firewall, NetFlow | Alert on a single source touching >20 distinct ports within 60s |\n| Content discovery | Web server logs | Alert on >100 404s from one source in 5 min |\n| Injection attempts | WAF, app logs | Match SQL/XSS metacharacter patterns in query strings |\n| Credential attempts | auth.log / Windows 4625 | Alert on >5 failures across multiple accounts from one source |\n| Vulnerability scanning | IDS signatures | Nuclei/Nikto user-agents and template probe paths |\n| Tor egress | Proxy/DNS logs | Block and alert on connections to known Tor exit-node lists |\n\nBecause version-based CVEs were identified, ensure vulnerability management continuously reconciles installed versions against the CVE feed rather than relying on periodic scans.",
-    "source": "offline-analyst"
+    "detection_notes": "### Detection opportunities for the blue team\n\n| Activity | Telemetry source | Suggested detection |\n|---|---|---|\n| Port/service scanning | Firewall, NetFlow | One source touching >20 distinct ports within 60s |\n| Content discovery | Web server logs | >100 404s from one source in 5 min |\n| Injection attempts | WAF, app logs | SQL/XSS metacharacter patterns in query strings |\n| Credential attempts | auth.log / 4625 | >5 failures across multiple accounts from one source |\n| Vulnerability scanning | IDS signatures | Nuclei/Nikto user-agents and template probe paths |\n| Tor egress | Proxy/DNS logs | Connections to known Tor exit-node lists |\n| Injection to data access | T1190 | WAF matches on quote/union/sleep patterns, DB error pages in logs, unusual outbound traffic from the app server. |\n| Cross-origin data theft | T1185, T1539 | Requests with unexpected Origin headers, ACAO reflecting arbitrary origins. |\n| Subdomain takeover | T1584 | DNS records pointing at unclaimed provider names; monitoring of CNAME targets. |\n| Internet-exposed management service | T1133, T1021 | New inbound sessions to 6379/27017/9200/2375 from external ranges; process trees spawning shells from DB services. |\n\nBecause version-based CVEs were identified, ensure vulnerability management continuously reconciles installed versions against the CVE feed rather than relying on periodic scans.\n\n**Purple-team check**: replay each row above in the test window and confirm an alert fires. Rows with no alert are the gaps to close first.",
+    "source": "offline-analyst+skills-pack"
   }
 }

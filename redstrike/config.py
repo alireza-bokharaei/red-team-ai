@@ -68,13 +68,51 @@ class RuntimeConfig:
 @dataclass
 class AIConfig:
     enabled: bool = False
-    provider: str = "openai"
-    model: str = "gpt-4o-mini"
+    provider: str = "local"          # local | openai | azure | groq | custom
+    model: str = ""                  # empty -> auto-detect from the local backend
     api_key: str = ""
-    base_url: str = ""
+    base_url: str = ""               # empty -> auto-discover a local server
     temperature: float = 0.2
     max_tokens: int = 1800
     offline_fallback: bool = True
+    autodiscover: bool = True        # scan localhost for Ollama/llama.cpp/LM Studio
+    skills_pack: bool = True         # feed the curated skills library into the prompt
+
+
+@dataclass
+class DashboardConfig:
+    enabled: bool = True
+    host: str = "0.0.0.0"
+    port: int = 8787
+    refresh_seconds: int = 3
+    token: str = ""
+    auth_token: str = ""             # alias kept for clarity
+
+
+@dataclass
+class RunnerConfig:
+    """Terminal multiplexing for parallel phase execution."""
+    max_workers: int = 4
+    backend: str = "thread"          # thread | tmux | screen
+    session_name: str = "redstrike"
+    keep_tmux: bool = True
+    isolate_phases: bool = True
+
+
+@dataclass
+class C2Config:
+    """Depth-of-access validation (blue-team telemetry exercise)."""
+    enabled: bool = False
+    operator_host: str = "127.0.0.1"
+    port: int = 8443
+    tls: bool = True
+    heartbeat_seconds: int = 15
+    jitter: float = 0.3
+    max_session_minutes: int = 45
+    allow_shell: bool = False        # shell is opt-in per session, never a backdoor
+    self_cleanup: bool = True
+    label_prefix: str = "RS-VALIDATION"
+    require_authorization: bool = True
 
 
 @dataclass
@@ -96,6 +134,9 @@ class Config:
     runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
     ai: AIConfig = field(default_factory=AIConfig)
     report: ReportConfig = field(default_factory=ReportConfig)
+    dashboard: DashboardConfig = field(default_factory=DashboardConfig)
+    runner: RunnerConfig = field(default_factory=RunnerConfig)
+    c2: C2Config = field(default_factory=C2Config)
     tools: Dict[str, Any] = field(default_factory=dict)
     raw: Dict[str, Any] = field(default_factory=dict)
 
@@ -124,6 +165,9 @@ class Config:
             runtime=build(RuntimeConfig, data.get("runtime", {})),
             ai=build(AIConfig, data.get("ai", {})),
             report=build(ReportConfig, data.get("report", {})),
+            dashboard=build(DashboardConfig, data.get("dashboard", {})),
+            runner=build(RunnerConfig, data.get("runner", {})),
+            c2=build(C2Config, data.get("c2", {})),
             tools=data.get("tools", {}) or {},
             raw=data,
         )
@@ -198,12 +242,39 @@ runtime:
 
 ai:
   enabled: false
-  provider: openai
-  model: gpt-4o-mini
+  provider: local              # local | openai | groq | custom (any OpenAI-compatible API)
+  model: ""                    # empty = auto-detect from the local server
   api_key: ""
-  base_url: ""
+  base_url: ""                 # empty = auto-discover ollama / llama.cpp / lmstudio / vllm
   temperature: 0.2
   offline_fallback: true
+  autodiscover: true
+  skills_pack: true
+
+dashboard:
+  enabled: true
+  host: 0.0.0.0                 # 127.0.0.1 to keep it local only
+  port: 8787
+  refresh_seconds: 3
+  token: ""                     # optional shared secret for the dashboard API
+
+runner:
+  max_workers: 4
+  backend: thread               # thread | tmux | screen
+  session_name: redstrike
+  keep_tmux: true
+
+c2:
+  enabled: false                # requires explicit authorisation + scope entries
+  operator_host: 127.0.0.1
+  port: 8443
+  tls: true
+  heartbeat_seconds: 15
+  jitter: 0.3
+  max_session_minutes: 45
+  allow_shell: false            # opt-in per session
+  self_cleanup: true
+  label_prefix: RS-VALIDATION
 
 report:
   formats: [html, json, md]

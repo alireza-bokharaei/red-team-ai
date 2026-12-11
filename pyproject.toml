@@ -44,10 +44,13 @@ packages = [
   "redstrike.ai",
   "redstrike.intel",
   "redstrike.playbooks",
+  "redstrike.dashboard",
+  "redstrike.validation",
 ]
 
 [tool.setuptools.package-data]
 redstrike = [
+  "dashboard/static/*",
   "report/templates/*.j2",
   "report/assets/*",
   "playbooks/*.yaml",

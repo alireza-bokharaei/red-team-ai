@@ -279,8 +279,8 @@
       </div>
       <div class="sig">
         <div>OPERATOR <b>operator</b></div>
-        <div>GENERATED <b>2026-12-11 21:57 UTC</b></div>
-        <div>REPORT ID <b>RS-B92C4F40750B</b></div>
+        <div>GENERATED <b>2026-12-11 22:18 UTC</b></div>
+        <div>REPORT ID <b>RS-83F79B088C25</b></div>
       </div>
     </div>
   </div>
@@ -372,7 +372,7 @@
     <div class="prose" style="margin-top: 32px;">
       <p><strong>acme-corp.example</strong> is critically exposed. The assessment produced <strong>7 findings</strong> (1 critical, 2 high, 2 medium, 1 low, 1 informational) across 2 host(s) and 4 exposed service(s). Composite exposure score: <strong>81.5/100</strong>.</p>
 <p>Immediate attention is required for: Unauthenticated Redis exposed to the internet. These represent paths to direct compromise and should be treated as incidents in progress until proven otherwise.</p>
-<p>Testing covered 7 phases of the red-team lifecycle: scanning, gaining access, vulnerability analysis, reconnaissance, enumeration, reporting, remediation.</p>
+<p>Testing covered 7 phases of the red-team lifecycle, mapping to 6 MITRE ATT&amp;CK techniques (T1021, T1133, T1185, T1190, T1539, T1584).</p>
     </div>
   </section>
 
@@ -552,11 +552,38 @@
       <span class="sub">how findings combine<br>into real impact</span>
     </div>
     <div class="prose"><h5>Validated exposure chains</h5>
-<ol>
+<p><strong>1. Injection to data access</strong> · MITRE T1190</p>
+<ul>
+<li><em>Technique</em>: Turn SQL/command injection in the web tier into database read, file read, or OS command execution.</li>
+<li><em>Enabled by</em>: SQL injection in product category filter, CORS reflects arbitrary origins with credentials, Missing HTTP security headers</li>
+<li><em>What the SOC sees</em>: WAF matches on quote/union/sleep patterns, DB error pages in logs, unusual outbound traffic from the app server.</li>
+<li><em>Control that breaks it</em>: Parameterised queries, argument arrays instead of shells, least-privilege DB and service accounts, verbose errors disabled.</li>
+</ul>
+<p><strong>2. Cross-origin data theft</strong> · MITRE T1185, T1539</p>
+<ul>
+<li><em>Technique</em>: Read authenticated API responses from an attacker page via permissive CORS.</li>
+<li><em>Enabled by</em>: CORS reflects arbitrary origins with credentials, Missing HTTP security headers</li>
+<li><em>What the SOC sees</em>: Requests with unexpected Origin headers, ACAO reflecting arbitrary origins.</li>
+<li><em>Control that breaks it</em>: Strict origin allowlist, never wildcard with credentials, short session lifetimes.</li>
+</ul>
+<p><strong>3. Subdomain takeover</strong> · MITRE T1584</p>
+<ul>
+<li><em>Technique</em>: Claim a dangling cloud resource referenced by a DNS record.</li>
+<li><em>Enabled by</em>: Dangling CNAME: legacy.acme-corp.example</li>
+<li><em>What the SOC sees</em>: DNS records pointing at unclaimed provider names; monitoring of CNAME targets.</li>
+<li><em>Control that breaks it</em>: CNAME hygiene checks in CI, provider-integrated takeover monitoring, DNS inventory with owners.</li>
+</ul>
+<p><strong>4. Internet-exposed management service</strong> · MITRE T1133, T1021</p>
+<ul>
+<li><em>Technique</em>: Reach a database/cache/management API directly (Redis, Mongo, Elastic, Docker, RDP, SMB) and use missing authentication.</li>
+<li><em>Enabled by</em>: Unauthenticated Redis exposed to the internet</li>
+<li><em>What the SOC sees</em>: New inbound sessions to 6379/27017/9200/2375 from external ranges; process trees spawning shells from DB services.</li>
+<li><em>Control that breaks it</em>: Default-deny ingress, management plane behind VPN/jump host, authentication enforced at the service, service inventory reconciled monthly.</li>
+</ul>
+<h5>Combined kill paths</h5>
+<ul>
 <li><strong>Direct-access chain</strong> — an internet-exposed management service with default or weak credentials converts a port finding into an authenticated foothold without any application-level exploitation.</li>
-<li><strong>Data-exfiltration chain</strong> — an injection primitive reached through the web tier provides database read access; combined with any exposed backup or config path it escalates to full credential disclosure.</li>
-<li><strong>Session-theft chain</strong> — permissive CORS with credentials allows any attacker page to read authenticated API responses from a victim's browser, bypassing cookie protections entirely.</li>
-</ol></div>
+</ul></div>
   </section>
 
   <!-- ======================= 05 TECHNICAL FINDINGS ======================= -->
@@ -893,9 +920,12 @@ vpn-old.acme-corp.example</pre>
       <span class="sub">purple-team<br>handover</span>
     </div>
     <div class="prose"><h5>Detection opportunities for the blue team</h5>
-<table><thead><tr><th>Activity</th><th>Telemetry source</th><th>Suggested detection</th></tr></thead><tbody><tr><td>Port/service scanning</td><td>Firewall, NetFlow</td><td>Alert on a single source touching &gt;20 distinct ports within 60s</td></tr><tr><td>Content discovery</td><td>Web server logs</td><td>Alert on &gt;100 404s from one source in 5 min</td></tr><tr><td>Injection attempts</td><td>WAF, app logs</td><td>Match SQL/XSS metacharacter patterns in query strings</td></tr><tr><td>Credential attempts</td><td>auth.log / Windows 4625</td><td>Alert on &gt;5 failures across multiple accounts from one source</td></tr><tr><td>Vulnerability scanning</td><td>IDS signatures</td><td>Nuclei/Nikto user-agents and template probe paths</td></tr><tr><td>Tor egress</td><td>Proxy/DNS logs</td><td>Block and alert on connections to known Tor exit-node lists</td></tr></tbody></table>
-<p>Because version-based CVEs were identified, ensure vulnerability management continuously reconciles installed versions against the CVE feed rather than relying on periodic scans.</p></div>
+<table><thead><tr><th>Activity</th><th>Telemetry source</th><th>Suggested detection</th></tr></thead><tbody><tr><td>Port/service scanning</td><td>Firewall, NetFlow</td><td>One source touching &gt;20 distinct ports within 60s</td></tr><tr><td>Content discovery</td><td>Web server logs</td><td>&gt;100 404s from one source in 5 min</td></tr><tr><td>Injection attempts</td><td>WAF, app logs</td><td>SQL/XSS metacharacter patterns in query strings</td></tr><tr><td>Credential attempts</td><td>auth.log / 4625</td><td>&gt;5 failures across multiple accounts from one source</td></tr><tr><td>Vulnerability scanning</td><td>IDS signatures</td><td>Nuclei/Nikto user-agents and template probe paths</td></tr><tr><td>Tor egress</td><td>Proxy/DNS logs</td><td>Connections to known Tor exit-node lists</td></tr><tr><td>Injection to data access</td><td>T1190</td><td>WAF matches on quote/union/sleep patterns, DB error pages in logs, unusual outbound traffic from the app server.</td></tr><tr><td>Cross-origin data theft</td><td>T1185, T1539</td><td>Requests with unexpected Origin headers, ACAO reflecting arbitrary origins.</td></tr><tr><td>Subdomain takeover</td><td>T1584</td><td>DNS records pointing at unclaimed provider names; monitoring of CNAME targets.</td></tr><tr><td>Internet-exposed management service</td><td>T1133, T1021</td><td>New inbound sessions to 6379/27017/9200/2375 from external ranges; process trees spawning shells from DB services.</td></tr></tbody></table>
+<p>Because version-based CVEs were identified, ensure vulnerability management continuously reconciles installed versions against the CVE feed rather than relying on periodic scans.</p>
+<p><strong>Purple-team check</strong>: replay each row above in the test window and confirm an alert fires. Rows with no alert are the gaps to close first.</p></div>
   </section>
+
+  <!-- ======================= 07b DEPTH OF ACCESS ======================= -->
 
   <!-- ======================= 08 APPENDIX ======================= -->
   <section class="block">
@@ -997,15 +1027,15 @@ vpn-old.acme-corp.example</pre>
         exfiltrated.
       </p>
       <p style="margin: 12px 0 0; font-size: 12.5px; color: var(--ink-faint);">
-        Analysis source: offline-analyst · Framework: RedStrike 2.0 · Report ID:
-        RS-B92C4F40750B
+        Analysis source: offline-analyst+skills-pack · Framework: RedStrike 2.0 · Report ID:
+        RS-83F79B088C25
       </p>
     </div>
   </section>
 
   <footer>
     <div>RedStrike Security · CONFIDENTIAL</div>
-    <div>acme-corp.example · 2026-12-11 21:57 UTC</div>
+    <div>acme-corp.example · 2026-12-11 22:18 UTC</div>
   </footer>
 </div>
 

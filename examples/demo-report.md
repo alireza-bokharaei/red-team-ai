@@ -1,11 +1,11 @@
 # Red Team Assessment Report — Acme Corp
 
 **Classification:** CONFIDENTIAL
-**Report ID:** RS-B92C4F40750B
+**Report ID:** RS-83F79B088C25
 **Target:** `acme-corp.example`
 **Operator:** operator
 **Authorization reference:** PO-2026-0142 / Acme Corp, signed 2026-01-08
-**Generated:** 2026-12-11 21:57 UTC
+**Generated:** 2026-12-11 22:18 UTC
 **Duration:** 20m 40s
 
 ---
@@ -26,7 +26,7 @@
 
 Immediate attention is required for: Unauthenticated Redis exposed to the internet. These represent paths to direct compromise and should be treated as incidents in progress until proven otherwise.
 
-Testing covered 7 phases of the red-team lifecycle: scanning, gaining access, vulnerability analysis, reconnaissance, enumeration, reporting, remediation.
+Testing covered 7 phases of the red-team lifecycle, mapping to 6 MITRE ATT&CK techniques (T1021, T1133, T1185, T1190, T1539, T1584).
 
 ---
 
@@ -73,9 +73,37 @@ Testing covered 7 phases of the red-team lifecycle: scanning, gaining access, vu
 
 ### Validated exposure chains
 
-1. **Direct-access chain** — an internet-exposed management service with default or weak credentials converts a port finding into an authenticated foothold without any application-level exploitation.
-2. **Data-exfiltration chain** — an injection primitive reached through the web tier provides database read access; combined with any exposed backup or config path it escalates to full credential disclosure.
-3. **Session-theft chain** — permissive CORS with credentials allows any attacker page to read authenticated API responses from a victim's browser, bypassing cookie protections entirely.
+**1. Injection to data access** · MITRE T1190
+
+- *Technique*: Turn SQL/command injection in the web tier into database read, file read, or OS command execution.
+- *Enabled by*: SQL injection in product category filter, CORS reflects arbitrary origins with credentials, Missing HTTP security headers
+- *What the SOC sees*: WAF matches on quote/union/sleep patterns, DB error pages in logs, unusual outbound traffic from the app server.
+- *Control that breaks it*: Parameterised queries, argument arrays instead of shells, least-privilege DB and service accounts, verbose errors disabled.
+
+**2. Cross-origin data theft** · MITRE T1185, T1539
+
+- *Technique*: Read authenticated API responses from an attacker page via permissive CORS.
+- *Enabled by*: CORS reflects arbitrary origins with credentials, Missing HTTP security headers
+- *What the SOC sees*: Requests with unexpected Origin headers, ACAO reflecting arbitrary origins.
+- *Control that breaks it*: Strict origin allowlist, never wildcard with credentials, short session lifetimes.
+
+**3. Subdomain takeover** · MITRE T1584
+
+- *Technique*: Claim a dangling cloud resource referenced by a DNS record.
+- *Enabled by*: Dangling CNAME: legacy.acme-corp.example
+- *What the SOC sees*: DNS records pointing at unclaimed provider names; monitoring of CNAME targets.
+- *Control that breaks it*: CNAME hygiene checks in CI, provider-integrated takeover monitoring, DNS inventory with owners.
+
+**4. Internet-exposed management service** · MITRE T1133, T1021
+
+- *Technique*: Reach a database/cache/management API directly (Redis, Mongo, Elastic, Docker, RDP, SMB) and use missing authentication.
+- *Enabled by*: Unauthenticated Redis exposed to the internet
+- *What the SOC sees*: New inbound sessions to 6379/27017/9200/2375 from external ranges; process trees spawning shells from DB services.
+- *Control that breaks it*: Default-deny ingress, management plane behind VPN/jump host, authentication enforced at the service, service inventory reconciled monthly.
+
+### Combined kill paths
+
+- **Direct-access chain** — an internet-exposed management service with default or weak credentials converts a port finding into an authenticated foothold without any application-level exploitation.
 
 ---
 
@@ -239,14 +267,20 @@ vpn-old.acme-corp.example
 
 | Activity | Telemetry source | Suggested detection |
 |---|---|---|
-| Port/service scanning | Firewall, NetFlow | Alert on a single source touching >20 distinct ports within 60s |
-| Content discovery | Web server logs | Alert on >100 404s from one source in 5 min |
-| Injection attempts | WAF, app logs | Match SQL/XSS metacharacter patterns in query strings |
-| Credential attempts | auth.log / Windows 4625 | Alert on >5 failures across multiple accounts from one source |
+| Port/service scanning | Firewall, NetFlow | One source touching >20 distinct ports within 60s |
+| Content discovery | Web server logs | >100 404s from one source in 5 min |
+| Injection attempts | WAF, app logs | SQL/XSS metacharacter patterns in query strings |
+| Credential attempts | auth.log / 4625 | >5 failures across multiple accounts from one source |
 | Vulnerability scanning | IDS signatures | Nuclei/Nikto user-agents and template probe paths |
-| Tor egress | Proxy/DNS logs | Block and alert on connections to known Tor exit-node lists |
+| Tor egress | Proxy/DNS logs | Connections to known Tor exit-node lists |
+| Injection to data access | T1190 | WAF matches on quote/union/sleep patterns, DB error pages in logs, unusual outbound traffic from the app server. |
+| Cross-origin data theft | T1185, T1539 | Requests with unexpected Origin headers, ACAO reflecting arbitrary origins. |
+| Subdomain takeover | T1584 | DNS records pointing at unclaimed provider names; monitoring of CNAME targets. |
+| Internet-exposed management service | T1133, T1021 | New inbound sessions to 6379/27017/9200/2375 from external ranges; process trees spawning shells from DB services. |
 
 Because version-based CVEs were identified, ensure vulnerability management continuously reconciles installed versions against the CVE feed rather than relying on periodic scans.
+
+**Purple-team check**: replay each row above in the test window and confirm an alert fires. Rows with no alert are the gaps to close first.
 
 ---
 
@@ -270,4 +304,4 @@ Technologies: redis
 ---
 
 *Generated by RedStrike 2.0 · RedStrike Security · CONFIDENTIAL*
-*Analysis source: offline-analyst*
+*Analysis source: offline-analyst+skills-pack*

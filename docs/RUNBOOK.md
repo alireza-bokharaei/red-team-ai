@@ -240,3 +240,60 @@ parameterised statement, ticket APP-1421, verified by retest on 2026-02-01" is.
 The report's **exposure index** (0–100) is a weighted sum of severity counts
 (critical 40, high 15, medium 5, low 1.5), capped at 100. It is a communication device, not a
 standardised metric — state that if a client asks.
+
+---
+
+## Operations extras
+
+### Running in parallel (swarm)
+
+```
+stage 1  recon + scan          both read the target, neither depends on the other
+stage 2  enum + vuln           enum enriches URLs, vuln consumes them
+stage 3  exploit               needs URLs and findings
+stage 4  privesc/persist/clean independent host audits
+stage 5  report + remedy       needs everything before it
+```
+
+Anything that would break a dependency order is impossible by construction: stages run
+sequentially, only phases inside a stage run concurrently. Use `-w` to cap concurrency (default 4)
+— more workers than target diversity just adds rate-limit pain.
+
+With `--backend tmux` each phase gets its own window; the first window is a live status table.
+Detach with `Ctrl-b d`, reattach with `tmux attach -t redstrike-<name>`.
+
+### Reading the dashboard while a scan runs
+
+The dashboard polls `campaign.json` every 3 s. A phase in flight shows `running`, its findings
+stream in as they are written, and the console view shows the audit log line by line. If the
+engagement dies, the dashboard keeps showing the last persisted state — it is never the source of
+truth, only a viewer.
+
+### Importing the client's scanner output
+
+Ask the client for the **raw export**, not a PDF:
+
+| Product | Where to get it |
+|---|---|
+| Nessus | Scans → Export → Nessus (.nessus) |
+| Qualys VMDR | Reports → Scan Results → XML |
+| OpenVAS/GVM | Report → Download → XML |
+| Burp | Extender → Export issues → XML |
+| Acunetix | Export → XML or JSON |
+| InsightVM | Report → Export → XML |
+
+Then reconcile: a finding present in **both** the scanner and manual testing is high-confidence.
+A critical that only manual testing found is the report's headline — scanners miss business logic,
+access control and chained issues by construction.
+
+### Measuring detection during validation
+
+1. Agree the window and the label with the SOC.
+2. Start the listener, build the artefacts, transfer to the in-scope host.
+3. Run the labelled beacon.
+4. Record: first beacon time, first SOC alert time → **detection latency**.
+5. Ask which rule fired. If none fired, that rule becomes the remediation item.
+6. `cleanup.sh`, verify, attach output.
+
+The number that matters is step 4. A fast detection with a "medium" finding is a better outcome
+than a slow one with a "critical".

@@ -7,6 +7,7 @@
 Anonymised by Tor · Ten-phase lifecycle · Premium client deliverables · Zero-dependency core
 
 `Python 3.9+` · `Kali / Debian / Ubuntu` · `MIT licensed`
+`parallel swarm` · `browser dashboard` · `offline local model` · `commercial scanner import`
 
 </div>
 
@@ -119,6 +120,145 @@ open examples/demo-report.html
 
 The generated files in `examples/` are a full sample deliverable — cover, gauge, findings,
 attack chains, roadmap, detection guidance and appendix.
+
+---
+
+## Mission control (browser)
+
+```bash
+redstrike dashboard --workspace engagements --host 127.0.0.1 --port 8787
+# expose on the LAN deliberately (optional shared secret):
+redstrike dashboard --host 0.0.0.0 --token "$(openssl rand -hex 16)"
+```
+
+A single-page dashboard streams live engagement state (poll every 3 s):
+
+- **overview** — exposure gauge, severity distribution, ten-phase timeline, priority findings
+- **findings** — filterable by severity, click any row for evidence, CVSS vector and references
+- **phases** — per-phase status, findings and duration
+- **console** — the append-only audit log rendered as a terminal
+- **reports** — every deliverable, served straight from the workspace
+- **side rail** — hosts, artefacts, Tor statistics, authorisation reference
+
+API (for your own tooling): `/api/health`, `/api/engagements`, `/api/state?name=`,
+`/api/findings?name=`, `/files/<workspace>/<path>`, `POST /api/kill`.
+
+Security: binds `127.0.0.1` by default, optional token (`?token=` / `X-RS-Token`), file serving is
+restricted to the workspace tree plus a suffix allowlist (no path traversal, no `.env` leaks).
+
+## Multi-terminal parallel execution
+
+Phases are scheduled in dependency stages and executed several at a time:
+
+```
+discovery  recon + scan  →  analysis  enum + vuln  →  access  exploit
+           →  post-exploitation  privesc + persistence + cleanup  →  deliverables
+```
+
+```bash
+# threads with per-phase logs (default)
+redstrike swarm acme.com --i-have-authorization --authorization-ref PO-1 -w 4
+
+# one real terminal window per phase (tmux), watch them all live
+redstrike swarm acme.com --backend tmux --i-have-authorization --authorization-ref PO-1
+tmux attach -t redstrike-acme.com
+
+# screen instead of tmux
+redstrike swarm acme.com --backend screen -w 4 --i-have-authorization --authorization-ref PO-1
+
+# run a single phase later in its own terminal
+redstrike phase vulnerability_analysis --workspace engagements/acme.com-20260112-101500
+redstrike swarm-status --workspace engagements
+```
+
+Per-phase logs land in `<workspace>/logs/<phase>.log`; the merged result and timings in
+`reporting/swarm.json`. A failing phase never stops the others.
+
+## Paid / enterprise scanners
+
+Two integration styles, both work with no licence at runtime:
+
+**Ingestion** — parse the client's export and fold it into the report:
+
+```bash
+redstrike run acme.com --scanner-import client-nessus.nessus \
+                       --scanner-import qualys-vm.xml \
+                       --scanner-import burp.xml \
+                       --i-have-authorization --authorization-ref PO-1
+```
+
+| Format | Source | Notes |
+|---|---|---|
+| `.nessus` | Tenable Nessus | plugins, CVSS, CVE, plugin output as evidence |
+| Qualys VM XML | Qualys VMDR | QID, CVE, diagnosis/solution |
+| OpenVAS / GVM XML | Greenbone | NVT id, severity score, refs |
+| Burp XML | PortSwigger | web issues with request/response snippets |
+| Acunetix XML/JSON | Invicti | web findings |
+| Nexpose XML | Rapid7 InsightVM | risk score, proof |
+| Nuclei JSONL | ProjectDiscovery | template id, classification |
+| Snyk JSON | Snyk | dependency/SCA findings |
+| DefectDojo JSON | OWASP | aggregated findings |
+| CSV | anything | generic column mapping |
+
+Imported findings are tagged (`imported`, source), enriched from the offline CVE KB, de-duplicated
+against hand-found issues, and **cross-referenced** — the report calls out which criticals the
+scanner missed, which is usually the strongest argument for manual testing.
+
+**Live API** (optional, credentials from the environment only, never from config):
+
+```bash
+export REDSTRIKE_NESSUS_URL=https://tenable.corp:8834
+export REDSTRIKE_NESSUS_ACCESS_KEY=... REDSTRIKE_NESSUS_SECRET_KEY=...
+export REDSTRIKE_QUALYS_URL=... REDSTRIKE_QUALYS_USERNAME=... REDSTRIKE_QUALYS_PASSWORD=...
+export REDSTRIKE_GVM_HOST=... REDSTRIKE_GVM_USERNAME=... REDSTRIKE_GVM_PASSWORD=...
+export REDSTRIKE_DEFECTDOJO_URL=... REDSTRIKE_DEFECTDOJO_API_KEY=...
+```
+
+## Offline / local model ("Claude offline")
+
+Analysis runs against a model **on your machine** — no cloud, nothing leaves the host:
+
+```bash
+ollama serve && ollama pull qwen2.5:14b        # or llama3.1, mistral, deepseek-coder
+redstrike ai status                            # auto-discovers running servers
+redstrike ai enable                            # persist endpoint + model
+redstrike ai test                              # one round-trip
+redstrike run acme.com --ai ...                # narrative sections from the local model
+```
+
+Supported endpoints (any OpenAI-compatible `/v1/chat/completions`): Ollama, llama.cpp server,
+LM Studio, vLLM, text-generation-webui, LocalAI, or a custom `--base-url`.
+
+If no model is reachable, the **offline analyst** takes over: a deterministic engine over a
+curated skills pack (10 skills mapping technique → MITRE ATT&CK → detection → control). The report
+is never blocked on a model, and every number in it is reproducible.
+
+## Depth-of-access validation (controlled C2)
+
+For purple-team exercises that must answer "how deep could they get, and would you see it?".
+This is a **labelled, time-boxed, self-removing** channel — not a stealth implant, by design:
+
+```bash
+# 1. operator listener (must be reachable from the target)
+redstrike validation serve --workspace engagements --port 8443 --minutes 30
+#    add --allow-shell to permit interactive commands (opt-in, per run)
+
+# 2. generate the artefact set for the in-scope target
+redstrike validation build engagements/acme.com-20260112-101500 \
+    --operator-host 203.0.113.50 --operator-port 8443 --minutes 30 --shell
+
+# 3. after the exercise
+./cleanup.sh        # on the target; attach the output to the report
+```
+
+Guardrails baked in: `RS-VALIDATION-<campaign>` label in every filename, process and beacon;
+hard TTL with self-deletion; scope check rejects beacons from hosts outside the engagement;
+shell disabled unless explicitly enabled; every event logged to `validation/sessions.jsonl` and
+rendered as a **Depth of Access Validation** section in the report. `POST /api/kill` on the
+dashboard (or Ctrl-C in the listener) tells every beacon to exit immediately.
+
+Why labelled rather than stealthy: a visible, expiring artefact produces better detection
+telemetry. The deliverable is the *detection latency* — time from first beacon to first SOC alert.
 
 ---
 
@@ -293,7 +433,11 @@ redstrike/
 ├── tor/                controller.py (control protocol) · manager.py (daemon) · rotator.py (NEWNYM)
 ├── tools/              registry.py (55+ tools) · runner.py (safe exec) · http.py (proxied client)
 ├── intel/              cvss.py (CVSS 3.1 calculator) · feeds.py (CVE cache + offline KB)
-├── ai/                 analyst.py (LLM + deterministic offline analyst)
+├── ai/                 analyst.py (LLM + offline) · backend.py (local models) · skills.py
+├── intel/              cvss.py · feeds.py (CVE KB) · scanners.py (Nessus/Qualys/... parsers)
+├── swarm.py            parallel + multi-terminal orchestration
+├── dashboard/          app.py (stdlib HTTP) · state.py · static/index.html
+├── validation/         payloads.py (labelled artefacts) · server.py (TTL C2 listener)
 ├── report/             generator.py · markdown.py · templates/
 ├── playbooks/          one YAML per scenario
 └── phases/             one agent per phase
@@ -319,7 +463,7 @@ These are design decisions, not missing features:
 |---|---|---|
 | Weaponised exploit payloads | A framework that ships 0-days is unusable in a professional engagement and illegal in most contexts | Non-destructive validation that *proves* exploitability, plus a reviewed Metasploit `check` plan |
 | Log wiping / timestomping / anti-forensics | Hides attacker activity from the people you are paid to help; corrupts the evidence chain | Artefact register, cleanup checklist, defender timeline |
-| Self-installing backdoors / C2 implants | Outside the scope of an assessment and a legal minefield | Persistence-surface audit + detection mapping; real C2 work belongs in a licensed, separately authorised engagement |
+| Stealth implants / anti-forensic C2 | Hiding from the defenders you were hired to help defeats the purpose | A *labelled, TTL-bound, self-removing* validation channel (`redstrike validation`) that produces real detection telemetry, plus a persistence-surface audit |
 | Brute-force floods | Locks accounts, trips SOC alerts, is not how real intrusions start | Single attempt per known-default pair, throttled, with results recorded |
 
 If an engagement genuinely needs implant-based persistence, that is a separate authorisation
@@ -351,9 +495,12 @@ pip install -e ".[dev]"
 pytest -q          # 100% offline: no packets leave the machine
 ```
 
-Coverage includes scope enforcement, the authorisation gate, CVSS 3.1 scoring against known
-vectors, the Tor control protocol (parsers, torrc, rotation logic), tool execution and dry-run
-semantics, report rendering in all formats, and XSS-safety of the Markdown renderer.
+91 tests, all offline. Coverage includes scope enforcement, the authorisation gate, CVSS 3.1
+scoring against known vectors, the Tor control protocol (parsers, torrc, rotation logic), tool
+execution and dry-run semantics, report rendering in all formats, XSS-safety of the Markdown
+renderer, all ten scanner export parsers, dashboard API + path-traversal and token enforcement,
+swarm staging and failure isolation, and the validation channel's label, scope, TTL, shell-gating
+and kill-switch guarantees.
 
 ---
 

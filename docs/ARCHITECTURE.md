@@ -53,6 +53,31 @@
 6. **ReportingAgent** asks the analyst (LLM or offline) for narrative, then renders all formats.
 7. **RemediationAgent** buckets findings into time windows with control mappings.
 
+## New subsystems (v2.1)
+
+```
+          ┌──────────── dashboard/ ────────────┐
+ browser ─┤ stdlib HTTP · state.py · SPA      ├─ reads campaign.json + audit.log
+          └───────────────┬───────────────────┘
+                          │ (read-only)
+   cli ──► orchestrator ──┼──► swarm.py ────► phase agents (threads | tmux | screen)
+                          │
+                          ├──► intel/scanners.py ──► import + cross-reference
+                          ├──► ai/backend.py ──────► local model | offline skills pack
+                          └──► validation/ ────────► labelled TTL channel + sessions.jsonl
+```
+
+Four rules kept everything composable:
+
+1. **The dashboard is a viewer, never an owner.** It reads the same files the orchestrator writes,
+   so it can be started before, during or after an engagement, and it cannot corrupt a run.
+2. **The swarm only parallelises what is safe.** Dependency stages are a static list, not a
+   heuristic; a phase can never start before its inputs exist.
+3. **Scanner import is a normaliser.** Every parser produces `Finding` objects, so imported data
+   flows through the same triage, scoring and report path as hand-found issues.
+4. **Validation artefacts are self-describing.** The label, TTL and cleanup script travel with the
+   artefact, so an operator who never reads the docs still leaves nothing behind.
+
 ## Key invariants
 
 | Invariant | Where enforced | Why |
