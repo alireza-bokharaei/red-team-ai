@@ -1,11 +1,11 @@
 # Red Team Assessment Report — Acme Corp
 
 **Classification:** CONFIDENTIAL
-**Report ID:** RS-AB59DAC347C2
+**Report ID:** RS-DC79A070DE00
 **Target:** `acme-corp.example`
 **Operator:** operator
 **Authorization reference:** PO-2026-0142 / Acme Corp, signed 2026-01-08
-**Generated:** 2026-12-11 22:37 UTC
+**Generated:** 2026-12-11 22:52 UTC
 **Duration:** 20m 40s
 
 ---

@@ -328,3 +328,77 @@ it when you know the environment.
   they dilute your signal-to-noise ratio with the triage team.
 - Run `redstrike report bounty <workspace> --profile <platform>` and read the generated file
   once more before pasting. It is a draft, not a submission.
+
+---
+
+## Code review, chains and retest in practice
+
+### When to review code
+
+Black-box testing finds what is reachable. Code review finds what is *one parameter away*
+from being reachable. Do both when you have repository access:
+
+```bash
+redstrike run acme.com --code ./repo --i-have-authorization --authorization-ref PO-1
+```
+
+Read the results in this order: **secrets → injection sinks → auth logic → dependencies**.
+A committed AWS key outranks every other finding in the report, because it is already working
+for someone else.
+
+Triage the noise honestly:
+
+- a hit in `tests/` or a fixture is usually fine — add `.redstrike-ignore` with the reason
+- `verify=False` in a tool that connects to arbitrary client hosts is often deliberate
+- `MD5` for a cache key or a stable ID is not a vulnerability; say so and suppress it
+
+### Writing a chain that survives review
+
+A chain is an argument, so it must be defensible line by line:
+
+1. Every step cites a finding by ID. No step is "an attacker could probably…".
+2. Assumptions go in their own list, visibly separate from evidence.
+3. Name the single cheapest fix that breaks the path. "Fix everything" is not advice.
+4. Never re-grade a finding because a chain exists. Report the chain's combined severity in the
+   chain section and leave the individual severities alone — otherwise your numbers stop being
+   comparable across engagements, and the client's tracker will disagree with your report.
+
+### The retest conversation
+
+Send the baseline at the end of the assessment:
+
+> "These seven checks are read-only and repeatable. Run them yourself after the fixes, or ask
+> us to; the output is a table of what changed."
+
+That single sentence converts a retest from a cost into a service the client values, because it
+answers the question their board actually asks: *are we safer than last quarter?*
+
+When a retest says **not testable**, do not soften it. "We could not reach the host" is the
+truth, and it is more useful than a false green tick. Chase it until it becomes testable —
+an unreachable host is either a fixed firewall rule (good, document it) or a broken deployment
+(alarming, and worth its own finding).
+
+## Server operations quick reference
+
+```bash
+# status and logs
+systemctl status redstrike-dashboard
+journalctl -u redstrike-dashboard -n 100
+
+# nightly backup + verification (also in cron)
+redstrike backup create -o /opt/redstrike/backups --full
+redstrike backup verify /opt/redstrike/backups/redstrike-backup-*.tar.gz
+
+# before an upgrade
+redstrike backup create -o /tmp --full
+sudo ./deploy/install-server.sh                    # idempotent, keeps config
+redstrike doctor
+
+# after an incident on the server itself
+redstrike backup list <archive>     # what did we have?
+redstrike backup restore <archive> --to /srv/recovery --only config,workspaces
+```
+
+Never restore with `--overwrite` on a live host unless you have already copied the current
+state somewhere else. The default keeps existing files precisely so that "recover" never
+means "replace the evidence".

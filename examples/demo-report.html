@@ -170,6 +170,29 @@
   .cvss .lbl { font-size: 9px; letter-spacing: .14em; color: var(--ink-faint);
     text-transform: uppercase; }
   .finding-body { padding: 20px 24px 24px; display: grid; gap: 18px; }
+  .lede { font-size: 14.5px; color: var(--ink-dim); line-height: 1.65; margin-bottom: 22px;
+    max-width: 68ch; }
+  .chain { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid #b3123f;
+    border-radius: 10px; padding: 20px 24px; margin-bottom: 18px; }
+  .chain-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .chain-head h3 { margin: 0; font-size: 17px; font-weight: 600; }
+  .chain-narrative { color: var(--ink-dim); font-size: 14px; line-height: 1.6; margin: 0 0 14px; }
+  .chain-steps { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 9px; }
+  .chain-steps li { font-size: 13.5px; }
+  .chain-step-title { color: var(--ink); text-decoration: none; font-weight: 500; }
+  .chain-step-title:hover { text-decoration: underline; }
+  .chain-role { display: block; color: var(--ink-faint); font-size: 12px; margin-top: 2px; }
+  .chain-asset { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); }
+  .chain-impact, .chain-fix, .chain-assumes { font-size: 13px; line-height: 1.55;
+    color: var(--ink-dim); margin-top: 6px; }
+  .chain-fix { border-left: 2px solid #3fb950; padding-left: 10px; }
+  .chain-assumes { font-style: italic; color: var(--ink-faint); }
+  .sub-head { font-size: 15px; margin: 26px 0 14px; color: var(--ink); }
+  .bridge-panel { background: rgba(63,185,80,.06); border: 1px solid rgba(63,185,80,.25);
+    border-radius: 10px; padding: 16px 20px; margin-top: 8px; }
+  .bridge-k { font-family: var(--mono); font-size: 10px; letter-spacing: .12em;
+    text-transform: uppercase; color: #3fb950; margin-bottom: 8px; }
+  .bridge-panel ul { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--ink-dim); }
   .headline { margin-top: 28px; background: var(--panel); border: 1px solid var(--line);
     border-radius: 10px; padding: 20px 24px; }
   .headline-k { font-family: var(--mono); font-size: 10px; letter-spacing: .14em;
@@ -299,8 +322,8 @@
       </div>
       <div class="sig">
         <div>OPERATOR <b>operator</b></div>
-        <div>GENERATED <b>2026-12-11 22:37 UTC</b></div>
-        <div>REPORT ID <b>RS-AB59DAC347C2</b></div>
+        <div>GENERATED <b>2026-12-11 22:52 UTC</b></div>
+        <div>REPORT ID <b>RS-DC79A070DE00</b></div>
       </div>
     </div>
   </div>
@@ -597,39 +620,60 @@
       <h2>Attack Chains</h2>
       <span class="sub">how findings combine<br>into real impact</span>
     </div>
-    <div class="prose"><h5>Validated exposure chains</h5>
-<p><strong>1. Injection to data access</strong> · MITRE T1190</p>
-<ul>
-<li><em>Technique</em>: Turn SQL/command injection in the web tier into database read, file read, or OS command execution.</li>
-<li><em>Enabled by</em>: SQL injection in product category filter, CORS reflects arbitrary origins with credentials, Missing HTTP security headers</li>
-<li><em>What the SOC sees</em>: WAF matches on quote/union/sleep patterns, DB error pages in logs, unusual outbound traffic from the app server.</li>
-<li><em>Control that breaks it</em>: Parameterised queries, argument arrays instead of shells, least-privilege DB and service accounts, verbose errors disabled.</li>
-</ul>
-<p><strong>2. Cross-origin data theft</strong> · MITRE T1185, T1539</p>
-<ul>
-<li><em>Technique</em>: Read authenticated API responses from an attacker page via permissive CORS.</li>
-<li><em>Enabled by</em>: CORS reflects arbitrary origins with credentials, Missing HTTP security headers</li>
-<li><em>What the SOC sees</em>: Requests with unexpected Origin headers, ACAO reflecting arbitrary origins.</li>
-<li><em>Control that breaks it</em>: Strict origin allowlist, never wildcard with credentials, short session lifetimes.</li>
-</ul>
-<p><strong>3. Subdomain takeover</strong> · MITRE T1584</p>
-<ul>
-<li><em>Technique</em>: Claim a dangling cloud resource referenced by a DNS record.</li>
-<li><em>Enabled by</em>: Dangling CNAME: legacy.acme-corp.example</li>
-<li><em>What the SOC sees</em>: DNS records pointing at unclaimed provider names; monitoring of CNAME targets.</li>
-<li><em>Control that breaks it</em>: CNAME hygiene checks in CI, provider-integrated takeover monitoring, DNS inventory with owners.</li>
-</ul>
-<p><strong>4. Internet-exposed management service</strong> · MITRE T1133, T1021</p>
-<ul>
-<li><em>Technique</em>: Reach a database/cache/management API directly (Redis, Mongo, Elastic, Docker, RDP, SMB) and use missing authentication.</li>
-<li><em>Enabled by</em>: Unauthenticated Redis exposed to the internet</li>
-<li><em>What the SOC sees</em>: New inbound sessions to 6379/27017/9200/2375 from external ranges; process trees spawning shells from DB services.</li>
-<li><em>Control that breaks it</em>: Default-deny ingress, management plane behind VPN/jump host, authentication enforced at the service, service inventory reconciled monthly.</li>
-</ul>
-<h5>Combined kill paths</h5>
-<ul>
-<li><strong>Direct-access chain</strong> — an internet-exposed management service with default or weak credentials converts a port finding into an authenticated foothold without any application-level exploitation.</li>
-</ul></div>
+
+    <p class="lede">
+      Individually, most of the findings in this report are survivable. What matters is how
+      they combine. Below are the paths we can build from evidence we actually recorded —
+      each step names the finding that supplies it, and every assumption is stated.
+    </p>
+
+    <div class="chain">
+      <div class="chain-head">
+        <span class="sev-badge" style="background: #d6a400">medium</span>
+        <h3>Reconnaissance that hands over the target list</h3>
+      </div>
+      <p class="chain-narrative">Public sources told us which hosts exist and which are forgotten. Combined with an attack surface that is reachable, this turns guesswork into a worklist — and the forgotten hosts are usually the unpatched ones.</p>
+      <ol class="chain-steps">
+        <li>
+          <a href="#RS-FCCDA7AA" class="chain-step-title">Dangling CNAME: legacy.acme-corp.example</a>
+          <span class="chain-role">inventory disclosure from public sources — gives visibility into the internal network</span>
+<code class="chain-asset">legacy.acme-corp.example</code>        </li>
+        <li>
+          <a href="#RS-C39EE461" class="chain-step-title">Unauthenticated Redis exposed to the internet</a>
+          <span class="chain-role">something in that inventory worth attacking — gives direct access to a datastore, usable credentials, a reachable entry point</span>
+<code class="chain-asset">203.0.113.24:6379</code>        </li>
+      </ol>
+      <div class="chain-impact"><strong>If this completes:</strong> A prioritised target list assembled entirely from public data, with no traffic to your network until the attacker is ready to use it.</div>
+      <div class="chain-fix"><strong>Break it here:</strong> Treat forgotten DNS records and shadow IT as vulnerabilities. Maintain an inventory that includes what you no longer remember deploying.</div>
+    </div>
+
+    <h3 class="sub-head">Complete paths contained in a single finding</h3>
+    <div class="chain">
+      <div class="chain-head">
+        <span class="sev-badge" style="background: #b3123f">critical</span>
+        <h3>Internet exposure to bulk data</h3>
+      </div>
+      <p class="chain-narrative">A service that should be private answers to the internet, and its authentication does not hold. We did not need an exploit: services that fail this way were built to trust their network, so reaching them is the same as being authorised.</p>
+      <ol class="chain-steps">
+        <li>
+          <a href="#RS-C39EE461" class="chain-step-title">Unauthenticated Redis exposed to the internet</a>
+          <span class="chain-role">a service that answers the internet</span>
+<code class="chain-asset">203.0.113.24:6379</code>        </li>
+        <li>
+          <a href="#RS-C39EE461" class="chain-step-title">Unauthenticated Redis exposed to the internet</a>
+          <span class="chain-role">a way past its authentication</span>
+<code class="chain-asset">203.0.113.24:6379</code>        </li>
+      </ol>
+      <div class="chain-impact"><strong>If this completes:</strong> Direct read and write access to the data on the exposed host, without any credentials. This is the shortest path from the internet to your records.</div>
+      <div class="chain-fix"><strong>Break it here:</strong> Remove the public route to the service. That single change breaks the chain even before you harden authentication.</div>
+    </div>
+
+    <div class="bridge-panel">
+      <div class="bridge-k">Fix one thing, break several paths</div>
+      <ul>
+        <li><strong>Unauthenticated Redis exposed to the internet</strong> appears in 2 of the paths above.</li>
+      </ul>
+    </div>
   </section>
 
   <!-- ======================= 05 TECHNICAL FINDINGS ======================= -->
@@ -1267,6 +1311,91 @@ vpn-old.acme-corp.example</pre>
 
   <!-- ======================= 07b DEPTH OF ACCESS ======================= -->
 
+  <!-- ======================= 07c RETEST ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">07c</span>
+      <h2>Retest Results</h2>
+      <span class="sub">what changed<br>since the assessment</span>
+    </div>
+    <p class="lede">4 of 7 findings on acme-corp.example are fixed; 2 still reproduce and 1 could not be tested.</p>
+    <table class="matrix">
+      <thead>
+        <tr><th style="width:110px">Finding</th><th style="width:110px">Before</th>
+        <th style="width:110px">Now</th><th style="width:150px">Outcome</th><th>Evidence</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="id">RS-E6005569</td>
+          <td>vulnerable</td>
+          <td>clean</td>
+          <td>
+<span class="pill ok">fixed</span>
+          </td>
+          <td>content-security-policy now present (HTTP 200)</td>
+        </tr>
+        <tr>
+          <td class="id">RS-130AA963</td>
+          <td>vulnerable</td>
+          <td>clean</td>
+          <td>
+<span class="pill ok">fixed</span>
+          </td>
+          <td>httpd reports 2.4.62; traversal path returns 404</td>
+        </tr>
+        <tr>
+          <td class="id">RS-C7E832D1</td>
+          <td>vulnerable</td>
+          <td>clean</td>
+          <td>
+<span class="pill ok">fixed</span>
+          </td>
+          <td>origin https://rs-retest.invalid → allow-origin absent</td>
+        </tr>
+        <tr>
+          <td class="id">RS-2977BD29</td>
+          <td>vulnerable</td>
+          <td>clean</td>
+          <td>
+<span class="pill ok">fixed</span>
+          </td>
+          <td>certificate transparency subdomains removed from DNS</td>
+        </tr>
+        <tr>
+          <td class="id">RS-C39EE461</td>
+          <td>vulnerable</td>
+          <td>vulnerable</td>
+          <td>
+<span class="pill failed">still vulnerable</span>
+          </td>
+          <td>tcp/6379 still accepts connections</td>
+        </tr>
+        <tr>
+          <td class="id">RS-72B86920</td>
+          <td>vulnerable</td>
+          <td>vulnerable</td>
+          <td>
+<span class="pill failed">still vulnerable</span>
+          </td>
+          <td>boolean pair still changes the body</td>
+        </tr>
+        <tr>
+          <td class="id">RS-FCCDA7AA</td>
+          <td>—</td>
+          <td>—</td>
+          <td>
+<span class="pill skipped">not testable</span>          </td>
+          <td>host did not resolve at retest time</td>
+        </tr>
+      </tbody>
+    </table>
+    <p style="margin-top:14px;font-size:13px;color:var(--ink-dim);">
+      Checks are read-only and repeatable: the same command produced the "before" and "now"
+      column. Anything listed as <em>not testable</em> was not reachable at retest time and is
+      reported as unknown rather than fixed.
+    </p>
+  </section>
+
   <!-- ======================= 08 APPENDIX ======================= -->
   <section class="block">
     <div class="sec-head">
@@ -1368,14 +1497,14 @@ vpn-old.acme-corp.example</pre>
       </p>
       <p style="margin: 12px 0 0; font-size: 12.5px; color: var(--ink-faint);">
         Analysis source: offline-analyst+skills-pack · Framework: RedStrike 2.0 · Report ID:
-        RS-AB59DAC347C2
+        RS-DC79A070DE00
       </p>
     </div>
   </section>
 
   <footer>
     <div>RedStrike Security · CONFIDENTIAL</div>
-    <div>acme-corp.example · 2026-12-11 22:37 UTC</div>
+    <div>acme-corp.example · 2026-12-11 22:52 UTC</div>
   </footer>
 </div>
 

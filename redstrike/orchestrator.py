@@ -114,6 +114,7 @@ class Orchestrator:
         quiet: bool = False,
         use_tor: Optional[bool] = None,
         scanner_imports: Optional[List[Path]] = None,
+        code_paths: Optional[List[Path]] = None,
         dashboard=None,
         parallel: bool = False,
         max_workers: int = 4,
@@ -136,6 +137,7 @@ class Orchestrator:
         self.workspace: Optional[Workspace] = None
         self.ctx: Optional[Context] = None
         self.scanner_imports = [Path(p) for p in (scanner_imports or [])]
+        self.code_paths = [Path(p) for p in (code_paths or [])]
         self.dashboard = dashboard
         self.parallel = parallel
         self.max_workers = max_workers
@@ -238,6 +240,8 @@ class Orchestrator:
             except ScopeViolation as exc:
                 self.console.fail(str(exc))
                 break
+            if phase is Phase.VULN_ANALYSIS and self.code_paths:
+                self._run_code_review(ctx)
             if phase is Phase.VULN_ANALYSIS and self.scanner_imports:
                 from .phases.scanner_import import cross_reference, import_scans
 
@@ -262,6 +266,29 @@ class Orchestrator:
             self.workspace.audit("campaign_end", duration=round(time.time() - started, 1),
                                  findings=len(ctx.campaign.findings))
         return ctx.campaign
+
+    def _run_code_review(self, ctx) -> None:
+        """Static review of client source. Adds findings to the same campaign as remote work."""
+        from .intel import codereview
+
+        totals = {"files": 0, "findings": 0}
+        for root in self.code_paths:
+            result = codereview.review_tree(root)
+            converted = result.to_findings()
+            existing = {f.id for f in ctx.campaign.findings}
+            added = [f for f in converted if f.id not in existing]
+            ctx.campaign.findings.extend(added)
+            totals["files"] += result.files_scanned
+            totals["findings"] += len(added)
+            self.console.info(
+                f"[dim]code review {root}: {result.files_scanned} files, "
+                f"{len(added)} finding(s)[/dim]"
+            )
+            if self.workspace:
+                self.workspace.write_json("vulnerability_analysis",
+                                          f"code-review-{root.name}.json", result.to_dict())
+        ctx.artifacts["code_review"] = totals
+        ctx.campaign.metadata["code_review"] = totals
 
     def _run_parallel(self, ctx, plan: List[Phase]) -> Campaign:
         """Execute phases in dependency stages, several at a time."""
@@ -293,6 +320,8 @@ class Orchestrator:
         )
         runs = swarm.execute([p for p in plan if p in agents])
 
+        if self.code_paths and Phase.VULN_ANALYSIS in agents:
+            self._run_code_review(ctx)
         if self.scanner_imports and Phase.VULN_ANALYSIS in agents:
             from .phases.scanner_import import cross_reference, import_scans
 

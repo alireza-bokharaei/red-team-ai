@@ -101,6 +101,40 @@ Two rules keep it honest:
 Bug-bounty output is a *view* over the same `Narrative` objects, with a platform profile selecting
 which sections appear and in what order. Adding a platform is a five-line entry in `PROFILES`.
 
+## Correlation and verification (v2.3)
+
+```
+findings ──► intel/chains.py ──► Chain(steps, assumptions, root fix) ──► report §04
+    │                │
+    │                └─ capabilities(finding) → pattern match → relatedness filter
+    │
+    ├──► retest.plan() ──► checks ──► execute() ──► baseline.json
+    │                                     │
+    │                                     └──► compare() ──► fixed / regressed / not testable
+    │
+    └──► intel/codereview.py ──► file:line + suggested fix ──► same Finding pipeline
+```
+
+Two invariants hold this together:
+
+1. **A chain never mutates a finding.** Combined severity lives on the chain, individual
+   severities stay as measured, so historic comparisons stay valid.
+2. **A check answers one question, read-only.** Retest probes never send payloads or change
+   state; a retest must not be able to break the thing it verifies. Anything that cannot be
+   expressed that way is `manual`, never "assumed fixed".
+
+## Deployment and durability (v2.4)
+
+Three shapes are supported from the same codebase: workstation (Kali, venv), server (systemd,
+system account, hardened unit), container (two-stage build, read-only root, uid 10001). The
+differences are configuration defaults, not code paths — a server run and a laptop run produce
+identical artefacts.
+
+`backup.py` treats an engagement host as five things worth saving: source, environment,
+configuration, toolchain and workspaces. The manifest records a SHA-256 for every member so
+`verify` can detect corruption years later; credentials are redacted unless explicitly opted
+in; restore is non-destructive and path-traversal guarded.
+
 ## Key invariants
 
 | Invariant | Where enforced | Why |

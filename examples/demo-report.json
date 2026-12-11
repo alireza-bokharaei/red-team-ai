@@ -1,5 +1,5 @@
 {
-  "id": "ab59dac347c2",
+  "id": "dc79a070de00",
   "name": "acme-corp-external",
   "target": {
     "value": "acme-corp.example",
@@ -16,6 +16,66 @@
   "started": "2026-01-12T09:00:00+00:00",
   "finished": "2026-01-12T11:41:00+00:00",
   "metadata": {
+    "retest": {
+      "headline": "4 of 7 findings on acme-corp.example are fixed; 2 still reproduce and 1 could not be tested.",
+      "generated": "2026-02-03T10:12:00+00:00",
+      "tally": {
+        "fixed": 4,
+        "still vulnerable": 2,
+        "not testable": 1
+      },
+      "rows": [
+        {
+          "finding_id": "RS-E6005569",
+          "before": true,
+          "after": false,
+          "outcome": "fixed",
+          "detail": "content-security-policy now present (HTTP 200)"
+        },
+        {
+          "finding_id": "RS-130AA963",
+          "before": true,
+          "after": false,
+          "outcome": "fixed",
+          "detail": "httpd reports 2.4.62; traversal path returns 404"
+        },
+        {
+          "finding_id": "RS-C7E832D1",
+          "before": true,
+          "after": false,
+          "outcome": "fixed",
+          "detail": "origin https://rs-retest.invalid → allow-origin absent"
+        },
+        {
+          "finding_id": "RS-2977BD29",
+          "before": true,
+          "after": false,
+          "outcome": "fixed",
+          "detail": "certificate transparency subdomains removed from DNS"
+        },
+        {
+          "finding_id": "RS-C39EE461",
+          "before": true,
+          "after": true,
+          "outcome": "still vulnerable",
+          "detail": "tcp/6379 still accepts connections"
+        },
+        {
+          "finding_id": "RS-72B86920",
+          "before": true,
+          "after": true,
+          "outcome": "still vulnerable",
+          "detail": "boolean pair still changes the body"
+        },
+        {
+          "finding_id": "RS-FCCDA7AA",
+          "before": null,
+          "after": null,
+          "outcome": "not testable",
+          "detail": "host did not resolve at retest time"
+        }
+      ]
+    },
     "tor": {
       "enabled": true,
       "bootstrap": 100,
@@ -102,7 +162,7 @@
     {
       "phase": "scanning",
       "status": "ok",
-      "started": "2026-12-11T22:37:11+00:00",
+      "started": "2026-12-11T22:52:27+00:00",
       "finished": "",
       "duration": 486.2,
       "summary": "3 open ports on the edge, Redis exposed on the cache node.",
@@ -113,7 +173,7 @@
           "cmd": "nmap -Pn -sV -p 22,80,443,6379 203.0.113.0/24",
           "purpose": "Service discovery on the in-scope range",
           "output": "",
-          "at": "2026-12-11T22:37:11+00:00"
+          "at": "2026-12-11T22:52:27+00:00"
         }
       ],
       "findings": [
@@ -150,7 +210,7 @@
     {
       "phase": "gaining_access",
       "status": "ok",
-      "started": "2026-12-11T22:37:11+00:00",
+      "started": "2026-12-11T22:52:27+00:00",
       "finished": "",
       "duration": 61.3,
       "summary": "SQL injection confirmed with non-destructive probes.",
@@ -161,7 +221,7 @@
           "cmd": "curl 'https://www.acme-corp.example/shop?cat=12%27'",
           "purpose": "SQL injection validation (error based)",
           "output": "",
-          "at": "2026-12-11T22:37:11+00:00"
+          "at": "2026-12-11T22:52:27+00:00"
         }
       ],
       "findings": [
@@ -195,7 +255,7 @@
     {
       "phase": "vulnerability_analysis",
       "status": "ok",
-      "started": "2026-12-11T22:37:11+00:00",
+      "started": "2026-12-11T22:52:27+00:00",
       "finished": "",
       "duration": 302.4,
       "summary": "CORS misconfiguration validated; one version-based CVE.",
@@ -206,7 +266,7 @@
           "cmd": "nuclei -u https://www.acme-corp.example -severity high,critical",
           "purpose": "Template scan",
           "output": "",
-          "at": "2026-12-11T22:37:11+00:00"
+          "at": "2026-12-11T22:52:27+00:00"
         }
       ],
       "findings": [
@@ -269,7 +329,7 @@
     {
       "phase": "reconnaissance",
       "status": "ok",
-      "started": "2026-12-11T22:37:11+00:00",
+      "started": "2026-12-11T22:52:27+00:00",
       "finished": "",
       "duration": 214.6,
       "summary": "6 hostnames and 14 CT entries; web stack fingerprinted.",
@@ -280,13 +340,13 @@
           "cmd": "dig +short A acme-corp.example",
           "purpose": "Resolve the primary target",
           "output": "",
-          "at": "2026-12-11T22:37:11+00:00"
+          "at": "2026-12-11T22:52:27+00:00"
         },
         {
           "cmd": "curl -sI https://www.acme-corp.example",
           "purpose": "HTTP fingerprint",
           "output": "",
-          "at": "2026-12-11T22:37:11+00:00"
+          "at": "2026-12-11T22:52:27+00:00"
         }
       ],
       "findings": [
@@ -365,7 +425,7 @@
     {
       "phase": "enumeration",
       "status": "ok",
-      "started": "2026-12-11T22:37:11+00:00",
+      "started": "2026-12-11T22:52:27+00:00",
       "finished": "",
       "duration": 173.9,
       "summary": "Login portal and API surface enumerated; no secret paths exposed.",
@@ -376,7 +436,7 @@
           "cmd": "gobuster dir -u https://www.acme-corp.example -w common.txt",
           "purpose": "Content discovery",
           "output": "",
-          "at": "2026-12-11T22:37:11+00:00"
+          "at": "2026-12-11T22:52:27+00:00"
         }
       ],
       "findings": []
@@ -384,7 +444,7 @@
     {
       "phase": "reporting",
       "status": "ok",
-      "started": "2026-12-11T22:37:11+00:00",
+      "started": "2026-12-11T22:52:27+00:00",
       "finished": "",
       "duration": 2.1,
       "summary": "HTML / MD / JSON deliverables generated.",
@@ -395,7 +455,7 @@
           "cmd": "redstrike report build",
           "purpose": "Assemble the deliverable",
           "output": "",
-          "at": "2026-12-11T22:37:11+00:00"
+          "at": "2026-12-11T22:52:27+00:00"
         }
       ],
       "findings": []
@@ -403,7 +463,7 @@
     {
       "phase": "remediation",
       "status": "ok",
-      "started": "2026-12-11T22:37:11+00:00",
+      "started": "2026-12-11T22:52:27+00:00",
       "finished": "",
       "duration": 0.4,
       "summary": "Findings bucketed into 24h / 7d / 30d / 90d windows.",

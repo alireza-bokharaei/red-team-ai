@@ -130,6 +130,11 @@ def run(
         help="Also write bug-bounty submissions: generic | hackerone | bugcrowd | "
              "intigriti | yeswehack | auto",
     ),
+    code_paths: Optional[List[Path]] = typer.Option(
+        None, "--code",
+        help="Review a source tree as part of the engagement (repeatable). Findings join the "
+             "same report as the remote testing.",
+    ),
     operator: str = typer.Option("operator", "--operator", help="Operator name for the report"),
     authorization_ref: str = typer.Option("", "--authorization-ref",
                                           help="Written authorisation reference (contract/ticket)"),
@@ -208,6 +213,7 @@ def run(
         quiet=quiet,
         use_tor=tor,
         scanner_imports=scanner_import,
+        code_paths=code_paths,
     )
 
     try:
@@ -652,6 +658,7 @@ def report_build(
     config = Config.load(config_path)
     config.ai.enabled = ai
     campaign = Campaign.from_dict(json.loads(manifest.read_text(encoding="utf-8")))
+    _attach_retest(campaign, workspace_path)
     generator = ReportGenerator(config)
 
     analyst_text = {}
@@ -673,6 +680,345 @@ def report_build(
     )
     for fmt, path in outputs.items():
         _ok(f"{fmt.upper():<4} {path}")
+
+
+@app.command("retest")
+def retest(
+    workspace_path: Path = typer.Argument(...),
+    baseline: bool = typer.Option(False, "--baseline",
+                                  help="Record the current state as the baseline (first run)"),
+    only: Optional[str] = typer.Option(None, "--only", help="Comma-separated finding IDs"),
+    timeout: float = typer.Option(8.0, "--timeout", help="Per-check timeout in seconds"),
+    json_out: bool = typer.Option(False, "--json", help="Machine-readable output"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Re-run the checks for saved findings and diff against the baseline."""
+    from rich.console import Console
+    from rich.table import Table
+
+    from .retest import (compare, execute, headline, load_baseline, plan, save_baseline,
+                         tally)
+
+    manifest = workspace_path / "campaign.json"
+    if not manifest.exists():
+        _fail(f"{manifest} not found")
+    campaign = Campaign.from_dict(json.loads(manifest.read_text(encoding="utf-8")))
+    if not campaign.findings:
+        _warn("no findings to retest")
+        return
+
+    retest_plan = plan(campaign)
+    baseline_path = workspace_path / "retest" / "baseline.json"
+    selected = [item.strip() for item in only.split(",")] if only else None
+
+    observations = execute(retest_plan, timeout=timeout, only=selected)
+    if baseline or not baseline_path.exists():
+        save_baseline(observations, baseline_path)
+        _ok(f"baseline recorded → {baseline_path}")
+        if not json_out:
+            console = Console()
+            table = Table(box=None, show_header=True, header_style="bold", padding=(0, 2))
+            table.add_column("finding")
+            table.add_column("check")
+            table.add_column("state")
+            for observation in observations:
+                state = ("vulnerable" if observation.vulnerable else
+                         "not vulnerable" if observation.vulnerable is False else "manual")
+                table.add_row(observation.finding_id, observation.kind, state)
+            console.print(table)
+            _note("run again after the fixes to see what changed")
+        return
+
+    rows = compare(load_baseline(baseline_path), observations)
+    counts = tally(rows)
+
+    if json_out:
+        print(json.dumps({"headline": headline(rows, campaign), "tally": counts,
+                          "rows": rows}, indent=2))
+        return
+
+    console = Console()
+    table = Table(title="retest results", border_style="cyan", header_style="bold")
+    table.add_column("finding", style="dim")
+    table.add_column("before")
+    table.add_column("now")
+    table.add_column("outcome")
+    table.add_column("detail", overflow="fold")
+    colours = {"fixed": "green", "still vulnerable": "bold red", "regressed": "bold red",
+               "partially fixed": "yellow", "not testable": "dim",
+               "needs manual check": "yellow"}
+    for row in rows:
+        colour = colours.get(row["outcome"], "white")
+        table.add_row(
+            row["finding_id"],
+            "—" if row["before"] is None else ("vulnerable" if row["before"] else "clean"),
+            "—" if row["after"] is None else ("vulnerable" if row["after"] else "clean"),
+            f"[{colour}]{row['outcome']}[/{colour}]",
+            row["detail"] or "",
+        )
+    console.print()
+    console.print(table)
+    console.print()
+    _ok(headline(rows, campaign))
+
+    payload = {
+        "headline": headline(rows, campaign),
+        "tally": counts,
+        "rows": rows,
+        "generated": observation_time(observations),
+    }
+    out = workspace_path / "retest" / f"retest-{payload['generated'][:10]}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    _ok(f"written → {out}")
+
+    # Persist into the campaign so `report build` renders the retest section without a flag.
+    campaign.metadata["retest"] = payload
+    latest = workspace_path / "retest" / "latest.json"
+    latest.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    if counts.get("fixed"):
+        _note("regenerate the report with `redstrike report build` to include the retest section")
+
+
+def _attach_retest(campaign: Campaign, workspace_path: Path) -> None:
+    """Load the most recent retest run so the report can show it without extra flags."""
+    latest = Path(workspace_path) / "retest" / "latest.json"
+    if latest.exists():
+        try:
+            campaign.metadata["retest"] = json.loads(latest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+
+
+def observation_time(observations) -> str:
+    """Timestamp of a retest run, used for the output filename."""
+    from datetime import datetime, timezone
+
+    if observations:
+        return observations[0].at
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+# --------------------------------------------------------------------------- #
+#  backup
+# --------------------------------------------------------------------------- #
+backup_app = typer.Typer(no_args_is_help=True, help="Full backup, inspection and restore.")
+app.add_typer(backup_app, name="backup")
+
+
+@backup_app.command("create")
+def backup_create(
+    output: Optional[Path] = typer.Option(None, "--output", "-o",
+                                          help="Archive path or directory (default: cwd)"),
+    full: bool = typer.Option(False, "--full",
+                              help="Include the application source, not just the environment"),
+    no_workspaces: bool = typer.Option(False, "--no-workspaces",
+                                       help="Exclude engagement data (config and tools only)"),
+    with_secrets: bool = typer.Option(False, "--with-secrets",
+                                      help="Include credentials in the archive (default: redacted)"),
+    compress: bool = typer.Option(True, "--compress/--no-compress"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Write one archive containing config, environment, toolchain and engagement data."""
+    from . import backup as backup_mod
+
+    config = Config.load(config_path)
+    _note("collecting inventory …")
+    result = backup_mod.create(
+        config, output, full=full, include_workspaces=not no_workspaces,
+        include_secrets=with_secrets, config_path=config_path, compress=compress,
+    )
+    info = result.summary()
+    _ok(f"backup written → {info['path']}  ({info['size_human']})")
+    _ok(f"{info['members']} files · {info['workspaces']} workspace(s) · "
+        f"{info['tools_installed']} external tool(s) recorded")
+    if not info["secrets_included"]:
+        _note("credentials were redacted — use --with-secrets only for a secure, encrypted copy")
+    if not full:
+        _note("this archive records the environment; add --full to include the source tree")
+
+
+@backup_app.command("list")
+def backup_list(archive: Path = typer.Argument(...)) -> None:
+    """Show what an archive contains without extracting it."""
+    from . import backup as backup_mod
+
+    try:
+        contents = backup_mod.list_contents(archive)
+    except Exception as exc:
+        _fail(str(exc))
+    manifest = contents["manifest"]
+    print(json.dumps({
+        "created": manifest.get("created"),
+        "host": manifest.get("host"),
+        "python": manifest.get("python"),
+        "platform": manifest.get("platform"),
+        "full_source": manifest.get("include_source"),
+        "workspaces": manifest.get("inventory", {}).get("workspaces", []),
+        "tools_installed": sum(1 for t in manifest.get("inventory", {}).get("tools", [])
+                               if t.get("installed") == "yes"),
+        "contents": contents["groups"],
+    }, indent=2))
+
+
+@backup_app.command("verify")
+def backup_verify(archive: Path = typer.Argument(...)) -> None:
+    """Re-hash every file in an archive and report corruption."""
+    from . import backup as backup_mod
+
+    result = backup_mod.verify(archive)
+    if result.get("ok"):
+        _ok(f"archive is intact — {result['checked']} files verified")
+        return
+    if result.get("error"):
+        _fail(f"cannot verify: {result['error']}")
+    for name in result.get("corrupt", [])[:10]:
+        _warn(f"checksum mismatch: {name}")
+    for name in result.get("missing", [])[:10]:
+        _warn(f"missing member: {name}")
+    _fail(f"archive damaged — {len(result.get('corrupt', []))} corrupt, "
+          f"{len(result.get('missing', []))} missing")
+
+
+@backup_app.command("restore")
+def backup_restore(
+    archive: Path = typer.Argument(...),
+    destination: Path = typer.Option(Path("."), "--to", help="Directory to restore into"),
+    overwrite: bool = typer.Option(False, "--overwrite",
+                                   help="Replace existing files instead of skipping them"),
+    only: Optional[str] = typer.Option(None, "--only",
+                                       help="Restore only directories, e.g. config,workspaces"),
+) -> None:
+    """Extract an archive, keeping anything that already exists unless --overwrite."""
+    from . import backup as backup_mod
+
+    try:
+        result = backup_mod.restore(
+            archive, destination, overwrite=overwrite,
+            only=[part.strip() for part in only.split(",")] if only else None,
+        )
+    except Exception as exc:
+        _fail(str(exc))
+    _ok(f"restored {result['restored']} file(s) into {result['destination']}")
+    if result["skipped_existing"]:
+        _note(f"{result['skipped_existing']} file(s) already existed and were kept — "
+              f"use --overwrite to replace them")
+    for name in result["unsafe_members"][:5]:
+        _warn(f"skipped unsafe path in archive: {name}")
+    for step in result["next_steps"]:
+        _note(step)
+
+
+@app.command("code")
+def code_review(
+    repo_path: Path = typer.Argument(..., help="Directory (or single file) to review"),
+    workspace: Optional[Path] = typer.Option(None, "--workspace",
+                                             help="Write results into this engagement"),
+    severity: str = typer.Option("low", "--min-severity",
+                                 help="critical | high | medium | low (default)"),
+    json_out: bool = typer.Option(False, "--json"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Static review of source, dependencies and infrastructure-as-code."""
+    from rich.console import Console
+    from rich.table import Table
+
+    from .intel import codereview
+
+    result = codereview.review_tree(repo_path)
+    order = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
+    limit = order.get(severity.lower(), 3)
+    shown = [f for f in result.findings if order.get(f.severity, 9) <= limit]
+
+    if json_out:
+        payload = result.to_dict()
+        payload["findings"] = [f.__dict__ for f in shown]
+        print(json.dumps(payload, indent=2))
+        return
+
+    console = Console()
+    summary = codereview.summarise(result)
+    console.print(f"\n[bold]code review[/bold] · {result.root}")
+    console.print(f"  {summary['headline']}")
+
+    if shown:
+        table = Table(box=None, show_header=True, header_style="bold", padding=(0, 2))
+        table.add_column("severity")
+        table.add_column("location", style="dim")
+        table.add_column("issue")
+        table.add_column("fix")
+        colours = {"critical": "bold red", "high": "red", "medium": "yellow",
+                   "low": "cyan", "info": "dim"}
+        for item in shown[:40]:
+            table.add_row(f"[{colours.get(item.severity, 'white')}]{item.severity}[/]",
+                          item.location, item.title, item.fix[:64])
+        console.print(table)
+        if len(shown) > 40:
+            console.print(f"  [dim]… {len(shown) - 40} more (see --json)[/dim]")
+
+    if workspace:
+        if not (workspace / "campaign.json").exists():
+            _fail(f"{workspace}/campaign.json not found")
+        campaign = Campaign.from_dict(json.loads((workspace / "campaign.json").read_text()))
+        converted = [f for f in result.to_findings() if order.get(f.severity.value, 9) <= limit]
+        existing = {f.id for f in campaign.findings}
+        added = [f for f in converted if f.id not in existing]
+        campaign.findings.extend(added)
+        (workspace / "campaign.json").write_text(
+            json.dumps(campaign.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
+        out = workspace / "code_review"
+        out.mkdir(exist_ok=True)
+        (out / "review.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        _ok(f"added {len(added)} finding(s) to {workspace.name} — "
+            f"run `redstrike report build {workspace}` to include them")
+
+    for error in result.errors[:5]:
+        _warn(error)
+
+
+@app.command("chains")
+def chains(
+    workspace_path: Path = typer.Argument(...),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Show the attack chains the recorded findings actually form."""
+    from rich.console import Console
+    from rich.table import Table
+
+    from .intel import chains as chain_engine
+
+    manifest = workspace_path / "campaign.json"
+    if not manifest.exists():
+        _fail(f"{manifest} not found")
+    campaign = Campaign.from_dict(json.loads(manifest.read_text(encoding="utf-8")))
+    summary = chain_engine.summarise(campaign)
+
+    if json_out:
+        print(json.dumps(summary, indent=2))
+        return
+
+    console = Console()
+    if not summary["chains"] and not summary["single_paths"]:
+        _ok("no complete attack path exists in the recorded findings — controls are layered")
+        return
+
+    for group, label in (("chains", "attack chains"), ("single_paths", "complete paths")):
+        for chain in summary[group]:
+            console.print(f"\n[bold]{chain['name']}[/bold]  "
+                          f"[{ {'critical':'bold red','high':'red','medium':'yellow'}.get(chain['severity'],'white') }]"
+                          f"{chain['severity'].upper()}[/]")
+            table = Table(box=None, show_header=False, padding=(0, 2))
+            table.add_column("step", style="dim", width=42)
+            table.add_column("finding")
+            table.add_column("asset", style="dim")
+            for step in chain["steps"]:
+                table.add_row(step["role"], f"{step['title']} ({step['id']})", step["asset"])
+            console.print(table)
+            if chain["requires"]:
+                console.print("  [dim]assumes:[/dim] " + "; ".join(chain["requires"]))
+                console.print(f"  [dim]root fix:[/dim] {chain['fix_root']}")
+    console.print()
+    _note(f"{summary['paths']} complete path(s), {summary['count']} combination chain(s)")
 
 
 @report_app.command("bounty")

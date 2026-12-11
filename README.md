@@ -123,6 +123,139 @@ attack chains, roadmap, detection guidance and appendix.
 
 ---
 
+## Running on a server
+
+Kali is the workstation; production is usually a jump host or a VPS. Both paths are supported
+and neither requires Kali.
+
+**systemd install (Debian/Ubuntu, root):**
+
+```bash
+sudo ./deploy/install-server.sh                # /opt/redstrike + service, not started
+sudo ./deploy/install-server.sh --prefix ~/rs  # per-user, no root, no service
+```
+
+It creates a dedicated `redstrike` account, an isolated virtualenv, `/opt/redstrike/etc`
+(config, mode 640) and `/opt/redstrike/workspaces` (evidence). The systemd unit runs with
+`NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome` and a 1 GB memory cap, and it serves
+the dashboard and nothing else. It never opens a port, never enables Tor, and never starts an
+engagement.
+
+**Docker:**
+
+```bash
+docker build -f deploy/Dockerfile -t redstrike:2 .
+docker compose -f deploy/docker-compose.yml up -d
+```
+
+Two-stage build, unprivileged uid 10001, `read_only` root filesystem with a tmpfs `/tmp`,
+`cap_drop: ALL`, published on **127.0.0.1 only**, health check on `/api/health`. State lives in
+volumes, so a rebuild never touches evidence.
+
+**Reaching the dashboard safely** — pick one:
+
+```bash
+ssh -L 8787:127.0.0.1:8787 you@server        # tunnel (simplest)
+# or nginx/Caddy in front with TLS + basic auth, proxying to 127.0.0.1:8787
+```
+
+Server defaults differ from workstation defaults on purpose: Tor **off** (server traffic is
+usually expected on a known IP), dashboard on **127.0.0.1**, and shell in the validation
+channel **disabled**.
+
+## Full backup and restore
+
+An engagement host is code + environment + config + toolchain + workspaces. Losing one means
+losing the engagement, so one command captures all of it:
+
+```bash
+redstrike backup create --full                    # everything, credentials redacted
+redstrike backup create -o /backups --no-workspaces   # config + toolchain only
+redstrike backup list  /backups/redstrike-backup-*.tar.gz
+redstrike backup verify /backups/redstrike-backup-*.tar.gz
+redstrike backup restore /backups/redstrike-backup-*.tar.gz --to /opt/redstrike
+```
+
+The archive contains:
+
+| Path | Contents |
+|---|---|
+| `manifest.json` | host, Python, platform, versions, SHA-256 of every member, what was included |
+| `source/` | the application itself (`--full`) so restore works without git |
+| `python/` | `pip freeze`, for an identical environment |
+| `config/` | configuration, **credentials redacted by default** |
+| `tools/` | detected tool versions + a replayable `install-tools.sh` |
+| `workspaces/` | campaigns, reports, logs, evidence |
+
+Four decisions worth knowing:
+
+- **`verify` re-hashes everything** and names the corrupted member. A backup you cannot check
+  is a rumour.
+- **Secrets are redacted unless `--with-secrets`.** Backups get copied to laptops and object
+  storage; an API key inside one has leaked. `--with-secrets` is for an encrypted destination.
+- **Restore never overwrites.** Existing files are kept (and reported), so restoring onto a
+  live host cannot destroy the evidence you were recovering. `--overwrite` is explicit.
+- **Extraction is path-traversal guarded.** A malicious archive cannot write outside `--to`.
+
+## Code, chains and retest
+
+Three additions that turn a findings list into a programme.
+
+### Static review of the client's code
+
+```bash
+redstrike code ./client-repo                  # → file:line, why, and the fix
+redstrike run acme.com --code ./client-repo --i-have-authorization \
+    --authorization-ref PO-1                  # findings join the same report
+```
+
+23 rules across secrets (AWS keys, private keys, API tokens, JWT secrets), dangerous code
+(shell=True, pickle, string-built SQL, verify=False, MD5, `random` for tokens, innerHTML),
+and infrastructure (root containers, `0.0.0.0/0` security groups, public buckets, privileged
+pods, `:latest` tags), plus end-of-life dependency detection in requirements/npm/go manifests.
+
+Every hit names `file:line` and, where it is mechanical, the replacement line. Secrets are
+**redacted in the output** — enough to find them, not enough to use them. False positives are
+suppressed the way developers expect: `# nosec`, or a `.redstrike-ignore` entry
+(`rule path[:line]`, with a reason).
+
+### Attack chains — the argument that gets budget
+
+A findings table is a database; a chain is a story. `redstrike/intel/chains.py` joins
+capabilities (`injection` + `datastore_access`, `browser_trust` + `session`, `exposure` +
+`credential`) into concrete paths:
+
+```bash
+redstrike chains engagements/acme-20260112-101500
+```
+
+Each chain names the finding behind **every step**, states its **assumptions** separately from
+its evidence, and points at the single fix that breaks it. A chain never changes a finding's
+severity, so your numbers stay comparable across engagements. Chains only fire when the
+findings are related — same host or same registrable domain — because a coincidence is not a
+path.
+
+### Retest — prove the fix, then hand over the proof
+
+```bash
+redstrike retest engagements/acme-20260112-101500 --baseline   # record the current state
+# … client fixes things …
+redstrike retest engagements/acme-20260112-101500              # diff, and write the report
+```
+
+Each finding gets a **read-only check** (header, CORS, port, TLS version, banner) that can be
+run twice and compared. Outcomes are `fixed`, `still vulnerable`, `regressed`,
+`partially fixed`, `not testable`, `needs manual check`.
+
+Two decisions that keep it honest:
+
+- A finding that cannot be automated is marked **manual**, never "assumed fixed".
+- An unreachable host is **not testable**, not fixed. A port that no longer answers only
+  counts as a fix when it answered at baseline.
+
+`report build` picks up the latest run automatically and adds a **Retest Results** section with
+the before/after evidence.
+
 ## Reports people actually read
 
 The output is written, not dumped. Every finding is rendered through a humanising layer
@@ -499,8 +632,10 @@ redstrike/
 ├── tools/              registry.py (55+ tools) · runner.py (safe exec) · http.py (proxied client)
 ├── intel/              cvss.py (CVSS 3.1 calculator) · feeds.py (CVE cache + offline KB)
 ├── ai/                 analyst.py (LLM + offline) · backend.py (local models) · skills.py
-├── intel/              cvss.py · feeds.py (CVE KB) · scanners.py (Nessus/Qualys/... parsers)
+├── intel/              cvss.py · feeds.py · scanners.py · chains.py · codereview.py
 ├── swarm.py            parallel + multi-terminal orchestration
+├── retest.py           baseline → check → diff (proves a fix)
+├── backup.py           full archive: config, env, toolchain, workspaces
 ├── dashboard/          app.py (stdlib HTTP) · state.py · static/index.html
 ├── validation/         payloads.py (labelled artefacts) · server.py (TTL C2 listener)
 ├── report/             generator.py · voice.py (humanised prose) · bugbounty.py · templates/
@@ -560,7 +695,7 @@ pip install -e ".[dev]"
 pytest -q          # 100% offline: no packets leave the machine
 ```
 
-130 tests, all offline. Coverage includes scope enforcement, the authorisation gate, CVSS 3.1
+176 tests, all offline. Coverage includes scope enforcement, the authorisation gate, CVSS 3.1
 scoring against known vectors, the Tor control protocol (parsers, torrc, rotation logic), tool
 execution and dry-run semantics, report rendering in all formats, XSS-safety of the Markdown
 renderer, all ten scanner export parsers, dashboard API + path-traversal and token enforcement,

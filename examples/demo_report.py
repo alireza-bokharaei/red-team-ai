@@ -207,6 +207,30 @@ def build_campaign() -> Campaign:
 
     campaign.started = "2026-01-12T09:00:00+00:00"
     campaign.finished = "2026-01-12T11:41:00+00:00"
+    # Attack chains are computed from the findings themselves; nothing to add here.
+    # A retest section is included so the demo shows the full reporting surface.
+    campaign.metadata["retest"] = {
+        "headline": "4 of 7 findings on acme-corp.example are fixed; 2 still reproduce and "
+                    "1 could not be tested.",
+        "generated": "2026-02-03T10:12:00+00:00",
+        "tally": {"fixed": 4, "still vulnerable": 2, "not testable": 1},
+        "rows": [
+            {"finding_id": "RS-E6005569", "before": True, "after": False, "outcome": "fixed",
+             "detail": "content-security-policy now present (HTTP 200)"},
+            {"finding_id": "RS-130AA963", "before": True, "after": False, "outcome": "fixed",
+             "detail": "httpd reports 2.4.62; traversal path returns 404"},
+            {"finding_id": "RS-C7E832D1", "before": True, "after": False, "outcome": "fixed",
+             "detail": "origin https://rs-retest.invalid → allow-origin absent"},
+            {"finding_id": "RS-2977BD29", "before": True, "after": False, "outcome": "fixed",
+             "detail": "certificate transparency subdomains removed from DNS"},
+            {"finding_id": "RS-C39EE461", "before": True, "after": True,
+             "outcome": "still vulnerable", "detail": "tcp/6379 still accepts connections"},
+            {"finding_id": "RS-72B86920", "before": True, "after": True,
+             "outcome": "still vulnerable", "detail": "boolean pair still changes the body"},
+            {"finding_id": "RS-FCCDA7AA", "before": None, "after": None,
+             "outcome": "not testable", "detail": "host did not resolve at retest time"},
+        ],
+    }
     campaign.metadata["tor"] = {
         "enabled": True, "bootstrap": 100, "version": "0.4.8.10",
         "initial_exit_ip": "185.220.101.4", "rotations": 37, "unique_exit_ips": 29,

@@ -141,6 +141,22 @@ class Config:
     raw: Dict[str, Any] = field(default_factory=dict)
 
     # ------------------------------------------------------------------ #
+    def to_dict(self) -> Dict[str, Any]:
+        """Serialise every section. Used by backup, --json output and the dashboard."""
+        from dataclasses import asdict
+
+        return {
+            "tor": asdict(self.tor),
+            "scope": asdict(self.scope),
+            "runtime": asdict(self.runtime),
+            "ai": asdict(self.ai),
+            "report": asdict(self.report),
+            "dashboard": asdict(self.dashboard),
+            "runner": asdict(self.runner),
+            "c2": asdict(self.c2),
+            "tools": self.tools,
+        }
+
     @classmethod
     def load(cls, path: Optional[Path] = None) -> "Config":
         path = Path(path) if path else DEFAULT_CONFIG_PATH

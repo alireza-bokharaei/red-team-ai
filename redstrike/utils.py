@@ -122,3 +122,21 @@ def resolve_all(domain: str) -> List[str]:
         return sorted({info[4][0] for info in socket.getaddrinfo(domain, None)})
     except socket.gaierror:
         return []
+
+
+def version_tuple(value: str) -> tuple:
+    """'4.17.21' -> (4, 17, 21). Non-numeric parts become 0 so comparison never raises."""
+    parts = []
+    for chunk in str(value or "").replace("-", ".").split("."):
+        digits = "".join(ch for ch in chunk if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts) or (0,)
+
+
+def version_less_than(left: str, right: str) -> bool:
+    """True when *left* is an older version than *right*. Never raises."""
+    left_tuple, right_tuple = version_tuple(left), version_tuple(right)
+    width = max(len(left_tuple), len(right_tuple))
+    left_tuple += (0,) * (width - len(left_tuple))
+    right_tuple += (0,) * (width - len(right_tuple))
+    return left_tuple < right_tuple
