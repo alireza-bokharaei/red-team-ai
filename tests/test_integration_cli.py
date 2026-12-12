@@ -24,11 +24,26 @@ def test_version_and_help():
         assert command in result.stdout
 
 
+def _streams(result) -> str:
+    """stdout and stderr as one lower-cased string.
+
+    Older click versions raise "stderr not separately captured" when the
+    CliRunner was built without mix_stderr=False, which is the default and
+    cannot be relied on across the supported Python/click combinations. The
+    tests only care that the message reached the operator, not which stream
+    carried it.
+    """
+    try:
+        stderr = result.stderr or ""
+    except ValueError:
+        stderr = ""
+    return (result.stdout + stderr).lower()
+
+
 def test_run_requires_authorisation():
     result = runner.invoke(app, ["run", "example.com", "--no-tor"])
     assert result.exit_code != 0
-    # errors go to stderr via rich, so combine both streams
-    output = (result.stdout + (result.stderr or "")).lower()
+    output = _streams(result)
     assert "--i-have-authorization" in output
 
 
@@ -41,7 +56,7 @@ def test_run_rejects_out_of_scope_target(tmp_path: Path):
          "--i-have-authorization", "--authorization-ref", "PO-1", "--no-tor"],
     )
     assert result.exit_code != 0
-    output = (result.stdout + (result.stderr or "")).lower()
+    output = _streams(result)
     assert "scope" in output
 
 
