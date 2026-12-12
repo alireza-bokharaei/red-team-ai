@@ -256,6 +256,102 @@ Two decisions that keep it honest:
 `report build` picks up the latest run automatically and adds a **Retest Results** section with
 the before/after evidence.
 
+## Authorisation testing — the bug scanners miss
+
+Broken access control is the #1 entry in the OWASP Top 10 and the class most often *missed*,
+because it looks like normal traffic. `redstrike authz` requests the same object as every
+identity in scope and raises a finding only when it can prove one account received another's
+data.
+
+```bash
+# One identity per line, plus the record each one owns:
+cat > identities.txt <<'EOF'
+# name:role:credential   (the tool adds an anonymous identity automatically)
+alice:user:Authorization=Bearer eyJhbGciOi...
+bob:user:Authorization=Bearer eyJhbGciOi...
+svc-admin:admin:Authorization=Bearer eyJhbGciOi...
+EOF
+
+# Endpoints, with the policy the client says should apply:
+cat > endpoints.txt <<'EOF'
+https://portal.example/api/invoices/4112
+https://portal.example/api/invoices/4408
+https://portal.example/admin/users            min_role=admin
+EOF
+
+redstrike authz endpoints.txt \
+  --identity 'alice:user:Authorization=Bearer …' \
+  --identity 'bob:user:Authorization=Bearer …' \
+  --object alice=4112 --object bob=4408 \
+  --workspace engagements/acme-20260112-101500
+```
+
+What makes the result trustworthy is what it refuses to report:
+
+| Proof required | Why |
+|---|---|
+| **Identical response bytes** (a content digest), never a matching status code or page shape | a public page and a protected one share a shape constantly |
+| **Object substitution** — bob asks for alice's id | the owner fetching their own record is authorised by definition, so a single URL compared across accounts can never prove IDOR |
+| **The endpoint must serve per-object data** — two ids must return *different* content | otherwise a numeric path segment turns a public page into a fake finding |
+| **A declared `min_role` for a high vertical finding** | a privileged-looking path with no stated policy is reported at *medium* as a review item, not asserted as a bug |
+
+Default is read-only: only `GET`/`HEAD`/`OPTIONS` unless you pass `--allow-write` after agreeing
+state-changing tests with the client. The report gains an **Authorisation Matrix** (§05c): the
+endpoint × identity grid, plus the findings with the identity pair and content digest as evidence.
+
+## Business logic — the bugs no scanner can find
+
+"The discount can be applied twice" is indistinguishable from normal use without knowing what the
+business intended. Four playbooks ship with the tool, each a terminal checklist whose failing
+steps become report findings with severity, impact and remediation already written.
+
+```bash
+redstrike logic list                      # 4 playbooks, 24 checks
+redstrike logic run ecommerce-pricing     # interactive: verdict per step
+redstrike logic run all --answers "negative-quantity=fails:total reversed,coupon-reuse=pass,…" \
+  --workspace engagements/acme-20260112-101500
+```
+
+| Playbook | What it hunts |
+|---|---|
+| `ecommerce-pricing` | negative quantity, price tampering, coupon reuse/stacking, cart race, refund abuse |
+| `account-recovery` | reset token ownership/reuse/expiry, host-header poisoning, email change, invite escalation |
+| `tenant-isolation` | object enumeration, tenant header swap, export leaks, webhook replay, job cross-read, skipped approvals |
+| `financial-limits` | limit bypass by race, client-supplied limits, negative transfers, currency confusion, retry double-spend, free-tier abuse |
+
+Every step is recorded as *pass*, *fails*, *n/a* or *blocked*. Blocked is a first-class outcome:
+the report lists exactly what could not be exercised and why, because a report that silently omits
+untested checks overstates the engagement. Add your own playbook by dropping a YAML file in
+`redstrike/logic/playbooks/` — the schema is validated on load.
+
+## SSO review — SAML, OAuth 2.0, OIDC
+
+Federation is the highest-leverage target in a modern estate: break it once and you inherit every
+application that trusts the IdP. `redstrike sso review` reads what the operator can legitimately
+capture and reports each defect against the norm it violates.
+
+```bash
+redstrike sso review \
+  --saml-response trace/saml-post.txt \
+  --saml-metadata idp-metadata.xml \
+  --authorize-url "$(grep -m1 Location trace/302.txt | cut -d' ' -f2)" \
+  --client-registration client.json \
+  --workspace engagements/acme-20260112-101500
+```
+
+Every argument accepts a file path or the literal value, so you can paste straight from a proxy.
+
+| Covered | Examples |
+|---|---|
+| SAML | signature not covering the assertion, unsigned assertions, missing audience/recipient, replay protection, unexpected XML signature transforms |
+| OAuth 2.0 | wildcard/exact `redirect_uri`, PKCE required and S256-only, `state` presence, implicit flow, refresh rotation |
+| OIDC | `nonce` binding when `scope` includes `openid` |
+| SSO edge | `WantAssertionsSigned`, exposed signing certificates, secrets in a supplied config, disabled PKCE, device grant |
+
+Artefacts are decoded in all three real encodings — plain XML, base64 (POST binding) and
+base64+raw-deflate (redirect binding). A control the artefacts cannot settle is reported as
+**verify**, never as a pass, so absence of evidence is never mistaken for a clean result.
+
 ## ATT&CK coverage — measured, not claimed
 
 ```bash
@@ -750,13 +846,17 @@ pip install -e ".[dev]"
 pytest -q          # 100% offline: no packets leave the machine
 ```
 
-216 tests, all offline. Coverage includes scope enforcement, the authorisation gate, CVSS 3.1
+276 tests, all offline. Coverage includes scope enforcement, the authorisation gate, CVSS 3.1
 scoring against known vectors, the Tor control protocol (parsers, torrc, rotation logic), tool
 execution and dry-run semantics, report rendering in all formats, XSS-safety of the Markdown
 renderer, all ten scanner export parsers, dashboard API + path-traversal and token enforcement,
 swarm staging and failure isolation, and the validation channel's label, scope, TTL, shell-gating
 kill-switch guarantees, the humanising layer (title clean-up, step splitting, technique
-classification, style gate, reading level), and bug-bounty output for every supported profile.
+classification, style gate, reading level), bug-bounty output for every supported profile, and
+the wave-5 engines: the authorisation matrix (including a **zero-false-positive** test against a
+correctly written application), all four business-logic playbooks and their schema validation,
+and the federation review across SAML/OAuth/OIDC decoding, signature coverage, PKCE, state,
+nonce and metadata checks.
 
 ---
 

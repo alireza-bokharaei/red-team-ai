@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "redstrike"
-version = "2.0.0"
+version = "2.6.0"
 description = "RedStrike - an advanced multi-agent red team operations framework with Tor anonymisation, automated 10-phase kill-chain orchestration and premium reporting."
 readme = "README.md"
 requires-python = ">=3.9"

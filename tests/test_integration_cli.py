@@ -16,7 +16,7 @@ runner = CliRunner()
 def test_version_and_help():
     result = runner.invoke(app, ["version"])
     assert result.exit_code == 0
-    assert "2.0.0" in result.stdout
+    assert "2.6.0" in result.stdout
 
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0

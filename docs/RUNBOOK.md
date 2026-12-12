@@ -458,3 +458,89 @@ Run the batch, then look at coverage per engagement. Patterns show up fast:
 
 The number that matters is not the score. It is the sentence the client can repeat to their
 board: *"we covered seven of twelve applicable tactics, and here is what we did not look at."*
+
+## Access control, business logic and SSO: the manual half
+
+Steps 1–9 run automatically. This chapter is the part that needs a human deciding what "correct"
+means — and it is where the highest-value findings live, because they are invisible to scanners.
+
+### Before you test authorisation
+
+You need, in writing:
+
+- one account per role that exists in the product (a member, an admin, a support user, a user
+  from a *second tenant* if it is multi-tenant);
+- the record identifier each account legitimately owns — an invoice number, a project id, a
+  document id — because IDOR can only be proven by substitution;
+- the client's statement of which endpoints *require* which role. Without it, a broken role check
+  is indistinguishable from a deliberately public page.
+
+Write both files before touching the target:
+
+```bash
+cat > endpoints.txt <<'EOF'
+https://portal.acme.example/api/invoices/4112
+https://portal.acme.example/api/invoices/4408
+https://portal.acme.example/admin/users            min_role=admin
+EOF
+```
+
+### Reading the matrix
+
+| Result | What it means | What to do |
+|---|---|---|
+| `horizontal` | bob read alice's exact record | reproduce once by hand, screenshot, raise as high |
+| `vertical` + declared policy | a user read the admin payload | high; this is the finding that usually gets fixed fastest |
+| `vertical` at *medium* | an admin-looking path serves a user, but no policy was stated | verify with the client before writing it up — it may be intentional |
+| `anonymous-access` | no credentials at all read a user's record | critical; stop and notify the client the same day |
+| empty matrix | access control held | say so explicitly in the report — a clean result is a deliverable |
+
+If the tool reports nothing, do not conclude "no bugs". Verify the test actually had teeth: check
+that `/api/me` returned 401 to the anonymous identity, and that each identity's `object` was
+non-empty. A matrix built from three identities with no object ids proves nothing about IDOR, and
+the tool says so in its notes.
+
+### Running the business-logic checklists
+
+Do this in a browser with an intercepting proxy open, not from the terminal alone — the point is
+to see what the interface does *and* what the request allows.
+
+1. `redstrike logic list` and pick the playbooks that match the client's business.
+2. Work a step at a time. For each, do what the `how` field says, compare against `expect`, then
+   record `pass`, `fails`, `n/a` or `blocked`.
+3. When a step fails, write the note as if for a developer who was not there: *"quantity=-1
+   accepted; order total became -€42.00"* beats *"bug"*.
+4. `blocked` is not a failure — use it when the environment cannot exercise the check (no
+   staging merchant, export queue disabled) and say why. It appears in the report's coverage
+   paragraph.
+
+Findings produced here are written in the client's language of consequence (money, customers,
+regulatory exposure), because that is the argument that gets them scheduled.
+
+### Reviewing SSO without breaking production
+
+Never fire exploit payloads at a live IdP. Capture artefacts instead:
+
+1. Sign in to the application through the browser with the proxy recording.
+2. Save the SAML POST body (or the redirect URL) to a file — the decoder accepts all three
+   encodings.
+3. Export the IdP metadata XML and the client registration JSON from the admin console.
+4. Run `redstrike sso review` with those files.
+5. For each `unknown` verdict, decide with the client whether an active probe is in scope (e.g.
+   changing `redirect_uri` by one character). If it is not, the report says *verify*, not *pass*.
+
+The findings that matter most in practice: a signature that covers the `Response` but not the
+`Assertion` (authentication bypass for any account), a missing `state` (login CSRF), and PKCE
+absence on a public client (code interception on a mobile device).
+
+### Handover wording
+
+The three waves' sections read as a sequence the client can follow:
+
+> Access control was tested by requesting every endpoint as every role, including object
+> substitution, and held — except for two endpoints listed in §5c. Business logic was tested
+> manually against four playbooks (§5d); three checks failed and two could not be exercised in
+> staging. Federation configuration (§5e) has two proven defects and four controls that require an
+> active probe, which we recommend scoping into the retest.
+
+That paragraph is defensible because every claim in it is backed by a recorded artefact.

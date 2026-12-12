@@ -20,7 +20,7 @@ from .scope import ScopeGuard
 from .tor.manager import TorManager
 from .tor.rotator import IPRotator
 from .tools import registry
-from .tools.http import check_clearnet_ip, check_tor
+from .tools.http import HTTPClient, check_clearnet_ip, check_tor
 from .workspace import Workspace
 
 app = typer.Typer(
@@ -1836,3 +1836,353 @@ def ai_test(config_path: Optional[Path] = typer.Option(None, "--config")) -> Non
     except Exception as exc:  # noqa: BLE001
         _fail(f"model call failed: {exc}")
     _ok(f"{found.name} replied: {reply.strip()[:300]}")
+
+
+# --------------------------------------------------------------------------- #
+#  Wave 5: authorisation matrix, business logic, federation
+# --------------------------------------------------------------------------- #
+@app.command("authz")
+def authz_matrix(
+    endpoints_source: str = typer.Argument(..., metavar="ENDPOINTS",
+                                           help="File of URLs (one per line) or a single URL"),
+    workspace_path: Optional[Path] = typer.Option(None, "--workspace", "-w",
+                                                  help="Save findings and the matrix here"),
+    methods: str = typer.Option("GET", "--methods", help="Comma-separated HTTP methods"),
+    allow_write: bool = typer.Option(False, "--allow-write",
+                                     help="Permit state-changing methods (needs client agreement)"),
+    identity: Optional[List[str]] = typer.Option(
+        None, "--identity",
+        help="name:role:COOKIE or name:role:HEADER=VALUE (repeatable; anonymous is added)"),
+    object_id: Optional[List[str]] = typer.Option(
+        None, "--object", help="name=object_id (repeatable): the record each identity owns"),
+    json_out: bool = typer.Option(False, "--json", help="Machine-readable output"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Run every endpoint as each identity and prove who should not have access.
+
+    This is the query that finds IDOR and broken role checks without guesswork: the same object
+    is requested by every account, and a finding is raised only when the bytes returned prove
+    that one identity saw another's data.
+    """
+    from rich.console import Console
+    from rich.table import Table
+
+    from . import authz as authz_engine
+
+    config = Config.load(config_path)
+    section = dict((config.raw or {}).get("authz") or {})
+    identities = authz_engine.identities_from_config(section)
+
+    # Command-line identities override or extend the config file.
+    owned = {}
+    for pair in (object_id or []):
+        name, _, value = pair.partition("=")
+        if name and value:
+            owned[name.strip().lower()] = value.strip()
+    for spec in (identity or []):
+        parts = spec.split(":", 2)
+        if len(parts) < 3:
+            _fail("--identity expects name:role:credential (e.g. alice:user:session=abc)")
+        name, role, credential = (part.strip() for part in parts)
+        headers, cookies = {}, {}
+        if "=" in credential:
+            key, _, value = credential.partition("=")
+            headers[key.strip()] = value.strip()
+            cookies[key.strip()] = value.strip()
+        identities.append(authz_engine.Identity(
+            name=name, role=role.lower(), headers=headers, cookies=cookies,
+            own_object=owned.get(name.lower(), "")))
+    identities = [i for i in identities if i.name.lower() not in
+                  {name for name in owned} or i.own_object]
+    for ident in identities:
+        ident.own_object = owned.get(ident.name.lower(), ident.own_object)
+    if identities and not any(i.anonymous for i in identities):
+        identities.insert(0, authz_engine.Identity.anonymous_user())
+
+    if len(identities) < 2:
+        _fail("at least two identities are needed for a comparison; use --identity or the "
+              "authz: block in the config file")
+
+    specs = authz_engine.load_endpoints(endpoints_source, section or None)
+    specs = [authz_engine.EndpointSpec(path=spec.path,
+                                       methods=tuple(m.upper() for m in spec.methods))
+             if not spec.min_role else spec for spec in specs]
+    if not specs:
+        _fail("no endpoints to test")
+
+    http = HTTPClient(config)
+    console = Console()
+    if config.runtime.dry_run:
+        _warn("dry-run mode is on: no requests will be sent "
+              "(set runtime.dry_run: false in the config)")
+    if not json_out:
+        _note(f"testing {len(specs)} endpoint(s) as {len(identities)} identities "
+              f"({', '.join(i.name for i in identities)})")
+
+    def progress(probe) -> None:
+        if not json_out:
+            state = "denied" if probe.response.denied else f"HTTP {probe.response.status}"
+            console.print(f"  [dim]{probe.method:<6}{probe.concrete_url:<60} "
+                          f"{probe.identity:<12} {state}[/dim]")
+
+    matrix = authz_engine.run(http, specs, identities,
+                              methods=tuple(m.strip() for m in methods.split(",")),
+                              allow_write=allow_write, on_probe=progress)
+    summary = authz_engine.summarise(matrix)
+
+    if json_out:
+        print(json.dumps({"summary": summary, "matrix": matrix.to_dict()}, indent=2))
+    else:
+        console.print()
+        if matrix.divergences:
+            table = Table(title="authorisation divergences", border_style="red",
+                          header_style="bold")
+            for column in ("severity", "kind", "endpoint", "identities", "title"):
+                table.add_column(column, overflow="fold")
+            for divergence in matrix.divergences:
+                table.add_row(divergence.severity, divergence.kind,
+                              f"{divergence.method} {divergence.endpoint}",
+                              f"{divergence.privileged.identity} vs "
+                              f"{divergence.bystander.identity}",
+                              divergence.title)
+            console.print(table)
+            console.print()
+            console.print("[bold]Evidence for the first divergence[/bold]")
+            console.print(matrix.divergences[0].evidence)
+        for note in matrix.notes:
+            _note(note)
+        _ok(summary["headline"] if isinstance(summary, dict) else str(summary))
+
+    if workspace_path:
+        manifest = workspace_path / "campaign.json"
+        if manifest.exists():
+            campaign = Campaign.from_dict(json.loads(manifest.read_text(encoding="utf-8")))
+            added = authz_engine.merge_into(campaign, matrix)
+            manifest.write_text(json.dumps(campaign.to_dict(), indent=2), encoding="utf-8")
+            (workspace_path / "authz").mkdir(parents=True, exist_ok=True)
+            (workspace_path / "authz" / "matrix.json").write_text(
+                json.dumps(matrix.to_dict(), indent=2), encoding="utf-8")
+            _ok(f"{added} finding(s) added to the campaign; matrix saved under authz/")
+            if added:
+                _note("run `redstrike report build` to include them")
+        else:
+            _warn(f"{manifest} not found — run the findings were not persisted")
+
+
+logic_app = typer.Typer(no_args_is_help=True,
+                        help="Business-logic playbooks: manual checks that become findings.")
+app.add_typer(logic_app, name="logic")
+
+
+@logic_app.command("list")
+def logic_list(json_out: bool = typer.Option(False, "--json")) -> None:
+    """Show the business-logic playbooks and what each one tests."""
+    from rich.console import Console
+    from rich.table import Table
+
+    from . import logic
+
+    books = logic.catalogue()
+    if json_out:
+        print(json.dumps([{"id": b.id, "title": b.title, "steps": len(b.steps),
+                           "requires": b.requires} for b in books], indent=2))
+        return
+    console = Console()
+    table = Table(title="business-logic playbooks", border_style="cyan", header_style="bold")
+    for column in ("id", "checks", "title", "you need"):
+        table.add_column(column, overflow="fold")
+    for book in books:
+        table.add_row(book.id, str(len(book.steps)), book.title, book.requires or "—")
+    console.print(table)
+    console.print()
+    _note("run `redstrike logic run <id>` to work through one in the terminal")
+
+
+@logic_app.command("run")
+def logic_run(
+    playbook_id: Optional[str] = typer.Argument(None, help="Playbook id, comma-separated, or 'all'"),
+    workspace_path: Optional[Path] = typer.Option(None, "--workspace", "-w",
+                                                  help="Merge the verdicts into this engagement"),
+    answers: Optional[str] = typer.Option(
+        None, "--answers",
+        help="Non-interactive verdicts: step=pass,step=fails:note,step=blocked:reason"),
+    operator: str = typer.Option("operator", "--operator"),
+    json_out: bool = typer.Option(False, "--json"),
+    show_all: bool = typer.Option(False, "--show-all", help="Print every step, not just the next"),
+) -> None:
+    """Work through a checklist; failing steps become report findings automatically."""
+    from rich.console import Console
+    from rich.panel import Panel
+    from rich.table import Table
+
+    from . import logic
+    from .models import utcnow
+
+    try:
+        books = logic.resolve(playbook_id, None)
+    except ValueError as exc:
+        _fail(str(exc))
+        return
+    if not books:
+        _fail("no playbooks found")
+
+    preset: dict = {}
+    if answers:
+        for chunk in answers.split(","):
+            key, _, verdict = chunk.partition("=")
+            verdict, _, note = verdict.partition(":")
+            preset[key.strip()] = (verdict.strip().lower(), note.strip())
+
+    console = Console()
+    for raw in (answers or "").split(","):
+        key, _, verdict = raw.partition("=")
+        if key.strip() and verdict.partition(":")[0].strip().lower() not in logic.VERDICTS:
+            _fail(f"unknown verdict in --answers for {key.strip()!r}; "
+                  f"use {'/'.join(logic.VERDICTS)}")
+
+    run = logic.LogicRun(playbooks=books, operator=operator, started=utcnow())
+    for book in books:
+        if not json_out:
+            console.print()
+            console.print(Panel.fit(f"[bold]{book.title}[/bold]\n[dim]{book.why}[/dim]",
+                                    border_style="cyan"))
+            if book.requires:
+                console.print(f"[dim]You need: {book.requires}[/dim]")
+            console.print()
+        for index, step in enumerate(book.steps, 1):
+            pre = preset.get(step.id)
+            if pre:
+                step.verdict, step.note = pre
+            elif answers is not None:
+                step.verdict = "blocked"
+                step.note = step.note or "not recorded in the non-interactive run"
+            else:
+                console.print(f"[bold]{index}/{len(book.steps)}  {step.prompt}[/bold]")
+                if step.how:
+                    console.print(f"  [cyan]how[/cyan]      {step.how}")
+                if step.expect:
+                    console.print(f"  [cyan]expect[/cyan]   {step.expect}")
+                verdict = typer.prompt("  verdict [p]ass/[f]ails/[n]a/[b]locked", default="p")
+                mapping = {"p": "pass", "pass": "pass", "f": "fails", "fail": "fails",
+                           "fails": "fails", "n": "n/a", "na": "n/a", "b": "blocked",
+                           "blocked": "blocked"}
+                step.verdict = mapping.get(verdict.strip().lower(), "pass")
+                if step.verdict in ("fails", "blocked", "n/a"):
+                    step.note = typer.prompt("  note (what actually happened)", default="").strip()
+                console.print()
+            if json_out:
+                continue
+        if not json_out:
+            counts = book.progress
+            console.print(f"[dim]{book.title}: {counts['pass']} pass · {counts['fails']} fail · "
+                          f"{counts['blocked']} blocked · {counts['n/a']} n/a[/dim]")
+
+    findings = run.findings()
+    coverage = run.coverage()
+
+    if json_out:
+        print(json.dumps({"run": run.to_dict(), "findings": [
+            {"title": f.title, "severity": f.severity.value, "id": f.id} for f in findings]},
+            indent=2))
+    else:
+        console.print()
+        table = Table(title="business-logic coverage", border_style="cyan", header_style="bold")
+        for column in ("playbook", "passed", "failed", "blocked", "n/a", "open"):
+            table.add_column(column)
+        for book in run.playbooks:
+            counts = book.progress
+            table.add_row(book.title, str(counts["pass"]), str(counts["fails"]),
+                          str(counts["blocked"]), str(counts["n/a"]),
+                          str(counts["unanswered"]))
+        console.print(table)
+        console.print()
+        _ok(coverage["editorial"])
+        for finding in findings:
+            console.print(f"  [bold red]{finding.severity.value.upper():<8}[/bold red] "
+                          f"{finding.title}")
+
+    out = (workspace_path / "logic" / "latest.json") if workspace_path else None
+    if out:
+        logic.save(run, out)
+        _ok(f"verdicts saved → {out}")
+        manifest = workspace_path / "campaign.json"
+        if manifest.exists():
+            campaign = Campaign.from_dict(json.loads(manifest.read_text(encoding="utf-8")))
+            added = logic.merge_into(campaign, run)
+            manifest.write_text(json.dumps(campaign.to_dict(), indent=2), encoding="utf-8")
+            _ok(f"{added} finding(s) joined the campaign")
+        else:
+            _warn(f"{manifest} not found — verdicts were not attached to an engagement")
+
+
+sso_app = typer.Typer(no_args_is_help=True, help="SAML / OAuth / OIDC federation review.")
+app.add_typer(sso_app, name="sso")
+
+
+@sso_app.command("review")
+def sso_review(
+    saml_response: Optional[str] = typer.Option(None, "--saml-response",
+                                                help="Assertion: XML, base64 or redirect-binding"),
+    saml_request: Optional[str] = typer.Option(None, "--saml-request", help="AuthnRequest"),
+    saml_metadata: Optional[str] = typer.Option(None, "--saml-metadata", help="IdP metadata XML"),
+    authorize_url: Optional[str] = typer.Option(None, "--authorize-url",
+                                                help="Full /authorize URL or its Location header"),
+    token_response: Optional[str] = typer.Option(None, "--token-response", help="Token JSON"),
+    client_registration: Optional[str] = typer.Option(None, "--client-registration",
+                                                      help="Client config JSON"),
+    jwks: Optional[str] = typer.Option(None, "--jwks", help="IdP JWKS JSON"),
+    workspace_path: Optional[Path] = typer.Option(None, "--workspace", "-w"),
+    allow_unsigned: bool = typer.Option(False, "--allow-unsigned",
+                                        help="Client intentionally accepts unsigned assertions"),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Review federation artefacts and report configuration defects with evidence.
+
+    Each value accepts a file path or the literal content, so an operator can paste straight
+    from a proxy trace.
+    """
+    from rich.console import Console
+    from rich.table import Table
+
+    from .intel import federation
+
+    artefacts = federation.load_artefacts({
+        "saml_response": saml_response, "saml_request": saml_request,
+        "saml_metadata": saml_metadata, "authorize_url": authorize_url,
+        "token_response": token_response, "client_registration": client_registration,
+        "jwks": jwks,
+    })
+    if artefacts.is_empty():
+        _fail("nothing to review: supply at least one artefact "
+              "(--saml-response, --authorize-url, --saml-metadata, ...)")
+    report = federation.review(artefacts, allow_unsigned=allow_unsigned)
+    summary = federation.summarise(report)
+
+    if json_out:
+        print(json.dumps({"summary": summary, "review": report.to_dict()}, indent=2))
+    else:
+        console = Console()
+        table = Table(title="federation review", border_style="cyan", header_style="bold")
+        for column in ("status", "severity", "protocol", "control", "what was observed"):
+            table.add_column(column, overflow="fold")
+        colours = {"fail": "bold red", "pass": "green", "unknown": "yellow", "n/a": "dim"}
+        for check in report.checks:
+            table.add_row(f"[{colours.get(check.status, 'white')}]{check.status}[/]",
+                          check.severity, check.protocol, check.title,
+                          check.evidence.replace("\n", " ")[:120])
+        console.print(table)
+        console.print()
+        counts = report.counts()
+        _ok(f"{counts['pass']} pass · {counts['fail']} fail · {counts['unknown']} need active "
+            f"verification")
+        console.print()
+        console.print(summary)
+    if workspace_path:
+        manifest = workspace_path / "campaign.json"
+        if manifest.exists():
+            campaign = Campaign.from_dict(json.loads(manifest.read_text(encoding="utf-8")))
+            added = federation.merge_into(campaign, report)
+            manifest.write_text(json.dumps(campaign.to_dict(), indent=2), encoding="utf-8")
+            _ok(f"{added} finding(s) added to the campaign")
+        else:
+            _warn(f"{manifest} not found — the review was not attached to an engagement")

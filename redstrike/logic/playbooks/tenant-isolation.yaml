@@ -1,0 +1,92 @@
+- id: tenant-isolation
+  title: Multi-Tenant Isolation & Workflow State
+  why: >
+    Anything that is "shared" in a SaaS product — object identifiers, exports, webhooks,
+    background jobs — is a boundary an attacker will test. Isolation bugs are the fastest path
+    from one paying customer to every paying customer, and they rarely show up in scanners
+    because both tenants are legitimately authenticated.
+  requires: Accounts in two separate tenants (or two organisations) that you control.
+  steps:
+    - id: id-enumeration
+      prompt: Read another tenant's object by changing only its identifier
+      how: >
+        Take an object id from tenant B, request it while authenticated to tenant A, and repeat
+        with the identifier in the request body, a header and a query parameter.
+      expect: The response is 404 or 403 and equally indistinguishable for "not yours" and "not found".
+    - id: tenant-header-swap
+      prompt: Supply another tenant's identifier in a header, path or JWT claim
+      how: >
+        Change the X-Tenant-Id header, the tenant segment of the path, and a tenant claim in a
+        token you can re-sign or that has no signature check.
+      expect: The tenant is derived from the authenticated session only; supplied values are ignored.
+    - id: export-leak
+      prompt: Run an export or report that includes another tenant's rows
+      how: >
+        Trigger the CSV/PDF export in tenant A while filtering by an id owned by tenant B, and
+        inspect the generated file's row set.
+      expect: The export queries through the same tenant-scoped accessor as the UI.
+    - id: webhook-replay
+      prompt: Point a webhook at yourself and replay a signed delivery
+      how: >
+        Register a webhook URL you control, capture a delivery, and replay it to the client's
+        receiver — then replay it a second time to check idempotency.
+      expect: >
+        Deliveries are signed with a per-endpoint secret, carry a timestamp, and duplicates are
+        ignored.
+    - id: job-crossread
+      prompt: Read another tenant's background-job result
+      how: >
+        Start a long-running job in tenant A, then request the job-status endpoint with a job id
+        belonging to tenant B.
+      expect: Job ids are checked against the caller's tenant before the result is returned.
+    - id: sequential-approval
+      prompt: Skip a required workflow step (approval, KYC, payment)
+      how: >
+        Walk the flow normally once, then jump straight to the final confirmation by calling the
+        last endpoint directly.
+      expect: Each step validates that its prerequisites are satisfied server-side.
+  findings:
+    - step: id-enumeration
+      title: Cross-tenant object read through identifier substitution
+      severity: critical
+      impact: One customer account reads every other customer's records in the affected object type.
+      remediation: >
+        Resolve objects through a tenant-scoped repository that injects tenant_id into every
+        query, and return a uniform 404 for both missing and unauthorised objects.
+    - step: tenant-header-swap
+      title: Tenant context accepted from a client-controlled value
+      severity: critical
+      impact: An attacker switches tenant with one header and inherits that tenant's permissions.
+      remediation: >
+        Bind tenant_id to the session at authentication, sign it into the token, and never accept
+        it from a header, path segment or body field.
+    - step: export-leak
+      title: Export and reporting paths bypass tenant scoping
+      severity: critical
+      impact: Bulk data exfiltration of other tenants' records in a single request.
+      remediation: >
+        Route exports through the same authorisation layer as interactive reads; add a test that
+        asserts an export for tenant A contains no tenant B rows.
+    - step: webhook-replay
+      title: Webhook deliveries unsigned or replayable
+      severity: high
+      impact: A receiver cannot distinguish a genuine event from an injected one, so orders can be forged.
+      remediation: >
+        Sign payloads with HMAC over timestamp plus body using a per-endpoint secret, document
+        the verification snippet, and reject timestamps older than five minutes.
+    - step: job-crossread
+      title: Asynchronous job results readable across tenants
+      severity: high
+      impact: Long-running job output leaks the same records the synchronous API protects.
+      remediation: >
+        Store the tenant on the job record and authorise the poll against it, exactly as the
+        synchronous endpoint does.
+    - step: sequential-approval
+      title: Required workflow prerequisites skippable
+      severity: high
+      impact: >
+        Approval, KYC, fraud or payment gates are bypassed, enabling financial and regulatory
+        exposure that a technical fix alone cannot remediate retroactively.
+      remediation: >
+        Model the workflow as a server-side state machine; every transition asserts the current
+        state and the actor's permission, and rejects out-of-order requests.

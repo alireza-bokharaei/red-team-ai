@@ -231,11 +231,229 @@ def build_campaign() -> Campaign:
              "outcome": "not testable", "detail": "host did not resolve at retest time"},
         ],
     }
+    # Wave 5: authorisation matrix, business-logic coverage and federation review. These are
+    # built by the real engines from realistic artefacts, so the demo report shows exactly what
+    # an engagement produces — no hand-written HTML.
+    campaign.metadata["authz"] = _demo_authz()
+    campaign.metadata["logic"] = _demo_logic()
+    campaign.metadata["federation"] = _demo_federation()
+
+    # The same three engines also produce the findings that appear in the body of the report,
+    # so the demo exercise the whole path rather than a decorative section.
+    from redstrike import authz as authz_engine
+    from redstrike import logic as logic_engine
+    from redstrike.intel import federation as federation_engine
+
+    _authz_payload = campaign.metadata["authz"]
+    _matrix = authz_engine.Matrix(
+        endpoints=_authz_payload["endpoints"],
+        identities=[authz_engine.Identity(name=i["name"], role=i["role"])
+                    for i in _authz_payload["identities"]],
+    )
+    _matrix.divergences = [
+        authz_engine.Divergence(
+            endpoint=d["endpoint"], method=d["method"], kind=d["kind"],
+            severity=d["severity"], title=d["title"], detail=d["detail"],
+            evidence=d["evidence"],
+            privileged=authz_engine.Probe(endpoint=d["endpoint"],
+                                          identity=d["privileged_identity"],
+                                          role=d["privileged_role"]),
+            bystander=authz_engine.Probe(endpoint=d["endpoint"],
+                                         identity=d["bystander_identity"],
+                                         role=d["bystander_role"]),
+        )
+        for d in _authz_payload["divergences"]
+    ]
+    for finding in _matrix.to_findings():
+        campaign.add_finding(finding)
+
+    for finding in logic_engine.LogicRun.from_dict(campaign.metadata["logic"]).findings():
+        campaign.add_finding(finding)
+
+    _federation = federation_engine.FederationReport()
+    for raw in campaign.metadata["federation"]["checks"]:
+        _federation.add(federation_engine.Check(**{k: raw[k] for k in (
+            "id", "title", "protocol", "severity", "requirement", "reference", "status",
+            "evidence")}))
+    for finding in _federation.to_findings():
+        campaign.add_finding(finding)
     campaign.metadata["tor"] = {
         "enabled": True, "bootstrap": 100, "version": "0.4.8.10",
         "initial_exit_ip": "185.220.101.4", "rotations": 37, "unique_exit_ips": 29,
     }
     return campaign
+
+
+def _demo_authz() -> dict:
+    """A matrix built the way the CLI builds it: real identities, real digest comparisons."""
+    from redstrike.authz import (EndpointSpec, Identity, Matrix, Probe, Response, analyse)
+
+    def resp(status: int, body: str) -> Response:
+        return Response(status=status, length=len(body), body=body,
+                        headers={"content-type": "application/json"})
+
+    def probe(endpoint, identity, role, response, url="", subject="", anonymous=False):
+        return Probe(endpoint=endpoint, identity=identity, role=role, response=response,
+                     url=url or endpoint, subject=subject, anonymous=anonymous)
+
+    base = "https://portal.acme-corp.example"
+    invoice_alice = '{"invoice":4112,"owner":"alice.chen","total":4200.00,"iban":"NL91ABNA0417164300"}'
+    invoice_owner = '{"invoice":4112,"owner":"r.moreau","total":1580.00,"iban":"FR7630006000011234567890189"}'
+    identities = [Identity.anonymous_user(),
+                  Identity("alice.chen", "user", own_object="4112"),
+                  Identity("r.moreau", "user", own_object="4408"),
+                  Identity("svc-admin", "admin")]
+    specs = [EndpointSpec(f"{base}/api/public/status"),
+             EndpointSpec(f"{base}/api/invoices/4112"),
+             EndpointSpec(f"{base}/api/invoices/4408"),
+             EndpointSpec(f"{base}/api/me"),
+             EndpointSpec(f"{base}/admin/users", min_role="admin")]
+    matrix = Matrix(endpoints=[spec.path for spec in specs], identities=identities,
+                    specs={spec.path: spec for spec in specs})
+
+    public = '{"status":"operational","region":"eu-west-1"}'
+    for name, role, anon in (("anonymous", "anonymous", True), ("alice.chen", "user", False),
+                             ("r.moreau", "user", False), ("svc-admin", "admin", False)):
+        matrix.probes.append(probe(specs[0].path, name, role, resp(200, public), anonymous=anon))
+
+    # /api/me — each account sees its own profile (correct behaviour).
+    me = {"alice.chen": '{"user":"alice.chen","role":"user","mfa":true}',
+          "r.moreau": '{"user":"r.moreau","role":"user","mfa":false}',
+          "svc-admin": '{"user":"svc-admin","role":"admin","mfa":true}'}
+    for name, role, anon in (("anonymous", "anonymous", True), ("alice.chen", "user", False),
+                             ("r.moreau", "user", False), ("svc-admin", "admin", False)):
+        matrix.probes.append(probe(specs[3].path, name, role,
+                                   resp(401, '{"error":"unauthenticated"}') if anon
+                                   else resp(200, me[name]), anonymous=anon))
+
+    # /api/invoices/4112 — the planted IDOR: any signed-in user reads someone else's invoice.
+    for name, role, anon in (("anonymous", "anonymous", True), ("alice.chen", "user", False),
+                             ("r.moreau", "user", False), ("svc-admin", "admin", False)):
+        matrix.probes.append(probe(specs[1].path, name, role,
+                                   resp(401, '{"error":"unauthenticated"}') if anon
+                                   else resp(200, invoice_alice),
+                                   url=f"{base}/api/invoices/4112",
+                                   subject="alice.chen" if name != "r.moreau" else "alice.chen",
+                                   anonymous=anon))
+    matrix.probes.append(probe(specs[1].path, "r.moreau", "user", resp(200, invoice_alice),
+                               url=f"{base}/api/invoices/4112", subject="alice.chen"))
+    # /api/invoices/4408 — ownership enforced correctly for the other owner's record.
+    for name, role, anon in (("anonymous", "anonymous", True), ("alice.chen", "user", False),
+                             ("r.moreau", "user", False), ("svc-admin", "admin", False)):
+        body = (resp(403, '{"error":"forbidden","message":"access denied"}')
+                if name == "alice.chen" else
+                resp(401, '{"error":"unauthenticated"}') if anon
+                else resp(200, invoice_owner))
+        matrix.probes.append(probe(specs[2].path, name, role, body,
+                                   url=f"{base}/api/invoices/4408",
+                                   subject="r.moreau" if name == "r.moreau" else "",
+                                   anonymous=anon))
+
+    # /admin/users — role check missing: a normal user reads the admin listing.
+    users = '[{"user":"alice.chen","role":"user","last_login":"2026-01-11T22:14:03Z"},' \
+            '{"user":"r.moreau","role":"user","last_login":"2026-01-12T07:02:41Z"}]'
+    for name, role, anon in (("anonymous", "anonymous", True), ("alice.chen", "user", False),
+                             ("r.moreau", "user", False), ("svc-admin", "admin", False)):
+        matrix.probes.append(probe(specs[4].path, name, role,
+                                   resp(401, '{"error":"unauthenticated"}') if anon
+                                   else resp(200, users), anonymous=anon))
+
+    matrix.notes.append("write methods skipped (POST, PUT): re-run with --allow-write if the "
+                        "client has agreed to state-changing tests")
+    analyse(matrix, matrix.specs)
+    payload = matrix.to_dict()
+    payload["identities"] = [{"name": i.name, "role": i.role} for i in identities]
+    return payload
+
+
+def _demo_logic() -> dict:
+    """Verdicts recorded against the shipped playbooks, as the terminal runner saves them."""
+    from redstrike import logic
+
+    verdicts = {
+        "ecommerce-pricing": {
+            "negative-quantity": ("fails", "quantity=-1 accepted; order total became -€42.00"),
+            "price-tampering": ("pass", "server recomputed from catalogue"),
+            "coupon-reuse": ("fails", "WELCOME10 applied on two consecutive orders"),
+            "coupon-stacking": ("blocked", "no gift-card instrument in the staging tenant"),
+            "cart-race": ("pass", "20 concurrent checkouts, stock stayed at 0"),
+            "refund-abuse": ("pass", "second refund rejected with 409"),
+        },
+        "account-recovery": {
+            "reset-token-owner": ("pass", "token bound to the requesting account"),
+            "reset-token-reuse": ("pass", "replay returned 410"),
+            "reset-token-lifetime": ("pass", "expired at 30 minutes as documented"),
+            "reset-host-header": ("fails", "reset link used Host: attacker.example"),
+            "email-change-verification": ("pass", "new address inert until confirmed"),
+            "invite-role-escalation": ("pass", "role capped at the inviter's own"),
+        },
+        "tenant-isolation": {
+            "id-enumeration": ("pass", "cross-tenant id returned 404"),
+            "tenant-header-swap": ("pass", "tenant derived from session only"),
+            "export-leak": ("blocked", "export queue disabled in staging"),
+            "webhook-replay": ("pass", "duplicate delivery ignored, signature verified"),
+            "job-crossread": ("pass", "job scoped to the polling tenant"),
+            "sequential-approval": ("pass", "out-of-order transition rejected"),
+        },
+        "financial-limits": {
+            "limit-bypass-race": ("n/a", "no money movement in the staging environment"),
+            "limit-parameter-tamper": ("n/a", "no money movement in the staging environment"),
+            "negative-transfer": ("n/a", "no money movement in the staging environment"),
+            "currency-confusion": ("n/a", "no money movement in the staging environment"),
+            "retry-amplification": ("n/a", "no money movement in the staging environment"),
+            "free-tier-abuse": ("n/a", "single-tenant deployment, no free tier"),
+        },
+    }
+    run = logic.LogicRun(operator="a.bokharaei", started="2026-01-12T10:04:00+00:00")
+    for book in logic.catalogue():
+        for step in book.steps:
+            verdict, note = verdicts.get(book.id, {}).get(step.id, ("", ""))
+            step.verdict, step.note = verdict, note
+        run.playbooks.append(book)
+    return run.to_dict()
+
+
+def _demo_federation() -> dict:
+    """A real review over one correctly configured and one badly configured artefact."""
+    from redstrike.intel import federation
+
+    saml = """<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" InResponseTo="_f1c2a9">
+  <saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">
+    <saml:Subject><saml:NameID>alice.chen@acme-corp.example</saml:NameID></saml:Subject>
+    <saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer">
+      <saml:SubjectConfirmationData NotOnOrAfter="2026-01-12T10:05:00Z"
+        Recipient="https://portal.acme-corp.example/saml/acs"/>
+    </saml:SubjectConfirmation>
+    <saml:Conditions>
+      <saml:AudienceRestriction><saml:Audience>urn:acme:portal</saml:Audience></saml:AudienceRestriction>
+    </saml:Conditions>
+  </saml:Assertion>
+  <ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:SignedInfo><ds:Reference>
+    <ds:Transforms>
+      <ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/>
+      <ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
+    </ds:Transforms>
+  </ds:Reference></ds:SignedInfo></ds:Signature>
+</samlp:Response>"""
+    metadata = ('<EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" '
+                'entityID="https://idp.acme-corp.example/metadata" WantAssertionsSigned="false">'
+                '<IDPSSODescriptor><KeyDescriptor use="signing"><KeyInfo><X509Data>'
+                '<X509Certificate>' + "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A" * 3 +
+                '</X509Certificate></X509Data></KeyInfo></KeyDescriptor></IDPSSODescriptor>'
+                '</EntityDescriptor>')
+    registration = ('{"client_id":"acme-portal","client_secret":"REDACTED-IN-DEMO",'
+                    '"grant_types":["authorization_code","urn:ietf:params:oauth:grant-type:device_code"],'
+                    '"pkce": false}')
+    artefacts = federation.Artefacts(
+        saml_response=saml, saml_metadata=metadata, client_registration=registration,
+        authorize_url=("https://idp.acme-corp.example/authorize?response_type=code"
+                       "&client_id=acme-portal&scope=openid%20profile%20email&state=k29fj3"
+                       "&nonce=7d1c8ab4e2&redirect_uri=https%3A%2F%2Fportal.acme-corp.example"
+                       "%2Fcallback"))
+    report = federation.review(artefacts)
+    payload = report.to_dict()
+    payload["summary"] = federation.report_summary(payload)
+    return payload
 
 
 def main() -> None:

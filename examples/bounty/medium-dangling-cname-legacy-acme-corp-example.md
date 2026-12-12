@@ -4,7 +4,7 @@
 **Asset:** https://legacy.acme-corp.example  
 **Severity:** Medium (P3)  
 **CVSS 3.1:** 6.1 — `CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N`  
-**Reported:** 2026-12-11
+**Reported:** 2026-12-12
 
 ### Summary
 

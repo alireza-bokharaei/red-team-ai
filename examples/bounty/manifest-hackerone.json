@@ -2,8 +2,8 @@
   "program": "acme-corp-external",
   "target": "acme-corp.example",
   "profile": "hackerone",
-  "generated": "2026-12-11T23:00:36+00:00",
-  "count": 7,
+  "generated": "2026-12-12T09:11:14+00:00",
+  "count": 18,
   "submissions": [
     {
       "id": "RS-C39EE461",
@@ -28,6 +28,53 @@
       "fix_steps": [
         "Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`",
         "Block 6379 at the edge."
+      ]
+    },
+    {
+      "id": "RS-09774547",
+      "title": "Negative quantity accepted, reversing the order total",
+      "severity": "critical",
+      "asset": "https://Commerce Pricing, Discounts & Cart Integrity — Submit a negative or zero quantity and check whether the total reverses",
+      "cvss_score": 0.0,
+      "cvss_vector": "",
+      "cwe": [],
+      "cve": [],
+      "vrt": "Other",
+      "file": "critical-negative-quantity-accepted-reversing-the-order-total.md",
+      "summary": "While testing commerce pricing, discounts & cart integrity, the check “Submit a negative or zero quantity and check whether the total reverses” was confirmed to fail against the live application. Reproduction: Add an item to the cart, intercept the update request, set quantity to -1, and read the resulting order total. Repeat with 0 and with a decimal such as 0.4. Expected behaviour: The server rejects the value or clamps it to a valid quantity; the total never drops. The evidence below is the operator's record of what the application actually did; the test was performed manually because the defect is a violation of business intent rather than a signature a scanner can match.",
+      "impact": "The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. Complete control of the affected system is likely, including the data on it and any credentials stored nearby.",
+      "steps": [
+        "Browse to https://Commerce Pricing, Discounts & Cart Integrity — Submit a negative or zero quantity and check whether the total reverses.",
+        "Prepare the request described in the proof of concept below.",
+        "Observe the response described in the impact section: negative quantity accepted, reversing the order total."
+      ],
+      "fix_steps": [
+        "Validate quantity as an integer within 1..stock_limit before any arithmetic",
+        "Store money as integer minor units so a sign error cannot silently invert a total."
+      ]
+    },
+    {
+      "id": "RS-E7231355",
+      "title": "SAML response signature does not cover the assertion",
+      "severity": "critical",
+      "asset": "https://SAML federation",
+      "cvss_score": 0.0,
+      "cvss_vector": "",
+      "cwe": [],
+      "cve": [],
+      "vrt": "Other",
+      "file": "critical-saml-response-signature-does-not-cover-the-assertion.md",
+      "summary": "The signature must cover the assertion that is consumed, not only the enclosing Response element. The configuration reviewed does not satisfy it: The Response is signed, but 1 of 1 Assertion element(s) carry no <ds:Signature>. NameID observed: alice.chen@acme-corp.example",
+      "impact": "The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. Complete control of the affected system is likely, including the data on it and any credentials stored nearby.",
+      "steps": [
+        "Browse to https://SAML federation.",
+        "Prepare the request described in the proof of concept below.",
+        "Observe the response described in the impact section: sAML response signature does not cover the assertion."
+      ],
+      "fix_steps": [
+        "Reproduce the issue using the evidence in this report.",
+        "Apply the vendor's current patch, or the configuration change described above.",
+        "Re-test with the same request and confirm the response has changed."
       ]
     },
     {
@@ -80,6 +127,195 @@
       ]
     },
     {
+      "id": "RS-603BE383",
+      "title": "Privilege boundary not enforced (vertical escalation)",
+      "severity": "high",
+      "asset": "http://GET https://portal.acme-corp.example/admin/users",
+      "cvss_score": 0.0,
+      "cvss_vector": "",
+      "cwe": [],
+      "cve": [],
+      "vrt": "Broken Authentication and Session Management > Session Fixation",
+      "file": "high-privilege-boundary-not-enforced-vertical-escalation.md",
+      "summary": "The policy declared for this endpoint requires admin, yet a user session receives exactly the same payload as svc-admin. The role check is missing or applied only in the interface.",
+      "impact": "A stolen or guessed token is a full account takeover without touching a password, so password resets do not help. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.",
+      "steps": [
+        "Browse to http://GET https://portal.acme-corp.example/admin/users.",
+        "Prepare the request described in the proof of concept below.",
+        "Observe the response described in the impact section: privilege boundary not enforced (vertical escalation)."
+      ],
+      "fix_steps": [
+        "Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button.",
+        "Write a regression test for the exact identity pair below."
+      ]
+    },
+    {
+      "id": "RS-18DA55B2",
+      "title": "Object-level authorisation missing (IDOR)",
+      "severity": "high",
+      "asset": "http://GET https://portal.acme-corp.example/api/invoices/4112",
+      "cvss_score": 0.0,
+      "cvss_vector": "",
+      "cwe": [],
+      "cve": [],
+      "vrt": "Other",
+      "file": "high-object-level-authorisation-missing-idor.md",
+      "summary": "r.moreau asked for the object that belongs to alice.chen (GET https://portal.acme-corp.example/api/invoices/4112) and received byte-identical content to what the owner receives. Ownership is not checked.",
+      "impact": "The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.",
+      "steps": [
+        "Browse to http://GET https://portal.acme-corp.example/api/invoices/4112.",
+        "Send the request shown in the proof of concept below.",
+        "Observe the response described in the impact section: object-level authorisation missing (IDOR)."
+      ],
+      "fix_steps": [
+        "Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button.",
+        "Write a regression test for the exact identity pair below."
+      ]
+    },
+    {
+      "id": "RS-9547CEF1",
+      "title": "Password reset link built from an attacker-controlled host header",
+      "severity": "high",
+      "asset": "https://Account Lifecycle & Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header",
+      "cvss_score": 0.0,
+      "cvss_vector": "",
+      "cwe": [],
+      "cve": [],
+      "vrt": "Broken Authentication and Session Management > Session Fixation",
+      "file": "high-password-reset-link-built-from-an-attacker-controlled-host-h.md",
+      "summary": "While testing account lifecycle & recovery logic, the check “Poison the reset link through the Host or X-Forwarded-Host header” was confirmed to fail against the live application. Reproduction: Trigger a reset with Host attacker.example and read the resulting email; the link's domain shows where the token will be sent next. Expected behaviour: Links are built from a fixed, configured base URL, never from the request host. The evidence below is the operator's record of what the application actually did; the test was performed manually because the defect is a violation of business intent rather than a signature a scanner can match.",
+      "impact": "A stolen or guessed token is a full account takeover without touching a password, so password resets do not help. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.",
+      "steps": [
+        "Browse to https://Account Lifecycle & Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header.",
+        "Prepare the request described in the proof of concept below.",
+        "Observe the response described in the impact section: password reset link built from an attacker-controlled host header."
+      ],
+      "fix_steps": [
+        "Build absolute URLs from a configured base URL",
+        "Otherwise validate Host against an allow-list and disable X-Forwarded-Host trust at the edge."
+      ]
+    },
+    {
+      "id": "RS-C02E7312",
+      "title": "Single-use coupon reusable or replayable",
+      "severity": "high",
+      "asset": "https://Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items",
+      "cvss_score": 0.0,
+      "cvss_vector": "",
+      "cwe": [],
+      "cve": [],
+      "vrt": "Other",
+      "file": "high-single-use-coupon-reusable-or-replayable.md",
+      "summary": "While testing commerce pricing, discounts & cart integrity, the check “Apply the same coupon more than once and to ineligible items” was confirmed to fail against the live application. Reproduction: Apply a single-use coupon twice in one order, in two concurrent requests, and on a second order from the same account. Expected behaviour: The second attempt is refused with a clear message; the discount is consumed once. The evidence below is the operator's record of what the application actually did; the test was performed manually because the defect is a violation of business intent rather than a signature a scanner can match.",
+      "impact": "The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.",
+      "steps": [
+        "Browse to https://Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items.",
+        "Prepare the request described in the proof of concept below.",
+        "Observe the response described in the impact section: single-use coupon reusable or replayable."
+      ],
+      "fix_steps": [
+        "Mark redemption atomically in the same transaction that creates the order (UPDATE ...",
+        "WHERE redeemed_at IS NULL), never with a read-then-write pair."
+      ]
+    },
+    {
+      "id": "RS-CACE00ED",
+      "title": "Public client without PKCE",
+      "severity": "high",
+      "asset": "https://OAUTH federation",
+      "cvss_score": 0.0,
+      "cvss_vector": "",
+      "cwe": [],
+      "cve": [],
+      "vrt": "Other",
+      "file": "high-public-client-without-pkce.md",
+      "summary": "Public clients must send a code_challenge using S256. The configuration reviewed does not satisfy it: response_type=code with no code_challenge in the request.",
+      "impact": "The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.",
+      "steps": [
+        "Browse to https://OAUTH federation.",
+        "Prepare the request described in the proof of concept below.",
+        "Observe the response described in the impact section: public client without PKCE."
+      ],
+      "fix_steps": [
+        "Reproduce the issue using the evidence in this report.",
+        "Apply the vendor's current patch, or the configuration change described above.",
+        "Re-test with the same request and confirm the response has changed."
+      ]
+    },
+    {
+      "id": "RS-421959C8",
+      "title": "IdP metadata does not require signed assertions",
+      "severity": "high",
+      "asset": "https://SSO federation",
+      "cvss_score": 0.0,
+      "cvss_vector": "",
+      "cwe": [],
+      "cve": [],
+      "vrt": "Other",
+      "file": "high-idp-metadata-does-not-require-signed-assertions.md",
+      "summary": "WantAssertionsSigned must be true on the SP side. The configuration reviewed does not satisfy it: WantAssertionsSigned was absent or false in the supplied metadata.",
+      "impact": "The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.",
+      "steps": [
+        "Browse to https://SSO federation.",
+        "Prepare the request described in the proof of concept below.",
+        "Observe the response described in the impact section: idP metadata does not require signed assertions."
+      ],
+      "fix_steps": [
+        "Reproduce the issue using the evidence in this report.",
+        "Apply the vendor's current patch, or the configuration change described above.",
+        "Re-test with the same request and confirm the response has changed."
+      ]
+    },
+    {
+      "id": "RS-61D3DEE1",
+      "title": "Client secret present in a supplied configuration",
+      "severity": "high",
+      "asset": "https://SSO federation",
+      "cvss_score": 0.0,
+      "cvss_vector": "",
+      "cwe": [],
+      "cve": [],
+      "vrt": "Information Disclosure > Version Disclosure",
+      "file": "high-client-secret-present-in-a-supplied-configuration.md",
+      "summary": "Secrets must never be stored in a document that is shared or versioned. The configuration reviewed does not satisfy it: The client registration JSON contains a client_secret value.",
+      "impact": "On its own this is reconnaissance, not a break-in. It becomes serious when combined with a vulnerable version or a guessable internal name. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.",
+      "steps": [
+        "Browse to https://SSO federation.",
+        "Prepare the request described in the proof of concept below.",
+        "Observe the response described in the impact section: client secret present in a supplied configuration."
+      ],
+      "fix_steps": [
+        "Suppress version banners and detailed error pages in production.",
+        "Return a generic error page with a correlation ID, and log the detail server-side.",
+        "Remove internal hostnames and IP addresses from public responses and headers.",
+        "Keep the detail available to your own engineers through logs, not the wire."
+      ]
+    },
+    {
+      "id": "RS-2EB49D9E",
+      "title": "PKCE not required for the registered client",
+      "severity": "high",
+      "asset": "https://OIDC federation",
+      "cvss_score": 0.0,
+      "cvss_vector": "",
+      "cwe": [],
+      "cve": [],
+      "vrt": "Other",
+      "file": "high-pkce-not-required-for-the-registered-client.md",
+      "summary": "PKCE must be mandatory for public and first-party clients. The configuration reviewed does not satisfy it: The client registration disables PKCE.",
+      "impact": "The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.",
+      "steps": [
+        "Browse to https://OIDC federation.",
+        "Prepare the request described in the proof of concept below.",
+        "Observe the response described in the impact section: pKCE not required for the registered client."
+      ],
+      "fix_steps": [
+        "Reproduce the issue using the evidence in this report.",
+        "Apply the vendor's current patch, or the configuration change described above.",
+        "Re-test with the same request and confirm the response has changed."
+      ]
+    },
+    {
       "id": "RS-130AA963",
       "title": "CVE-2021-41773: Apache path traversal (version match)",
       "severity": "medium",
@@ -126,6 +362,30 @@
       ],
       "fix_steps": [
         "Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline."
+      ]
+    },
+    {
+      "id": "RS-AE071199",
+      "title": "Device authorisation grant enabled",
+      "severity": "medium",
+      "asset": "https://OAUTH federation",
+      "cvss_score": 0.0,
+      "cvss_vector": "",
+      "cwe": [],
+      "cve": [],
+      "vrt": "Other",
+      "file": "medium-device-authorisation-grant-enabled.md",
+      "summary": "Device grants must be limited to clients that need them. The configuration reviewed does not satisfy it: Device grant is listed in the client's allowed grants.",
+      "impact": "The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. An attacker gains information or a foothold that makes the next step easier.",
+      "steps": [
+        "Browse to https://OAUTH federation.",
+        "Prepare the request described in the proof of concept below.",
+        "Observe the response described in the impact section: device authorisation grant enabled."
+      ],
+      "fix_steps": [
+        "Reproduce the issue using the evidence in this report.",
+        "Apply the vendor's current patch, or the configuration change described above.",
+        "Re-test with the same request and confirm the response has changed."
       ]
     },
     {

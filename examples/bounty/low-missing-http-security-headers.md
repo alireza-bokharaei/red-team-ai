@@ -4,7 +4,7 @@
 **Asset:** https://www.acme-corp.example  
 **Severity:** Low (P4)  
 **CVSS 3.1:** 3.1 — `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H`  
-**Reported:** 2026-12-11
+**Reported:** 2026-12-12
 
 ### Summary
 

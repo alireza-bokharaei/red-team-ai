@@ -157,6 +157,41 @@ Three rules, each chosen because the naive version is subtly dishonest:
 3. **Resume is a filesystem property, not a feature.** Atomic per-job files plus heartbeat
    detection mean the worst case is one re-run phase, never a lost campaign.
 
+## Identity, intent and federation (v2.6)
+
+```
+identities × endpoints ──► authz.collect() ──► probes ──► compare_endpoint() ──► findings
+                                │                              │
+                                ├── baseline sweep             ├── different bytes per object?
+                                └── cross-substitution         ├── identical bytes across owners?
+                                    (bob asks alice's id)      └── declared min_role violated?
+
+logic/playbooks/*.yaml ──► terminal verdicts ──► LogicRun ──► findings + coverage
+                                                                  │
+                                                    blocked ≠ untested-but-fine
+
+saml/oauth artefacts ──► federation.review() ──► Check(status) ──► findings
+                                │                    ├── pass    proven from the artefact
+                                └── decode: XML,     ├── fail    proven defect
+                                    b64, deflate     └── unknown cannot be settled passively
+```
+
+Three rules, each chosen because the obvious alternative produces a report the client cannot
+trust:
+
+1. **Proof is byte equality, never shape equality.** The first two implementations of the
+   authorisation engine compared status codes and body *shapes*, and both reported the public
+   status endpoint as a privilege escalation. The rule is now: identical content digest, on an
+   endpoint that demonstrably serves per-object data, reached by an identity that does not own
+   the object.
+2. **Intent must be declared to be a high-severity claim.** A path called `/admin/` is a hint,
+   not a policy. When the client states `min_role: admin`, a lower role receiving the exact
+   payload is a high finding; without that statement the same observation is a medium review
+   item, labelled as such.
+3. **"Could not test" is an output, not a gap to hide.** Blocked logic steps and `unknown`
+   federation checks are carried into the report as coverage statements, because the reader is
+   paying for an accurate map of what is unknown.
+
 ## Key invariants
 
 | Invariant | Where enforced | Why |

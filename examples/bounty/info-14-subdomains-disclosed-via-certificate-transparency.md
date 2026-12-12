@@ -3,7 +3,7 @@
 **Program:** acme-corp-external  
 **Asset:** https://acme-corp.example  
 **Severity:** Informational (P5)  
-**Reported:** 2026-12-11
+**Reported:** 2026-12-12
 
 ### Summary
 

@@ -5,7 +5,7 @@
 **Severity:** High (P2)  
 **CVSS 3.1:** 8.1 — `CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:N/A:N`  
 **Weakness:** CWE-942  
-**Reported:** 2026-12-11
+**Reported:** 2026-12-12
 
 ### Weakness
 

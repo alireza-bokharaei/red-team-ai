@@ -8,7 +8,7 @@ from .models import Campaign, Finding, Host, Port, Phase, Severity, Target
 from .orchestrator import Orchestrator, PROFILES, resolve_phases
 from .scope import ScopeGuard
 
-__version__ = "2.0.0"
+__version__ = "2.6.0"
 
 __all__ = [
     "Config",
