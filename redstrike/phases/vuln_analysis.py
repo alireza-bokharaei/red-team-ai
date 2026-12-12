@@ -23,6 +23,7 @@ class VulnAnalysisAgent(PhaseAgent):
         self._nikto(base)
         self._web_checks(base)
         self._cors_check(base)
+        self._builtin_probes(base)
         self._triage()
 
     # ------------------------------------------------------------------ #
@@ -184,6 +185,33 @@ class VulnAnalysisAgent(PhaseAgent):
                 cvss_vector=vector, cvss_score=score, confidence="high",
                 tool="cors-check", tags=["cors", "web"],
             )
+
+    # ------------------------------------------------------------------ #
+    def _builtin_probes(self, base: str) -> None:
+        """Active web probes that need no third-party scanner.
+
+        Only parameterised URLs discovered by recon/enumeration are tested, and the probe suite
+        is read-only. It runs because a bare install must still find SQLi/XSS/redirect — the
+        external scanners deepen coverage, they are not a prerequisite for it.
+        """
+        from ..intel import webprobe
+
+        urls = [u for u in self.ctx.urls if "?" in u] or [f"{base}/?q=1"]
+        canary = str(getattr(self.ctx.config, "raw", {}).get("runtime", {}).get(
+            "ssrf_canary", "") or "")
+        report = webprobe.run(self.ctx.http, urls, limit=12, ssrf_canary=canary,
+                              timeout=min(15, self.ctx.config.runtime.timeout))
+        for result in report.results:
+            if result.finding is not None:
+                self.result.findings.append(result.finding)
+        counts = report.counts()
+        self.console.ok(
+            "web probes: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
+            or "web probes: no parameterised URLs")
+        self.ctx.artifacts["web_probes"] = report.to_dict()
+        path = self.ctx.workspace.write_json(self.phase.value, "web-probes.json",
+                                             report.to_dict())
+        self.result.artifacts.append(str(path))
 
     # ------------------------------------------------------------------ #
     def _triage(self) -> None:

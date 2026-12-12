@@ -1,5 +1,5 @@
 {
-  "id": "7e6ad6f1e9e4",
+  "id": "f801710814d7",
   "name": "acme-corp-external",
   "target": {
     "value": "acme-corp.example",
@@ -73,6 +73,160 @@
           "after": null,
           "outcome": "not testable",
           "detail": "host did not resolve at retest time"
+        }
+      ]
+    },
+    "tokens": {
+      "counts": {
+        "pass": 0,
+        "fail": 5,
+        "unknown": 3,
+        "n/a": 0
+      },
+      "summary": "5 token defect(s) were proven; the most serious is “Token signed with a guessable secret” (critical). The signing secret was recovered offline. 3 control(s) require a live replay and are listed rather than assumed.",
+      "token": {
+        "algorithm": "HS256",
+        "header": {
+          "alg": "HS256",
+          "typ": "JWT",
+          "kid": "portal-key-1"
+        },
+        "payload": {
+          "sub": "alice.chen",
+          "role": "user",
+          "tenant": "acme",
+          "email": "alice.chen@acme.example",
+          "iat": 1797067993,
+          "exp": 1797672793
+        },
+        "redacted": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InBv….NVRYTo…"
+      },
+      "checks": [
+        {
+          "id": "jwt-alg-symmetric",
+          "title": "Symmetric signing algorithm in use",
+          "severity": "medium",
+          "requirement": "HS* is acceptable only when the secret is strong and the verifier cannot be tricked into treating a public key as an HMAC secret.",
+          "status": "unknown",
+          "evidence": "alg=HS256. Verify the verifier pins the algorithm and never accepts a public key as an HMAC secret (the RS256→HS256 confusion).",
+          "reference": "RFC 8725 §3.1 — algorithm confusion"
+        },
+        {
+          "id": "jwt-weak-secret",
+          "title": "Token signed with a guessable secret",
+          "severity": "critical",
+          "requirement": "HMAC secrets must be high-entropy and never appear in source, images or examples.",
+          "status": "fail",
+          "evidence": "Recovered from the supplied dictionary: 'acme-portal-2024' (16 chars). Re-signing the token with it reproduces a valid signature, and an arbitrary claim set validates identically.",
+          "reference": "RFC 8725 §3.5; OWASP ASVS 3.5.5"
+        },
+        {
+          "id": "jwt-long-lived",
+          "title": "Access token lives longer than a day",
+          "severity": "medium",
+          "requirement": "Access tokens should live minutes; refresh tokens carry the long lifetime.",
+          "status": "fail",
+          "evidence": "exp is 7 day(s) in the future.",
+          "reference": "OAuth 2.0 Security BCP §4.13"
+        },
+        {
+          "id": "jwt-revocable",
+          "title": "No revocation handle in the token",
+          "severity": "medium",
+          "requirement": "Tokens must be revocable before expiry (jti/sid + a denylist).",
+          "status": "fail",
+          "evidence": "Neither jti nor sid is present in the claims.",
+          "reference": "OWASP ASVS 3.5.6"
+        },
+        {
+          "id": "jwt-audience",
+          "title": "Token has no audience claim",
+          "severity": "medium",
+          "requirement": "The verifier must reject tokens issued for another service.",
+          "status": "fail",
+          "evidence": "No aud claim present.",
+          "reference": "RFC 8725 §3.9"
+        },
+        {
+          "id": "jwt-iat-nbf",
+          "title": "Token lacks issued-at / not-before claims",
+          "severity": "low",
+          "requirement": "iat and nbf let the verifier bound a token's validity window.",
+          "status": "unknown",
+          "evidence": "Present claims: email, exp, iat, role, sub, tenant",
+          "reference": ""
+        },
+        {
+          "id": "jwt-authz-claims",
+          "title": "Authorisation claims read from the token",
+          "severity": "medium",
+          "requirement": "Role or tenant claims in a token must never be the client's only protection; the server must re-derive them.",
+          "status": "unknown",
+          "evidence": "Carries role, tenant, sub. If the server trusts these without a fresh lookup, a forged or replayed token escalates silently — test it with `redstrike authz` using two tokens.",
+          "reference": "OWASP ASVS 4.1.3"
+        },
+        {
+          "id": "jwt-pii-plaintext",
+          "title": "Personal data readable in the token",
+          "severity": "low",
+          "requirement": "JWS payloads are base64, not encrypted — anyone holding the token reads them.",
+          "status": "fail",
+          "evidence": "Claims include: email",
+          "reference": "OWASP ASVS 6.1.1"
+        }
+      ],
+      "forged": [
+        {
+          "claim": "role",
+          "original": "user",
+          "forged": "admin",
+          "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InBvcnRhbC1rZXktMSJ9.eyJzdWIiOiJhbGljZS5jaGVuIiwicm9sZSI6ImFkbWluIiwidGVuYW50IjoiYWNtZSIsImVtYWlsIjoiYWxpY2UuY2hlbkBhY21lLmV4YW1wbGUiLCJpYXQiOjE3OTcwNjc5OTMsImV4cCI6MTc5NzY3Mjc5M30.duVGepGlanZ0RRhvFjxY1eJYh1FWXBm62662wQwPiOs"
+        }
+      ],
+      "secret_recovered": true
+    },
+    "web_probes": {
+      "counts": {
+        "confirmed": 1,
+        "clean": 3,
+        "skipped": 1
+      },
+      "summary": "1 web injection point(s) were confirmed by differential proof across 5 parameter test(s); 0 remain suspected and need manual confirmation.",
+      "results": [
+        {
+          "probe": "sqli",
+          "url": "https://shop.acme.example/product?category=books",
+          "status": "confirmed",
+          "note": "category (single-quote string): true/false payloads diverge reproducibly",
+          "finding": "SQL injection in parameter 'category'"
+        },
+        {
+          "probe": "traversal",
+          "url": "https://shop.acme.example/download?file=terms.pdf",
+          "status": "clean",
+          "note": "file: all traversal payloads rejected with 404",
+          "finding": ""
+        },
+        {
+          "probe": "xss",
+          "url": "https://shop.acme.example/search?q=shoes",
+          "status": "clean",
+          "note": "q: reflected but encoded (html-context)",
+          "finding": ""
+        },
+        {
+          "probe": "redirect",
+          "url": "https://portal.acme.example/login?next=/dashboard",
+          "status": "clean",
+          "note": "next: only relative paths accepted",
+          "finding": ""
+        },
+        {
+          "probe": "ssrf",
+          "url": "https://portal.acme.example/preview?url=https://x",
+          "status": "skipped",
+          "note": "no --ssrf-canary supplied, so SSRF was not tested",
+          "finding": ""
         }
       ]
     },
@@ -1058,12 +1212,12 @@
       "unique_exit_ips": 29
     }
   },
-  "ai_summary": "**acme-corp.example** is critically exposed. The assessment produced **18 findings** (3 critical, 10 high, 3 medium, 1 low, 1 informational) across 2 host(s) and 4 exposed service(s). Composite exposure score: **100.0/100**.\n\nImmediate attention is required for: Unauthenticated Redis exposed to the internet; Negative quantity accepted, reversing the order total; SAML response signature does not cover the assertion. These represent paths to direct compromise and should be treated as incidents in progress until proven otherwise.\n\nTesting covered 7 phases of the red-team lifecycle, mapping to 6 MITRE ATT&CK techniques (T1021, T1133, T1185, T1190, T1539, T1584).",
-  "ai_remediation": "### Within 24 hours\n- **Unauthenticated Redis exposed to the internet** (203.0.113.24:6379) — Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`, and block 6379 at the edge.\n- **Negative quantity accepted, reversing the order total** (Commerce Pricing, Discounts & Cart Integrity — Submit a negative or zero quantity and check whether the total reverses) — Validate quantity as an integer within 1..stock_limit before any arithmetic, and store money as integer minor units so a sign error cannot silently invert a total.\n- **SAML response signature does not cover the assertion** (SAML federation) — \n\n### Within 7 days\n- **SQL injection in product category filter** (https://www.acme-corp.example/shop?cat=12) — Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors, and add a regression test with a malicious `cat` value.\n- **CORS reflects arbitrary origins with credentials** (https://api.acme-corp.example/v2/profile) — Replace origin reflection with a strict allowlist and never combine wildcards with credentials.\n- **Privilege boundary not enforced (vertical escalation)** (GET https://portal.acme-corp.example/admin/users) — Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.\n- **Object-level authorisation missing (IDOR)** (GET https://portal.acme-corp.example/api/invoices/4112) — Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.\n- **Password reset link built from an attacker-controlled host header** (Account Lifecycle & Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header) — Build absolute URLs from a configured base URL; otherwise validate Host against an allow-list and disable X-Forwarded-Host trust at the edge.\n- **Single-use coupon reusable or replayable** (Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items) — Mark redemption atomically in the same transaction that creates the order (UPDATE ... WHERE redeemed_at IS NULL), never with a read-then-write pair.\n- **Public client without PKCE** (OAUTH federation) — \n- **IdP metadata does not require signed assertions** (SSO federation) — \n\n### Within 30 days\n- **CVE-2021-41773: Apache path traversal (version match)** (203.0.113.10:8080) — Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.\n- **Dangling CNAME: legacy.acme-corp.example** (legacy.acme-corp.example) — Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline.\n- **Device authorisation grant enabled** (OAUTH federation) — \n\n### Within 90 days\n- **Missing HTTP security headers** (https://www.acme-corp.example) — Terminate TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge.\n- **14 subdomains disclosed via certificate transparency** () — Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain.\n",
+  "ai_summary": "**acme-corp.example** is critically exposed. The assessment produced **19 findings** (3 critical, 11 high, 3 medium, 1 low, 1 informational) across 2 host(s) and 4 exposed service(s). Composite exposure score: **100.0/100**.\n\nImmediate attention is required for: Unauthenticated Redis exposed to the internet; Negative quantity accepted, reversing the order total; SAML response signature does not cover the assertion. These represent paths to direct compromise and should be treated as incidents in progress until proven otherwise.\n\nTesting covered 7 phases of the red-team lifecycle, mapping to 6 MITRE ATT&CK techniques (T1021, T1133, T1185, T1190, T1539, T1584).",
+  "ai_remediation": "### Within 24 hours\n- **Unauthenticated Redis exposed to the internet** (203.0.113.24:6379) — Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`, and block 6379 at the edge.\n- **Negative quantity accepted, reversing the order total** (Commerce Pricing, Discounts & Cart Integrity — Submit a negative or zero quantity and check whether the total reverses) — Validate quantity as an integer within 1..stock_limit before any arithmetic, and store money as integer minor units so a sign error cannot silently invert a total.\n- **SAML response signature does not cover the assertion** (SAML federation) — \n\n### Within 7 days\n- **SQL injection in product category filter** (https://www.acme-corp.example/shop?cat=12) — Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors, and add a regression test with a malicious `cat` value.\n- **CORS reflects arbitrary origins with credentials** (https://api.acme-corp.example/v2/profile) — Replace origin reflection with a strict allowlist and never combine wildcards with credentials.\n- **Privilege boundary not enforced (vertical escalation)** (GET https://portal.acme-corp.example/admin/users) — Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.\n- **Object-level authorisation missing (IDOR)** (GET https://portal.acme-corp.example/api/invoices/4112) — Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.\n- **Password reset link built from an attacker-controlled host header** (Account Lifecycle & Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header) — Build absolute URLs from a configured base URL; otherwise validate Host against an allow-list and disable X-Forwarded-Host trust at the edge.\n- **Single-use coupon reusable or replayable** (Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items) — Mark redemption atomically in the same transaction that creates the order (UPDATE ... WHERE redeemed_at IS NULL), never with a read-then-write pair.\n- **SQL injection in parameter 'category'** (https://shop.acme.example/product?category=books) — Use parameterised queries for every value; never concatenate input into SQL. Add a least-privilege database account, and keep database errors out of responses.\n- **Public client without PKCE** (OAUTH federation) — \n\n### Within 30 days\n- **CVE-2021-41773: Apache path traversal (version match)** (203.0.113.10:8080) — Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.\n- **Dangling CNAME: legacy.acme-corp.example** (legacy.acme-corp.example) — Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline.\n- **Device authorisation grant enabled** (OAUTH federation) — \n\n### Within 90 days\n- **Missing HTTP security headers** (https://www.acme-corp.example) — Terminate TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge.\n- **14 subdomains disclosed via certificate transparency** () — Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain.\n",
   "risk_score": 100.0,
   "severity_counts": {
     "critical": 3,
-    "high": 10,
+    "high": 11,
     "medium": 3,
     "low": 1,
     "info": 1
@@ -1135,7 +1289,7 @@
     {
       "phase": "scanning",
       "status": "ok",
-      "started": "2026-12-12T09:11:14+00:00",
+      "started": "2026-12-12T09:33:13+00:00",
       "finished": "",
       "duration": 486.2,
       "summary": "3 open ports on the edge, Redis exposed on the cache node.",
@@ -1146,7 +1300,7 @@
           "cmd": "nmap -Pn -sV -p 22,80,443,6379 203.0.113.0/24",
           "purpose": "Service discovery on the in-scope range",
           "output": "",
-          "at": "2026-12-12T09:11:14+00:00"
+          "at": "2026-12-12T09:33:13+00:00"
         }
       ],
       "findings": [
@@ -1183,7 +1337,7 @@
     {
       "phase": "gaining_access",
       "status": "ok",
-      "started": "2026-12-12T09:11:14+00:00",
+      "started": "2026-12-12T09:33:13+00:00",
       "finished": "",
       "duration": 61.3,
       "summary": "SQL injection confirmed with non-destructive probes.",
@@ -1194,7 +1348,7 @@
           "cmd": "curl 'https://www.acme-corp.example/shop?cat=12%27'",
           "purpose": "SQL injection validation (error based)",
           "output": "",
-          "at": "2026-12-12T09:11:14+00:00"
+          "at": "2026-12-12T09:33:13+00:00"
         }
       ],
       "findings": [
@@ -1228,7 +1382,7 @@
     {
       "phase": "vulnerability_analysis",
       "status": "ok",
-      "started": "2026-12-12T09:11:14+00:00",
+      "started": "2026-12-12T09:33:13+00:00",
       "finished": "",
       "duration": 302.4,
       "summary": "CORS misconfiguration validated; one version-based CVE.",
@@ -1239,7 +1393,7 @@
           "cmd": "nuclei -u https://www.acme-corp.example -severity high,critical",
           "purpose": "Template scan",
           "output": "",
-          "at": "2026-12-12T09:11:14+00:00"
+          "at": "2026-12-12T09:33:13+00:00"
         }
       ],
       "findings": [
@@ -1418,6 +1572,32 @@
           "id": "RS-C02E7312"
         },
         {
+          "title": "SQL injection in parameter 'category'",
+          "severity": "high",
+          "phase": "vulnerability_analysis",
+          "description": "The 'category' parameter changes the server's response according to the truth value of an injected SQL condition (single-quote string). This is differential proof, not a signature match: identical control requests returned identical bytes, while the true and false conditions produced stable, different responses.",
+          "asset": "https://shop.acme.example/product?category=books",
+          "evidence": "URL: https://shop.acme.example/product?category=books\nparameter: category\ncontext: single-quote string\nresponse excerpt:\n<h1>Books</h1><li>SQL and the web</li>",
+          "impact": "Reading, modifying or deleting arbitrary database rows, including credentials and other tenants' data. In most stacks it also reaches file read/write and can escalate to command execution.",
+          "remediation": "Use parameterised queries for every value; never concatenate input into SQL. Add a least-privilege database account, and keep database errors out of responses.",
+          "references": [],
+          "cve": [],
+          "cwe": [
+            "CWE-89"
+          ],
+          "cvss_vector": "",
+          "cvss_score": 0.0,
+          "confidence": "high",
+          "tool": "web-probe",
+          "tags": [
+            "sqli",
+            "injection",
+            "web"
+          ],
+          "extra": {},
+          "id": "RS-B07EBF87"
+        },
+        {
           "title": "SAML response signature does not cover the assertion",
           "severity": "critical",
           "phase": "vulnerability_analysis",
@@ -1578,7 +1758,7 @@
     {
       "phase": "reconnaissance",
       "status": "ok",
-      "started": "2026-12-12T09:11:14+00:00",
+      "started": "2026-12-12T09:33:13+00:00",
       "finished": "",
       "duration": 214.6,
       "summary": "6 hostnames and 14 CT entries; web stack fingerprinted.",
@@ -1589,13 +1769,13 @@
           "cmd": "dig +short A acme-corp.example",
           "purpose": "Resolve the primary target",
           "output": "",
-          "at": "2026-12-12T09:11:14+00:00"
+          "at": "2026-12-12T09:33:13+00:00"
         },
         {
           "cmd": "curl -sI https://www.acme-corp.example",
           "purpose": "HTTP fingerprint",
           "output": "",
-          "at": "2026-12-12T09:11:14+00:00"
+          "at": "2026-12-12T09:33:13+00:00"
         }
       ],
       "findings": [
@@ -1674,7 +1854,7 @@
     {
       "phase": "enumeration",
       "status": "ok",
-      "started": "2026-12-12T09:11:14+00:00",
+      "started": "2026-12-12T09:33:13+00:00",
       "finished": "",
       "duration": 173.9,
       "summary": "Login portal and API surface enumerated; no secret paths exposed.",
@@ -1685,7 +1865,7 @@
           "cmd": "gobuster dir -u https://www.acme-corp.example -w common.txt",
           "purpose": "Content discovery",
           "output": "",
-          "at": "2026-12-12T09:11:14+00:00"
+          "at": "2026-12-12T09:33:13+00:00"
         }
       ],
       "findings": []
@@ -1693,7 +1873,7 @@
     {
       "phase": "reporting",
       "status": "ok",
-      "started": "2026-12-12T09:11:14+00:00",
+      "started": "2026-12-12T09:33:13+00:00",
       "finished": "",
       "duration": 2.1,
       "summary": "HTML / MD / JSON deliverables generated.",
@@ -1704,7 +1884,7 @@
           "cmd": "redstrike report build",
           "purpose": "Assemble the deliverable",
           "output": "",
-          "at": "2026-12-12T09:11:14+00:00"
+          "at": "2026-12-12T09:33:13+00:00"
         }
       ],
       "findings": []
@@ -1712,7 +1892,7 @@
     {
       "phase": "remediation",
       "status": "ok",
-      "started": "2026-12-12T09:11:14+00:00",
+      "started": "2026-12-12T09:33:13+00:00",
       "finished": "",
       "duration": 0.4,
       "summary": "Findings bucketed into 24h / 7d / 30d / 90d windows.",
@@ -2021,6 +2201,32 @@
       "id": "RS-C02E7312"
     },
     {
+      "title": "SQL injection in parameter 'category'",
+      "severity": "high",
+      "phase": "vulnerability_analysis",
+      "description": "The 'category' parameter changes the server's response according to the truth value of an injected SQL condition (single-quote string). This is differential proof, not a signature match: identical control requests returned identical bytes, while the true and false conditions produced stable, different responses.",
+      "asset": "https://shop.acme.example/product?category=books",
+      "evidence": "URL: https://shop.acme.example/product?category=books\nparameter: category\ncontext: single-quote string\nresponse excerpt:\n<h1>Books</h1><li>SQL and the web</li>",
+      "impact": "Reading, modifying or deleting arbitrary database rows, including credentials and other tenants' data. In most stacks it also reaches file read/write and can escalate to command execution.",
+      "remediation": "Use parameterised queries for every value; never concatenate input into SQL. Add a least-privilege database account, and keep database errors out of responses.",
+      "references": [],
+      "cve": [],
+      "cwe": [
+        "CWE-89"
+      ],
+      "cvss_vector": "",
+      "cvss_score": 0.0,
+      "confidence": "high",
+      "tool": "web-probe",
+      "tags": [
+        "sqli",
+        "injection",
+        "web"
+      ],
+      "extra": {},
+      "id": "RS-B07EBF87"
+    },
+    {
       "title": "SAML response signature does not cover the assertion",
       "severity": "critical",
       "phase": "vulnerability_analysis",
@@ -2178,9 +2384,9 @@
     }
   ],
   "analyst": {
-    "executive_summary": "**acme-corp.example** is critically exposed. The assessment produced **18 findings** (3 critical, 10 high, 3 medium, 1 low, 1 informational) across 2 host(s) and 4 exposed service(s). Composite exposure score: **100.0/100**.\n\nImmediate attention is required for: Unauthenticated Redis exposed to the internet; Negative quantity accepted, reversing the order total; SAML response signature does not cover the assertion. These represent paths to direct compromise and should be treated as incidents in progress until proven otherwise.\n\nTesting covered 7 phases of the red-team lifecycle, mapping to 6 MITRE ATT&CK techniques (T1021, T1133, T1185, T1190, T1539, T1584).",
-    "attack_chains": "### Validated exposure chains\n\n**1. Injection to data access** · MITRE T1190\n\n- *Technique*: Turn SQL/command injection in the web tier into database read, file read, or OS command execution.\n- *Enabled by*: SQL injection in product category filter, CORS reflects arbitrary origins with credentials, Missing HTTP security headers\n- *What the SOC sees*: WAF matches on quote/union/sleep patterns, DB error pages in logs, unusual outbound traffic from the app server.\n- *Control that breaks it*: Parameterised queries, argument arrays instead of shells, least-privilege DB and service accounts, verbose errors disabled.\n\n**2. Cross-origin data theft** · MITRE T1185, T1539\n\n- *Technique*: Read authenticated API responses from an attacker page via permissive CORS.\n- *Enabled by*: CORS reflects arbitrary origins with credentials, Missing HTTP security headers\n- *What the SOC sees*: Requests with unexpected Origin headers, ACAO reflecting arbitrary origins.\n- *Control that breaks it*: Strict origin allowlist, never wildcard with credentials, short session lifetimes.\n\n**3. Subdomain takeover** · MITRE T1584\n\n- *Technique*: Claim a dangling cloud resource referenced by a DNS record.\n- *Enabled by*: Dangling CNAME: legacy.acme-corp.example\n- *What the SOC sees*: DNS records pointing at unclaimed provider names; monitoring of CNAME targets.\n- *Control that breaks it*: CNAME hygiene checks in CI, provider-integrated takeover monitoring, DNS inventory with owners.\n\n**4. Internet-exposed management service** · MITRE T1133, T1021\n\n- *Technique*: Reach a database/cache/management API directly (Redis, Mongo, Elastic, Docker, RDP, SMB) and use missing authentication.\n- *Enabled by*: Unauthenticated Redis exposed to the internet\n- *What the SOC sees*: New inbound sessions to 6379/27017/9200/2375 from external ranges; process trees spawning shells from DB services.\n- *Control that breaks it*: Default-deny ingress, management plane behind VPN/jump host, authentication enforced at the service, service inventory reconciled monthly.\n\n### Combined kill paths\n\n- **Direct-access chain** — an internet-exposed management service with default or weak credentials converts a port finding into an authenticated foothold without any application-level exploitation.",
-    "remediation_plan": "### Within 24 hours\n- **Unauthenticated Redis exposed to the internet** (203.0.113.24:6379) — Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`, and block 6379 at the edge.\n- **Negative quantity accepted, reversing the order total** (Commerce Pricing, Discounts & Cart Integrity — Submit a negative or zero quantity and check whether the total reverses) — Validate quantity as an integer within 1..stock_limit before any arithmetic, and store money as integer minor units so a sign error cannot silently invert a total.\n- **SAML response signature does not cover the assertion** (SAML federation) — \n\n### Within 7 days\n- **SQL injection in product category filter** (https://www.acme-corp.example/shop?cat=12) — Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors, and add a regression test with a malicious `cat` value.\n- **CORS reflects arbitrary origins with credentials** (https://api.acme-corp.example/v2/profile) — Replace origin reflection with a strict allowlist and never combine wildcards with credentials.\n- **Privilege boundary not enforced (vertical escalation)** (GET https://portal.acme-corp.example/admin/users) — Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.\n- **Object-level authorisation missing (IDOR)** (GET https://portal.acme-corp.example/api/invoices/4112) — Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.\n- **Password reset link built from an attacker-controlled host header** (Account Lifecycle & Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header) — Build absolute URLs from a configured base URL; otherwise validate Host against an allow-list and disable X-Forwarded-Host trust at the edge.\n- **Single-use coupon reusable or replayable** (Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items) — Mark redemption atomically in the same transaction that creates the order (UPDATE ... WHERE redeemed_at IS NULL), never with a read-then-write pair.\n- **Public client without PKCE** (OAUTH federation) — \n- **IdP metadata does not require signed assertions** (SSO federation) — \n\n### Within 30 days\n- **CVE-2021-41773: Apache path traversal (version match)** (203.0.113.10:8080) — Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.\n- **Dangling CNAME: legacy.acme-corp.example** (legacy.acme-corp.example) — Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline.\n- **Device authorisation grant enabled** (OAUTH federation) — \n\n### Within 90 days\n- **Missing HTTP security headers** (https://www.acme-corp.example) — Terminate TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge.\n- **14 subdomains disclosed via certificate transparency** () — Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain.\n",
+    "executive_summary": "**acme-corp.example** is critically exposed. The assessment produced **19 findings** (3 critical, 11 high, 3 medium, 1 low, 1 informational) across 2 host(s) and 4 exposed service(s). Composite exposure score: **100.0/100**.\n\nImmediate attention is required for: Unauthenticated Redis exposed to the internet; Negative quantity accepted, reversing the order total; SAML response signature does not cover the assertion. These represent paths to direct compromise and should be treated as incidents in progress until proven otherwise.\n\nTesting covered 7 phases of the red-team lifecycle, mapping to 6 MITRE ATT&CK techniques (T1021, T1133, T1185, T1190, T1539, T1584).",
+    "attack_chains": "### Validated exposure chains\n\n**1. Injection to data access** · MITRE T1190\n\n- *Technique*: Turn SQL/command injection in the web tier into database read, file read, or OS command execution.\n- *Enabled by*: SQL injection in product category filter, CORS reflects arbitrary origins with credentials, SQL injection in parameter 'category'\n- *What the SOC sees*: WAF matches on quote/union/sleep patterns, DB error pages in logs, unusual outbound traffic from the app server.\n- *Control that breaks it*: Parameterised queries, argument arrays instead of shells, least-privilege DB and service accounts, verbose errors disabled.\n\n**2. Cross-origin data theft** · MITRE T1185, T1539\n\n- *Technique*: Read authenticated API responses from an attacker page via permissive CORS.\n- *Enabled by*: CORS reflects arbitrary origins with credentials, SQL injection in parameter 'category', Missing HTTP security headers\n- *What the SOC sees*: Requests with unexpected Origin headers, ACAO reflecting arbitrary origins.\n- *Control that breaks it*: Strict origin allowlist, never wildcard with credentials, short session lifetimes.\n\n**3. Subdomain takeover** · MITRE T1584\n\n- *Technique*: Claim a dangling cloud resource referenced by a DNS record.\n- *Enabled by*: Dangling CNAME: legacy.acme-corp.example\n- *What the SOC sees*: DNS records pointing at unclaimed provider names; monitoring of CNAME targets.\n- *Control that breaks it*: CNAME hygiene checks in CI, provider-integrated takeover monitoring, DNS inventory with owners.\n\n**4. Internet-exposed management service** · MITRE T1133, T1021\n\n- *Technique*: Reach a database/cache/management API directly (Redis, Mongo, Elastic, Docker, RDP, SMB) and use missing authentication.\n- *Enabled by*: Unauthenticated Redis exposed to the internet\n- *What the SOC sees*: New inbound sessions to 6379/27017/9200/2375 from external ranges; process trees spawning shells from DB services.\n- *Control that breaks it*: Default-deny ingress, management plane behind VPN/jump host, authentication enforced at the service, service inventory reconciled monthly.\n\n### Combined kill paths\n\n- **Direct-access chain** — an internet-exposed management service with default or weak credentials converts a port finding into an authenticated foothold without any application-level exploitation.",
+    "remediation_plan": "### Within 24 hours\n- **Unauthenticated Redis exposed to the internet** (203.0.113.24:6379) — Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`, and block 6379 at the edge.\n- **Negative quantity accepted, reversing the order total** (Commerce Pricing, Discounts & Cart Integrity — Submit a negative or zero quantity and check whether the total reverses) — Validate quantity as an integer within 1..stock_limit before any arithmetic, and store money as integer minor units so a sign error cannot silently invert a total.\n- **SAML response signature does not cover the assertion** (SAML federation) — \n\n### Within 7 days\n- **SQL injection in product category filter** (https://www.acme-corp.example/shop?cat=12) — Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors, and add a regression test with a malicious `cat` value.\n- **CORS reflects arbitrary origins with credentials** (https://api.acme-corp.example/v2/profile) — Replace origin reflection with a strict allowlist and never combine wildcards with credentials.\n- **Privilege boundary not enforced (vertical escalation)** (GET https://portal.acme-corp.example/admin/users) — Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.\n- **Object-level authorisation missing (IDOR)** (GET https://portal.acme-corp.example/api/invoices/4112) — Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.\n- **Password reset link built from an attacker-controlled host header** (Account Lifecycle & Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header) — Build absolute URLs from a configured base URL; otherwise validate Host against an allow-list and disable X-Forwarded-Host trust at the edge.\n- **Single-use coupon reusable or replayable** (Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items) — Mark redemption atomically in the same transaction that creates the order (UPDATE ... WHERE redeemed_at IS NULL), never with a read-then-write pair.\n- **SQL injection in parameter 'category'** (https://shop.acme.example/product?category=books) — Use parameterised queries for every value; never concatenate input into SQL. Add a least-privilege database account, and keep database errors out of responses.\n- **Public client without PKCE** (OAUTH federation) — \n\n### Within 30 days\n- **CVE-2021-41773: Apache path traversal (version match)** (203.0.113.10:8080) — Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.\n- **Dangling CNAME: legacy.acme-corp.example** (legacy.acme-corp.example) — Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline.\n- **Device authorisation grant enabled** (OAUTH federation) — \n\n### Within 90 days\n- **Missing HTTP security headers** (https://www.acme-corp.example) — Terminate TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge.\n- **14 subdomains disclosed via certificate transparency** () — Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain.\n",
     "detection_notes": "### Detection opportunities for the blue team\n\n| Activity | Telemetry source | Suggested detection |\n|---|---|---|\n| Port/service scanning | Firewall, NetFlow | One source touching >20 distinct ports within 60s |\n| Content discovery | Web server logs | >100 404s from one source in 5 min |\n| Injection attempts | WAF, app logs | SQL/XSS metacharacter patterns in query strings |\n| Credential attempts | auth.log / 4625 | >5 failures across multiple accounts from one source |\n| Vulnerability scanning | IDS signatures | Nuclei/Nikto user-agents and template probe paths |\n| Tor egress | Proxy/DNS logs | Connections to known Tor exit-node lists |\n| Injection to data access | T1190 | WAF matches on quote/union/sleep patterns, DB error pages in logs, unusual outbound traffic from the app server. |\n| Cross-origin data theft | T1185, T1539 | Requests with unexpected Origin headers, ACAO reflecting arbitrary origins. |\n| Subdomain takeover | T1584 | DNS records pointing at unclaimed provider names; monitoring of CNAME targets. |\n| Internet-exposed management service | T1133, T1021 | New inbound sessions to 6379/27017/9200/2375 from external ranges; process trees spawning shells from DB services. |\n\nBecause version-based CVEs were identified, ensure vulnerability management continuously reconciles installed versions against the CVE feed rather than relying on periodic scans.\n\n**Purple-team check**: replay each row above in the test window and confirm an alert fires. Rows with no alert are the gaps to close first.",
     "source": "offline-analyst+skills-pack"
   }

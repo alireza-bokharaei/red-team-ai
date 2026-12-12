@@ -192,6 +192,34 @@ trust:
    federation checks are carried into the report as coverage statements, because the reader is
    paying for an accurate map of what is unknown.
 
+## Proof engines: tokens and web probes (v2.7)
+
+```
+jwt ──► parse ──► header/claim checks ──► crack(dictionary) ──► forge(claim) ──► finding
+                        │                      │
+                        └── unknown = review   └── offline only: hashes a token you hold
+
+urls ──► parameterised() ──► control pair ──► payload pair ──► repeat ──► confirmed
+                                  │                              │
+                                  └── unstable baseline → skipped └── one-off → discarded
+```
+
+Two rules, both paid for with real false positives during development:
+
+1. **A difference is not a vulnerability; a *reproducible* difference is.** The first SQLi probe
+   fired on every page that echoed the payload, because two payloads naturally produce two
+   different echoes. The fix is to strip the payload's own echo from the body before hashing,
+   then require the control pair to be identical and the payload pair to be stable across a
+   re-request. An error page alone is only ever *suspected*.
+2. **Encoding is the question for XSS, not reflection.** `html.escape(payload)` appearing in the
+   body means the application did the right thing; reporting it trains the client to ignore us.
+   The probe compares against the escaped form first and only escalates on the raw payload.
+
+The token engine follows the same discipline from the other direction: it refuses to call a
+secret weak because it *looks* short. It tries the dictionary, and only when a candidate
+reproduces the signature does the finding exist — then it re-signs the token with a changed claim
+so the report can show the consequence instead of asserting it.
+
 ## Key invariants
 
 | Invariant | Where enforced | Why |

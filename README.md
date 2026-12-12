@@ -352,6 +352,55 @@ Artefacts are decoded in all three real encodings — plain XML, base64 (POST bi
 base64+raw-deflate (redirect binding). A control the artefacts cannot settle is reported as
 **verify**, never as a pass, so absence of evidence is never mistaken for a clean result.
 
+## Token review — what a token proves, and what it allows
+
+```bash
+redstrike token review --token eyJhbGciOi... --workspace engagements/acme-20260112-101500
+redstrike token review --header "$(grep -i authorization trace/request.txt)" \
+  --cookie "$(grep -i set-cookie trace/response.txt)" --wordlist project-secrets.txt
+```
+
+The crack is **offline**: candidate secrets are hashed against the token you already hold, exactly
+like auditing a password hash. When one matches, the tool re-signs the token with a changed claim
+and shows that the forgery validates — so "weak secret" is a demonstrated authentication bypass,
+not an opinion. A negative result is reported as *not recovered from this dictionary*, never as
+"the secret is strong".
+
+| Checked | Why it matters |
+|---|---|
+| `alg: none`, unknown algorithms | full authentication bypass |
+| `jku` / `x5u` / `jwk` headers | the token supplies its own verification key |
+| `kid` with path or query syntax | key-file selection, i.e. attacker-chosen signing key |
+| recoverable HMAC secret | forged tokens for any user, any role |
+| missing / multi-week `exp` | a stolen token never expires |
+| no `jti`/`sid` | logout cannot revoke a stolen session |
+| missing `aud` | a token for a weaker internal service replays here |
+| PII in a readable payload | tokens leak into logs, referrers and browser history |
+| cookie flags | a single XSS becomes session theft |
+
+## Active web probes — proof, not signature matching
+
+A bare RedStrike install has no Nuclei or Nikto, and it should still find the common web classes.
+`redstrike vuln_analysis` runs this suite automatically over every parameterised URL recon found,
+and `redstrike probe` runs it on demand:
+
+```bash
+redstrike probe urls.txt                    # sqli,xss,traversal,redirect,ssrf
+redstrike probe 'https://shop.example/p?cat=books' --probes sqli,xss
+redstrike probe urls.txt --ssrf-canary https://your-canary.example/ssrf
+```
+
+| Probe | What counts as proof |
+|---|---|
+| **SQL injection** | a true-condition and false-condition payload produce *stable, different* responses, twice, while control requests are byte-identical. The payload's own echo is excluded from the comparison, so a page that prints your input back is never misreported. A database error alone is *suspected* (medium), never confirmed. |
+| **XSS** | the exact payload appears **unescaped** in HTML, attribute, title or JS context. An escaped reflection is reported as *rejected*, not as a finding. |
+| **Path traversal** | the response contains `root:x:0:0:` or an INI signature — i.e. a file was actually read. |
+| **Open redirect** | the canary host appears in the `Location` header. |
+| **SSRF** | only attempted with `--ssrf-canary`, because without a destination you control the check can only guess. |
+
+Every probe is read-only, honours the scope guard and Tor routing through the shared HTTP client,
+and refuses to compare against a page whose baseline is not stable (dynamic counters, ads).
+
 ## ATT&CK coverage — measured, not claimed
 
 ```bash
@@ -846,7 +895,7 @@ pip install -e ".[dev]"
 pytest -q          # 100% offline: no packets leave the machine
 ```
 
-276 tests, all offline. Coverage includes scope enforcement, the authorisation gate, CVSS 3.1
+329 tests, all offline. Coverage includes scope enforcement, the authorisation gate, CVSS 3.1
 scoring against known vectors, the Tor control protocol (parsers, torrc, rotation logic), tool
 execution and dry-run semantics, report rendering in all formats, XSS-safety of the Markdown
 renderer, all ten scanner export parsers, dashboard API + path-traversal and token enforcement,
@@ -855,8 +904,11 @@ kill-switch guarantees, the humanising layer (title clean-up, step splitting, te
 classification, style gate, reading level), bug-bounty output for every supported profile, and
 the wave-5 engines: the authorisation matrix (including a **zero-false-positive** test against a
 correctly written application), all four business-logic playbooks and their schema validation,
-and the federation review across SAML/OAuth/OIDC decoding, signature coverage, PKCE, state,
-nonce and metadata checks.
+the federation review across SAML/OAuth/OIDC decoding, signature coverage, PKCE, state,
+nonce and metadata checks, JWT analysis (parsing, verification, offline cracking, forging,
+header abuse, lifetime and claim hygiene) and every web probe — including the negative cases
+that matter most: an echoing page must not look injectable, an escaped reflection must not look
+like XSS, and a strongly signed short-lived token must produce zero findings.
 
 ---
 

@@ -1,11 +1,11 @@
 # Red Team Assessment Report — Acme Corp
 
 **Classification:** CONFIDENTIAL
-**Report ID:** RS-7E6AD6F1E9E4
+**Report ID:** RS-F801710814D7
 **Target:** `acme-corp.example`
 **Operator:** operator
 **Authorization reference:** PO-2026-0142 / Acme Corp, signed 2026-01-08
-**Generated:** 2026-12-12 09:11 UTC
+**Generated:** 2026-12-12 09:33 UTC
 **Duration:** 20m 40s
 
 ---
@@ -18,12 +18,12 @@
 | Severity | Count |
 |---|---|
 | Critical | 3 |
-| High | 10 |
+| High | 11 |
 | Medium | 3 |
 | Low | 1 |
 | Info | 1 |
 
-**acme-corp.example** is critically exposed. The assessment produced **18 findings** (3 critical, 10 high, 3 medium, 1 low, 1 informational) across 2 host(s) and 4 exposed service(s). Composite exposure score: **100.0/100**.
+**acme-corp.example** is critically exposed. The assessment produced **19 findings** (3 critical, 11 high, 3 medium, 1 low, 1 informational) across 2 host(s) and 4 exposed service(s). Composite exposure score: **100.0/100**.
 
 Immediate attention is required for: Unauthenticated Redis exposed to the internet; Negative quantity accepted, reversing the order total; SAML response signature does not cover the assertion. These represent paths to direct compromise and should be treated as incidents in progress until proven otherwise.
 
@@ -50,7 +50,7 @@ Testing covered 7 phases of the red-team lifecycle, mapping to 6 MITRE ATT&CK te
 |---|---|---|---|---|
 | 02 | Scanning | ok | 1 | 486.2s |
 | 05 | Gaining Access | ok | 1 | 61.3s |
-| 04 | Vulnerability Analysis | ok | 13 | 302.4s |
+| 04 | Vulnerability Analysis | ok | 14 | 302.4s |
 | 01 | Reconnaissance | ok | 3 | 214.6s |
 | 03 | Enumeration | ok | 0 | 173.9s |
 | 09 | Reporting | ok | 0 | 2.1s |
@@ -72,6 +72,7 @@ Testing covered 7 phases of the red-team lifecycle, mapping to 6 MITRE ATT&CK te
 | RS-18DA55B2 | HIGH | — | Object-level authorisation missing (IDOR) | `GET https://portal.acme-corp.example/api/invoices/4112` |
 | RS-9547CEF1 | HIGH | — | Password reset link built from an attacker-controlled host header | `Account Lifecycle & Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header` |
 | RS-C02E7312 | HIGH | — | Single-use coupon reusable or replayable | `Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items` |
+| RS-B07EBF87 | HIGH | — | SQL injection in parameter 'category' | `https://shop.acme.example/product?category=books` |
 | RS-CACE00ED | HIGH | — | Public client without PKCE | `OAUTH federation` |
 | RS-421959C8 | HIGH | — | IdP metadata does not require signed assertions | `SSO federation` |
 | RS-61D3DEE1 | HIGH | — | Client secret present in a supplied configuration | `SSO federation` |
@@ -93,14 +94,14 @@ Testing covered 7 phases of the red-team lifecycle, mapping to 6 MITRE ATT&CK te
 **1. Injection to data access** · MITRE T1190
 
 - *Technique*: Turn SQL/command injection in the web tier into database read, file read, or OS command execution.
-- *Enabled by*: SQL injection in product category filter, CORS reflects arbitrary origins with credentials, Missing HTTP security headers
+- *Enabled by*: SQL injection in product category filter, CORS reflects arbitrary origins with credentials, SQL injection in parameter 'category'
 - *What the SOC sees*: WAF matches on quote/union/sleep patterns, DB error pages in logs, unusual outbound traffic from the app server.
 - *Control that breaks it*: Parameterised queries, argument arrays instead of shells, least-privilege DB and service accounts, verbose errors disabled.
 
 **2. Cross-origin data theft** · MITRE T1185, T1539
 
 - *Technique*: Read authenticated API responses from an attacker page via permissive CORS.
-- *Enabled by*: CORS reflects arbitrary origins with credentials, Missing HTTP security headers
+- *Enabled by*: CORS reflects arbitrary origins with credentials, SQL injection in parameter 'category', Missing HTTP security headers
 - *What the SOC sees*: Requests with unexpected Origin headers, ACAO reflecting arbitrary origins.
 - *Control that breaks it*: Strict origin allowlist, never wildcard with credentials, short session lifetimes.
 
@@ -557,7 +558,54 @@ NOTES     WELCOME10 applied on two consecutive orders
 
 
 
-### 10. Public client without PKCE
+### 10. SQL injection in parameter 'category'
+
+> Fix this in the current sprint. The missing control is well known and routinely automated by attackers.
+
+- **ID:** RS-B07EBF87
+- **Severity:** HIGH
+- **Asset:** `https://shop.acme.example/product?category=books`
+- **Phase:** vulnerability_analysis
+- **Confidence:** high
+
+- **CWE:** CWE-89
+- **Tool:** web-probe
+
+**What we found.** The 'category' parameter changes the server's response according to the truth value of an injected SQL condition (single-quote string). This is differential proof, not a signature match: identical control requests returned identical bytes, while the true and false conditions produced stable, different responses.
+
+**What an attacker gains.** An attacker can read data they were never meant to see, and on many systems can also write or delete it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.
+
+**How we confirmed it.** We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.
+
+
+**How to fix it.**
+1. Use parameterised queries for every value; never concatenate input into SQL.
+2. Add a least-privilege database account, and keep database errors out of responses.
+
+
+**How to prove it is fixed.**
+1. Replay the payload from the evidence section; the response must be an error or escaped text, never data.
+2. Confirm the fix exists on every code path that touches the same query.
+
+
+**What monitoring should show.** Search web logs for quote, comment and union keywords in parameters; alert on database error text returning to the client.
+
+
+
+**Evidence.**
+```
+URL: https://shop.acme.example/product?category=books
+parameter: category
+context: single-quote string
+response excerpt:
+<h1>Books</h1><li>SQL and the web</li>
+```
+
+
+
+
+
+### 11. Public client without PKCE
 
 > Fix this in the current sprint. The missing control is well known and routinely automated by attackers.
 
@@ -602,7 +650,7 @@ response_type=code with no code_challenge in the request.
 
 
 
-### 11. IdP metadata does not require signed assertions
+### 12. IdP metadata does not require signed assertions
 
 > Fix this in the current sprint. The missing control is well known and routinely automated by attackers.
 
@@ -647,7 +695,7 @@ WantAssertionsSigned was absent or false in the supplied metadata.
 
 
 
-### 12. Client secret present in a supplied configuration
+### 13. Client secret present in a supplied configuration
 
 > Fix this in the current sprint. The missing control is well known and routinely automated by attackers.
 
@@ -693,7 +741,7 @@ The client registration JSON contains a client_secret value.
 
 
 
-### 13. PKCE not required for the registered client
+### 14. PKCE not required for the registered client
 
 > Fix this in the current sprint. The missing control is well known and routinely automated by attackers.
 
@@ -738,7 +786,7 @@ The client registration disables PKCE.
 
 
 
-### 14. CVE-2021-41773: Apache path traversal (version match)
+### 15. CVE-2021-41773: Apache path traversal (version match)
 
 > Schedule this. On its own it is not enough to break in, but it removes a layer of defence attackers rely on chaining.
 
@@ -782,7 +830,7 @@ Server: Apache/2.4.49 (Debian)
 
 
 
-### 15. Dangling CNAME: legacy.acme-corp.example
+### 16. Dangling CNAME: legacy.acme-corp.example
 
 > Schedule this. On its own it is not enough to break in, but it removes a layer of defence attackers rely on chaining.
 
@@ -826,7 +874,7 @@ GET http://legacy.acme-corp.example -> 'No such app'
 
 
 
-### 16. Device authorisation grant enabled
+### 17. Device authorisation grant enabled
 
 > Schedule this. On its own it is not enough to break in, but it removes a layer of defence attackers rely on chaining.
 
@@ -871,7 +919,7 @@ Device grant is listed in the client's allowed grants.
 
 
 
-### 17. Missing HTTP security headers
+### 18. Missing HTTP security headers
 
 > Low effort, low urgency. Fix it as part of routine hardening.
 
@@ -916,7 +964,7 @@ x-frame-options: (absent)
 
 
 
-### 18. 14 subdomains disclosed via certificate transparency
+### 19. 14 subdomains disclosed via certificate transparency
 
 > No action required. Recorded so the next assessment can compare like with like.
 
@@ -1093,6 +1141,49 @@ The federation configuration was reviewed against 14 protocol requirements acros
 
 ---
 
+## 5f. Session & Token Review
+
+5 token defect(s) were proven; the most serious is “Token signed with a guessable secret” (critical). The signing secret was recovered offline. 3 control(s) require a live replay and are listed rather than assumed.
+
+| control | result | observed |
+|---|---|---|
+| Symmetric signing algorithm in use | verify | alg=HS256. Verify the verifier pins the algorithm and never accepts a public key as an HMAC secret (the RS256→HS256 confusion). |
+| Token signed with a guessable secret | fails | Recovered from the supplied dictionary: 'acme-portal-2024' (16 chars). Re-signing the token with it reproduces a valid signature, and an arbitrary claim set validates identically. |
+| Access token lives longer than a day | fails | exp is 7 day(s) in the future. |
+| No revocation handle in the token | fails | Neither jti nor sid is present in the claims. |
+| Token has no audience claim | fails | No aud claim present. |
+| Token lacks issued-at / not-before claims | verify | Present claims: email, exp, iat, role, sub, tenant |
+| Authorisation claims read from the token | verify | Carries role, tenant, sub. If the server trusts these without a fresh lookup, a forged or replayed token escalates silently — test it with `redstrike authz` using two tokens. |
+| Personal data readable in the token | fails | Claims include: email |
+
+
+
+**Demonstrated consequence:** the token was re-signed with the recovered secret and the
+`role` claim changed from `user` to `admin`; the forged
+token validates identically.
+
+
+
+
+---
+
+## 5g. Active Web Probes
+
+1 web injection point(s) were confirmed by differential proof across 5 parameter test(s); 0 remain suspected and need manual confirmation.
+
+| probe | result | target | detail |
+|---|---|---|---|
+| sqli | confirmed | `https://shop.acme.example/product?category=books` | category (single-quote string): true/false payloads diverge reproducibly |
+
+| traversal | clean | `https://shop.acme.example/download?file=terms.pdf` | file: all traversal payloads rejected with 404 |
+| xss | clean | `https://shop.acme.example/search?q=shoes` | q: reflected but encoded (html-context) |
+| redirect | clean | `https://portal.acme.example/login?next=/dashboard` | next: only relative paths accepted |
+
+
+
+
+---
+
 ## 6. Remediation Roadmap
 
 Ordered by risk, then by how much work the fix is. "Effort" is a real estimate, not a number
@@ -1109,15 +1200,16 @@ invented to fill a column.
 | 7 | HIGH | Privilege boundary not enforced (vertical escalation) | `GET https://portal.acme-corp.example/admin/users` | One sprint | Application engineering |
 | 8 | HIGH | Object-level authorisation missing (IDOR) | `GET https://portal.acme-corp.example/api/invoices/4112` | One sprint | Application engineering |
 | 9 | HIGH | Single-use coupon reusable or replayable | `Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items` | One sprint | Security team |
-| 10 | HIGH | Public client without PKCE | `OAUTH federation` | One sprint | Application engineering |
-| 11 | HIGH | IdP metadata does not require signed assertions | `SSO federation` | One sprint | Security team |
-| 12 | HIGH | Client secret present in a supplied configuration | `SSO federation` | One sprint | Security team |
-| 13 | HIGH | PKCE not required for the registered client | `OIDC federation` | One sprint | Security team |
-| 14 | MEDIUM | CVE-2021-41773: Apache path traversal (version match) | `203.0.113.10:8080` | Under an hour | IT operations / patch management |
-| 15 | MEDIUM | Dangling CNAME: legacy.acme-corp.example | `legacy.acme-corp.example` | Next maintenance window | Infrastructure / platform |
-| 16 | MEDIUM | Device authorisation grant enabled | `OAUTH federation` | Next maintenance window | Application engineering |
-| 17 | LOW | Missing HTTP security headers | `https://www.acme-corp.example` | Under an hour | Infrastructure / platform |
-| 18 | INFO | 14 subdomains disclosed via certificate transparency | `—` | Next maintenance window | Infrastructure / platform |
+| 10 | HIGH | SQL injection in parameter 'category' | `https://shop.acme.example/product?category=books` | One sprint | Application engineering |
+| 11 | HIGH | Public client without PKCE | `OAUTH federation` | One sprint | Application engineering |
+| 12 | HIGH | IdP metadata does not require signed assertions | `SSO federation` | One sprint | Security team |
+| 13 | HIGH | Client secret present in a supplied configuration | `SSO federation` | One sprint | Security team |
+| 14 | HIGH | PKCE not required for the registered client | `OIDC federation` | One sprint | Security team |
+| 15 | MEDIUM | CVE-2021-41773: Apache path traversal (version match) | `203.0.113.10:8080` | Under an hour | IT operations / patch management |
+| 16 | MEDIUM | Dangling CNAME: legacy.acme-corp.example | `legacy.acme-corp.example` | Next maintenance window | Infrastructure / platform |
+| 17 | MEDIUM | Device authorisation grant enabled | `OAUTH federation` | Next maintenance window | Application engineering |
+| 18 | LOW | Missing HTTP security headers | `https://www.acme-corp.example` | Under an hour | Infrastructure / platform |
+| 19 | INFO | 14 subdomains disclosed via certificate transparency | `—` | Next maintenance window | Infrastructure / platform |
 
 
 
@@ -1133,8 +1225,8 @@ invented to fill a column.
 - **Object-level authorisation missing (IDOR)** (GET https://portal.acme-corp.example/api/invoices/4112) — Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.
 - **Password reset link built from an attacker-controlled host header** (Account Lifecycle & Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header) — Build absolute URLs from a configured base URL; otherwise validate Host against an allow-list and disable X-Forwarded-Host trust at the edge.
 - **Single-use coupon reusable or replayable** (Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items) — Mark redemption atomically in the same transaction that creates the order (UPDATE ... WHERE redeemed_at IS NULL), never with a read-then-write pair.
+- **SQL injection in parameter 'category'** (https://shop.acme.example/product?category=books) — Use parameterised queries for every value; never concatenate input into SQL. Add a least-privilege database account, and keep database errors out of responses.
 - **Public client without PKCE** (OAUTH federation) — 
-- **IdP metadata does not require signed assertions** (SSO federation) — 
 
 ### Within 30 days
 - **CVE-2021-41773: Apache path traversal (version match)** (203.0.113.10:8080) — Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.

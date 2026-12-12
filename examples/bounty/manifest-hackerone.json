@@ -2,8 +2,8 @@
   "program": "acme-corp-external",
   "target": "acme-corp.example",
   "profile": "hackerone",
-  "generated": "2026-12-12T09:11:14+00:00",
-  "count": 18,
+  "generated": "2026-12-12T09:33:13+00:00",
+  "count": 19,
   "submissions": [
     {
       "id": "RS-C39EE461",
@@ -216,6 +216,31 @@
       "fix_steps": [
         "Mark redemption atomically in the same transaction that creates the order (UPDATE ...",
         "WHERE redeemed_at IS NULL), never with a read-then-write pair."
+      ]
+    },
+    {
+      "id": "RS-B07EBF87",
+      "title": "SQL injection in parameter 'category'",
+      "severity": "high",
+      "asset": "https://shop.acme.example/product?category=books",
+      "cvss_score": 0.0,
+      "cvss_vector": "",
+      "cwe": [
+        "CWE-89"
+      ],
+      "cve": [],
+      "vrt": "Server-Side Injection > SQL Injection",
+      "file": "high-sql-injection-in-parameter-category.md",
+      "summary": "The 'category' parameter changes the server's response according to the truth value of an injected SQL condition (single-quote string). This is differential proof, not a signature match: identical control requests returned identical bytes, while the true and false conditions produced stable, different responses.",
+      "impact": "An attacker can read data they were never meant to see, and on many systems can also write or delete it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.",
+      "steps": [
+        "Browse to https://shop.acme.example/product?category=books.",
+        "Prepare the request described in the proof of concept below.",
+        "Observe the response described in the impact section: sQL injection in parameter 'category'."
+      ],
+      "fix_steps": [
+        "Use parameterised queries for every value; never concatenate input into SQL.",
+        "Add a least-privilege database account, and keep database errors out of responses."
       ]
     },
     {

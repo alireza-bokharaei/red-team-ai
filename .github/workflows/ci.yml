@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A security tool is judged on whether it installs and runs cleanly, so CI proves exactly that:
+# a fresh install on the supported Python versions, the full offline test suite, lint, and a
+# self-scan of the package. No network is used by the tests — they bind loopback fixtures only.
+
+jobs:
+  test:
+    name: python ${{ matrix.python-version }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.9", "3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install the package (the user-facing path)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Lint (fatal errors and undefined names only)
+        run: ruff check --select F,E9 redstrike tests examples
+
+      - name: Test suite (fully offline)
+        run: pytest -q
+
+      - name: CLI smoke test
+        run: |
+          redstrike version
+          redstrike doctor || true
+          redstrike playbooks
+          redstrike logic list
+          redstrike tools list > /dev/null
+
+      - name: Self-scan (the tool must not report on itself)
+        run: |
+          redstrike code . --json > self-scan.json
+          python - <<'PY'
+          import json, sys
+          data = json.load(open("self-scan.json"))
+          findings = data.get("findings", [])
+          print(f"{data.get('files_scanned', '?')} files, {len(findings)} findings")
+          if findings:
+              for item in findings[:20]:
+                  print(" -", item)
+              sys.exit("self-scan must be clean")
+          PY
+
+      - name: Build the demo report
+        run: |
+          python examples/demo_report.py
+          test -s examples/demo-report.html
+
+  # A separate job so a Python-version failure never hides a packaging failure.
+  package:
+    name: build and install the wheel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build
+      - name: Install the wheel in a clean environment and run it
+        run: |
+          python -m venv /tmp/venv
+          /tmp/venv/bin/pip install dist/*.whl
+          /tmp/venv/bin/redstrike version
+          /tmp/venv/bin/redstrike logic list > /dev/null
+          # Every playbook and template must ship inside the package.
+          /tmp/venv/bin/python - <<'PY'
+          from redstrike import logic
+          books = logic.catalogue()
+          assert len(books) >= 4, books
+          assert all(b.steps and b.findings for b in books), "a playbook lost its steps"
+          from redstrike.report.generator import TEMPLATE_DIR
+          assert (TEMPLATE_DIR / "report.html.j2").exists()
+          print(f"{len(books)} playbooks and templates present in the wheel")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/

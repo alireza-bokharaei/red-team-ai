@@ -234,6 +234,8 @@ def build_campaign() -> Campaign:
     # Wave 5: authorisation matrix, business-logic coverage and federation review. These are
     # built by the real engines from realistic artefacts, so the demo report shows exactly what
     # an engagement produces — no hand-written HTML.
+    campaign.metadata["tokens"] = _demo_tokens()
+    campaign.metadata["web_probes"] = _demo_probes()
     campaign.metadata["authz"] = _demo_authz()
     campaign.metadata["logic"] = _demo_logic()
     campaign.metadata["federation"] = _demo_federation()
@@ -268,6 +270,9 @@ def build_campaign() -> Campaign:
         campaign.add_finding(finding)
 
     for finding in logic_engine.LogicRun.from_dict(campaign.metadata["logic"]).findings():
+        campaign.add_finding(finding)
+
+    for finding in webprobe_engine_probe_findings():
         campaign.add_finding(finding)
 
     _federation = federation_engine.FederationReport()
@@ -454,6 +459,62 @@ def _demo_federation() -> dict:
     payload = report.to_dict()
     payload["summary"] = federation.report_summary(payload)
     return payload
+
+
+def _demo_tokens() -> dict:
+    """A token review built by the real engine from a weakly signed token."""
+    import time
+    from redstrike.intel import tokens as token_engine
+
+    now = int(time.time())
+    raw = token_engine.sign_hs256(
+        {"alg": "HS256", "typ": "JWT", "kid": "portal-key-1"},
+        {"sub": "alice.chen", "role": "user", "tenant": "acme", "email": "alice.chen@acme.example",
+         "iat": now, "exp": now + 86400 * 7}, "acme-portal-2024")
+    # The operator supplies a project-specific wordlist: that is how a real secret is found
+    # without pretending the built-in dictionary is exhaustive.
+    report = token_engine.review(raw, now=now, wordlist=["acme-portal-2024"])
+    payload = report.to_dict()
+    payload["summary"] = token_engine.summarise(report)
+    return payload
+
+
+def _demo_probes() -> dict:
+    """Probe coverage as the vuln phase records it: proven, suspected, rejected, skipped."""
+    from redstrike.intel import webprobe
+
+    report = webprobe.ProbeReport()
+    confirmed = webprobe.ProbeResult(
+        "sqli", "https://shop.acme.example/product?category=books", "confirmed",
+        note="category (single-quote string): true/false payloads diverge reproducibly")
+    confirmed.finding = webprobe._sqli_finding(
+        confirmed.url, "category", "single-quote string",
+        "<h1>Books</h1><li>SQL and the web</li>", suspected=False)
+    report.add(confirmed)
+    report.add(webprobe.ProbeResult(
+        "traversal", "https://shop.acme.example/download?file=terms.pdf", "clean",
+        note="file: all traversal payloads rejected with 404"))
+    report.add(webprobe.ProbeResult(
+        "xss", "https://shop.acme.example/search?q=shoes", "clean",
+        note="q: reflected but encoded (html-context)"))
+    report.add(webprobe.ProbeResult(
+        "redirect", "https://portal.acme.example/login?next=/dashboard", "clean",
+        note="next: only relative paths accepted"))
+    report.add(webprobe.ProbeResult(
+        "ssrf", "https://portal.acme.example/preview?url=https://x", "skipped",
+        note="no --ssrf-canary supplied, so SSRF was not tested"))
+    payload = report.to_dict()
+    payload["summary"] = webprobe.summarise(report)
+    return payload
+
+
+def webprobe_engine_probe_findings():
+    """The demo probe section carries one proven SQLi; it belongs in the findings list too."""
+    from redstrike.intel import webprobe
+
+    url = "https://shop.acme.example/product?category=books"
+    return [webprobe._sqli_finding(url, "category", "single-quote string",
+                                   "<h1>Books</h1><li>SQL and the web</li>", suspected=False)]
 
 
 def main() -> None:

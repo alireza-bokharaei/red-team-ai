@@ -1,10 +1,10 @@
 # acme-corp.example — vulnerability report
 
-Program: **HackerOne** · Findings: **18** · Prepared: 2026-12-12
+Program: **HackerOne** · Findings: **19** · Prepared: 2026-12-12
 
 ## Summary
 
-We tested acme-corp.example within the program's scope and found 18 issues. Each one below is independently reproducible from the steps given.
+We tested acme-corp.example within the program's scope and found 19 issues. Each one below is independently reproducible from the steps given.
 
 | # | Severity | Finding | Asset |
 |---|---|---|---|
@@ -17,15 +17,16 @@ We tested acme-corp.example within the program's scope and found 18 issues. Each
 | 7 | High | Object-level authorisation missing (IDOR) | GET https://portal.acme-corp.example/api/invoices/4112 |
 | 8 | High | Password reset link built from an attacker-controlled host header | Account Lifecycle & Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header |
 | 9 | High | Single-use coupon reusable or replayable | Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items |
-| 10 | High | Public client without PKCE | OAUTH federation |
-| 11 | High | IdP metadata does not require signed assertions | SSO federation |
-| 12 | High | Client secret present in a supplied configuration | SSO federation |
-| 13 | High | PKCE not required for the registered client | OIDC federation |
-| 14 | Medium | CVE-2021-41773: Apache path traversal (version match) | 203.0.113.10:8080 |
-| 15 | Medium | Dangling CNAME: legacy.acme-corp.example | legacy.acme-corp.example |
-| 16 | Medium | Device authorisation grant enabled | OAUTH federation |
-| 17 | Low | Missing HTTP security headers | https://www.acme-corp.example |
-| 18 | Info | 14 subdomains disclosed via certificate transparency | acme-corp.example |
+| 10 | High | SQL injection in parameter 'category' | https://shop.acme.example/product?category=books |
+| 11 | High | Public client without PKCE | OAUTH federation |
+| 12 | High | IdP metadata does not require signed assertions | SSO federation |
+| 13 | High | Client secret present in a supplied configuration | SSO federation |
+| 14 | High | PKCE not required for the registered client | OIDC federation |
+| 15 | Medium | CVE-2021-41773: Apache path traversal (version match) | 203.0.113.10:8080 |
+| 16 | Medium | Dangling CNAME: legacy.acme-corp.example | legacy.acme-corp.example |
+| 17 | Medium | Device authorisation grant enabled | OAUTH federation |
+| 18 | Low | Missing HTTP security headers | https://www.acme-corp.example |
+| 19 | Info | 14 subdomains disclosed via certificate transparency | acme-corp.example |
 
 ---
 
@@ -477,7 +478,62 @@ Fix this in the current sprint. The missing control is well known and routinely 
 
 ---
 
-## 10. Public client without PKCE
+## 10. SQL injection in parameter 'category'
+
+**Program:** acme-corp-external  
+**Asset:** https://shop.acme.example/product?category=books  
+**Severity:** High (P2)  
+**Weakness:** CWE-89  
+**Reported:** 2026-12-12
+
+### Weakness
+
+CWE-89 (SQL Injection)
+
+### Summary
+
+The 'category' parameter changes the server's response according to the truth value of an injected SQL condition (single-quote string). This is differential proof, not a signature match: identical control requests returned identical bytes, while the true and false conditions produced stable, different responses.
+
+Input from the browser reaches a database or command interpreter without being separated from the instruction. The application cannot tell data from code.
+
+### Steps to reproduce
+
+1. Browse to https://shop.acme.example/product?category=books.
+2. Prepare the request described in the proof of concept below.
+3. Observe the response described in the impact section: sQL injection in parameter 'category'.
+
+### Proof of concept
+
+```bash
+URL: https://shop.acme.example/product?category=books
+parameter: category
+context: single-quote string
+response excerpt:
+<h1>Books</h1><li>SQL and the web</li>
+```
+
+### Impact
+
+An attacker can read data they were never meant to see, and on many systems can also write or delete it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.
+
+Fix this in the current sprint. The missing control is well known and routinely automated by attackers.
+
+### Remediation
+
+1. Use parameterised queries for every value; never concatenate input into SQL.
+2. Add a least-privilege database account, and keep database errors out of responses.
+
+### References
+
+- https://cwe.mitre.org/data/definitions/89.html
+
+---
+
+*Testing was performed within the program's scope and rules. No data was modified, and no persistence, denial of service or social engineering was involved. The evidence above was captured on the date shown.*
+
+---
+
+## 11. Public client without PKCE
 
 **Program:** acme-corp-external  
 **Asset:** https://OAUTH federation  
@@ -524,7 +580,7 @@ Fix this in the current sprint. The missing control is well known and routinely 
 
 ---
 
-## 11. IdP metadata does not require signed assertions
+## 12. IdP metadata does not require signed assertions
 
 **Program:** acme-corp-external  
 **Asset:** https://SSO federation  
@@ -571,7 +627,7 @@ Fix this in the current sprint. The missing control is well known and routinely 
 
 ---
 
-## 12. Client secret present in a supplied configuration
+## 13. Client secret present in a supplied configuration
 
 **Program:** acme-corp-external  
 **Asset:** https://SSO federation  
@@ -619,7 +675,7 @@ Fix this in the current sprint. The missing control is well known and routinely 
 
 ---
 
-## 13. PKCE not required for the registered client
+## 14. PKCE not required for the registered client
 
 **Program:** acme-corp-external  
 **Asset:** https://OIDC federation  
@@ -666,7 +722,7 @@ Fix this in the current sprint. The missing control is well known and routinely 
 
 ---
 
-## 14. CVE-2021-41773: Apache path traversal (version match)
+## 15. CVE-2021-41773: Apache path traversal (version match)
 
 **Program:** acme-corp-external  
 **Asset:** http://203.0.113.10:8080  
@@ -720,7 +776,7 @@ Schedule this. On its own it is not enough to break in, but it removes a layer o
 
 ---
 
-## 15. Dangling CNAME: legacy.acme-corp.example
+## 16. Dangling CNAME: legacy.acme-corp.example
 
 **Program:** acme-corp-external  
 **Asset:** https://legacy.acme-corp.example  
@@ -763,7 +819,7 @@ Schedule this. On its own it is not enough to break in, but it removes a layer o
 
 ---
 
-## 16. Device authorisation grant enabled
+## 17. Device authorisation grant enabled
 
 **Program:** acme-corp-external  
 **Asset:** https://OAUTH federation  
@@ -810,7 +866,7 @@ Schedule this. On its own it is not enough to break in, but it removes a layer o
 
 ---
 
-## 17. Missing HTTP security headers
+## 18. Missing HTTP security headers
 
 **Program:** acme-corp-external  
 **Asset:** https://www.acme-corp.example  
@@ -854,7 +910,7 @@ Low effort, low urgency. Fix it as part of routine hardening.
 
 ---
 
-## 18. 14 subdomains disclosed via certificate transparency
+## 19. 14 subdomains disclosed via certificate transparency
 
 **Program:** acme-corp-external  
 **Asset:** https://acme-corp.example  

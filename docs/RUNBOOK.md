@@ -544,3 +544,65 @@ The three waves' sections read as a sequence the client can follow:
 > active probe, which we recommend scoping into the retest.
 
 That paragraph is defensible because every claim in it is backed by a recorded artefact.
+
+## Tokens and web probes: turning a suspicion into a finding
+
+### Reading a JWT before you trust anything else
+
+Capture one token from a normal session, then:
+
+```bash
+redstrike token review --header "$(grep -i '^authorization' capture/request.txt)" \
+  --cookie "$(grep -i '^set-cookie' capture/response.txt)"
+```
+
+The output separates three things that are easy to conflate:
+
+| Verdict | Meaning | What to do |
+|---|---|---|
+| `fails` | proven from the artefact — a recoverable secret, `alg: none`, a `jku` header | raise it, and replay the forged token to show the impact |
+| `verify` | cannot be settled from the token alone | test it: replay the forged token through `redstrike authz` with two identities |
+| `pass` | the control holds | say so in the report; a clean result is a deliverable |
+
+If the secret is recovered, do **not** paste the forged token into the report. Describe the
+consequence in one sentence and keep the artefact in the engagement workspace, because a forged
+admin token for a live client is a credential, not evidence.
+
+The realistic path to a secret is the client's own wordlist: repository names, project codes,
+years, environment prefixes (`acme-portal-2024`, `staging-jwt-key`). Pass it with
+`--wordlist`; the built-in list only covers public tutorial values.
+
+### Running the web probes on a fresh engagement
+
+The vulnerability phase runs them automatically over discovered parameters; run them by hand when
+you want control:
+
+```bash
+redstrike probe urls.txt --probes sqli,xss,redirect
+redstrike probe urls.txt --ssrf-canary https://canary.you.example/ssrf
+```
+
+Rules of engagement that keep this defensible:
+
+- **Read-only.** No POST, no time-based payloads, no file writes. If a check needs a write, it is
+  not in this suite and belongs in a scoped, client-approved test.
+- **Respect an unstable baseline.** If two identical control requests differ, the page is
+  dynamic; the probe reports `skipped` instead of inventing a differential.
+- **Suspect is not confirmed.** A database error means "look here", not "this is a finding". Open
+  it in a proxy, replay it, and only then write it up.
+- **Clean is evidence.** Record that a parameter rejected every payload — it is what lets the
+  report say the class was tested rather than assumed.
+
+### A worked escalation (token + authorisation)
+
+This is the sequence that produces the most convincing finding in a modern app:
+
+1. `redstrike token review` recovers the HMAC secret and re-signs a token with `role: admin`.
+2. `redstrike authz endpoints.txt --identity 'forged:admin:Authorization=Bearer <forged>' …`
+   requests an admin endpoint with the forged token.
+3. If the endpoint returns the admin payload to a *non-admin* request, the chain is complete:
+   a weak secret becomes privilege escalation, proven end to end in two commands.
+4. The report carries both sections (§05f and §05c) and the chain engine links them.
+
+Keep the forged token out of the deliverable, and rotate the secret with the client the same day
+you demonstrate it.

@@ -2186,3 +2186,168 @@ def sso_review(
             _ok(f"{added} finding(s) added to the campaign")
         else:
             _warn(f"{manifest} not found — the review was not attached to an engagement")
+
+
+# --------------------------------------------------------------------------- #
+#  Wave 6: token review and on-demand web probing
+# --------------------------------------------------------------------------- #
+token_app = typer.Typer(no_args_is_help=True, help="JWT and session-token analysis.")
+app.add_typer(token_app, name="token")
+
+
+@token_app.command("review")
+def token_review(
+    token: Optional[str] = typer.Option(None, "--token", help="The token, or @file / a path"),
+    header: Optional[str] = typer.Option(None, "--header",
+                                         help="A captured header line containing the token"),
+    cookie: Optional[str] = typer.Option(None, "--cookie",
+                                         help="A Set-Cookie line to review alongside the token"),
+    wordlist: Optional[Path] = typer.Option(None, "--wordlist",
+                                            help="Extra secrets to try (one per line)"),
+    no_prove: bool = typer.Option(False, "--no-prove",
+                                  help="Skip the offline crack/forge (artefact review only)"),
+    workspace_path: Optional[Path] = typer.Option(None, "--workspace", "-w"),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Review a JWT: algorithm, lifetime, claims, and whether the secret can be recovered.
+
+    The crack is offline and local — candidate secrets are hashed against the token you already
+    hold. When one matches, the tool re-signs the token to prove the consequence rather than
+    asserting it.
+    """
+    from rich.console import Console
+    from rich.table import Table
+
+    from .intel import tokens as token_engine
+
+    raw = token or ""
+    if header:
+        import re as _re
+        match = _re.search(r"Bearer\s+([A-Za-z0-9._~+/=-]+)", header, _re.I)
+        raw = match.group(1) if match else header.split(":", 1)[-1].strip()
+    if raw and not raw.lower().startswith("ey"):
+        candidate = Path(raw)
+        if candidate.exists() and candidate.is_file():
+            raw = candidate.read_text(encoding="utf-8").strip()
+    if not raw:
+        _fail("supply --token, --header or a path to a file containing the token")
+
+    extra: List[str] = []
+    if wordlist and wordlist.exists():
+        extra = [line.strip() for line in wordlist.read_text(encoding="utf-8",
+                                                            errors="replace").splitlines()
+                 if line.strip()]
+    report = token_engine.review(raw, wordlist=extra, prove=not no_prove)
+    if cookie:
+        report.checks.extend(token_engine.review_cookies([cookie]))
+    summary = token_engine.summarise(report)
+
+    if json_out:
+        print(json.dumps({"summary": summary, "review": report.to_dict()}, indent=2))
+    else:
+        console = Console()
+        parsed = report.token
+        if parsed and parsed.is_jwt:
+            console.print(f"[bold]alg[/bold] {parsed.algorithm}  "
+                          f"[bold]claims[/bold] {', '.join(sorted(parsed.payload))}")
+        table = Table(title="token review", border_style="cyan", header_style="bold")
+        for column in ("status", "severity", "control", "evidence"):
+            table.add_column(column, overflow="fold")
+        colours = {"fail": "bold red", "pass": "green", "unknown": "yellow", "n/a": "dim"}
+        for check in report.checks:
+            table.add_row(f"[{colours.get(check.status, 'white')}]{check.status}[/]",
+                          check.severity, check.title, check.evidence[:150])
+        console.print(table)
+        console.print()
+        if report.cracked_secret:
+            _warn(f"signing secret recovered offline: '{report.cracked_secret}'")
+            for item in report.forged:
+                console.print(f"  forged {item['claim']}: {item['original']} → "
+                              f"[bold red]{item['forged']}[/bold red] "
+                              f"(re-signed, validates with the recovered secret)")
+            _note("replay the forged token with `redstrike authz` to prove what the server accepts")
+        console.print(summary)
+
+    if workspace_path:
+        manifest = workspace_path / "campaign.json"
+        if manifest.exists():
+            campaign = Campaign.from_dict(json.loads(manifest.read_text(encoding="utf-8")))
+            added = token_engine.merge_into(campaign, report)
+            manifest.write_text(json.dumps(campaign.to_dict(), indent=2), encoding="utf-8")
+            _ok(f"{added} finding(s) added to the campaign")
+
+
+@app.command("probe")
+def probe(
+    urls_source: str = typer.Argument(..., metavar="URLS",
+                                      help="A URL, a file of URLs, or '-' for stdin"),
+    probes: str = typer.Option("sqli,xss,traversal,redirect,ssrf", "--probes"),
+    limit: int = typer.Option(40, "--limit", help="Maximum parameterised URLs to test"),
+    ssrf_canary: str = typer.Option("", "--ssrf-canary",
+                                    help="A URL you control, required to prove SSRF"),
+    workspace_path: Optional[Path] = typer.Option(None, "--workspace", "-w"),
+    json_out: bool = typer.Option(False, "--json"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Run the built-in web probes against parameterised URLs.
+
+    Every result is either proven by a differential, explicitly suspected, or clean. Nothing here
+    writes to the target.
+    """
+    import sys as _sys
+
+    from rich.console import Console
+    from rich.table import Table
+
+    from .intel import webprobe
+
+    if urls_source == "-":
+        text = _sys.stdin.read()
+    else:
+        path = Path(urls_source)
+        text = (path.read_text(encoding="utf-8", errors="replace")
+                if path.exists() and path.is_file() else urls_source)
+    urls = [line.strip() for line in text.splitlines() if line.strip() and not
+            line.strip().startswith("#")]
+    if not urls:
+        _fail("no URLs supplied")
+
+    config = Config.load(config_path)
+    http = HTTPClient(config)
+    console = Console()
+    if config.runtime.dry_run:
+        _warn("dry-run mode is on: no requests will be sent")
+
+    def progress(result) -> None:
+        if not json_out and result.status in ("confirmed", "suspected"):
+            console.print(f"  [bold red]{result.status:<10}[/bold red] {result.probe:<10} "
+                          f"{result.url}")
+
+    report = webprobe.run(http, urls, probes=[p.strip() for p in probes.split(",") if p.strip()],
+                          limit=limit, ssrf_canary=ssrf_canary, on_probe=progress)
+    summary = webprobe.summarise(report)
+
+    if json_out:
+        print(json.dumps({**report.to_dict(), "summary": summary}, indent=2))
+    else:
+        table = Table(title="web probe results", border_style="cyan", header_style="bold")
+        for column in ("result", "probe", "url", "detail"):
+            table.add_column(column, overflow="fold")
+        colours = {"confirmed": "bold red", "suspected": "yellow", "clean": "green",
+                   "skipped": "dim"}
+        for result in report.results:
+            table.add_row(f"[{colours.get(result.status, 'white')}]{result.status}[/]",
+                          result.probe, result.url, result.note)
+        console.print(table)
+        console.print()
+        console.print(summary)
+
+    if workspace_path:
+        manifest = workspace_path / "campaign.json"
+        if manifest.exists():
+            campaign = Campaign.from_dict(json.loads(manifest.read_text(encoding="utf-8")))
+            added = webprobe.merge_into(campaign, report)
+            manifest.write_text(json.dumps(campaign.to_dict(), indent=2), encoding="utf-8")
+            _ok(f"{added} finding(s) added to the campaign")
+            if added:
+                _note("run `redstrike report build` to include them")
