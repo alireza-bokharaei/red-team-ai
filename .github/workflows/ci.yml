@@ -50,6 +50,11 @@ jobs:
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             tail -60 /tmp/install.log >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
+            # Annotations are readable through the API even when the log archive is not.
+            grep -iE "error|fail|could not|no matching|requires" /tmp/install.log \
+              | tail -8 | while IFS= read -r line; do
+                  echo "::error::${line//$'\n'/ }"
+                done
             exit $status
           fi
 
