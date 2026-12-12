@@ -23,9 +23,9 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Sequence
 
-from ..models import Campaign, Finding, Severity
+from ..models import Campaign, Finding
 from . import voice
 
 
@@ -329,7 +329,7 @@ def render_bundle(campaign: Campaign, profile: str = "generic") -> str:
         )
     lines.append("")
     for index, finding in enumerate(ranked, start=1):
-        lines.append(f"---")
+        lines.append("---")
         lines.append("")
         lines.append(f"## {index}. {voice.humanise_title(finding.title)}")
         lines.append("")

@@ -21,7 +21,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence
 
-from ..models import Campaign, Finding, Severity
+from ..models import Campaign, Finding
 
 # --------------------------------------------------------------------------- #
 #  Tone rules
