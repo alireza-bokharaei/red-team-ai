@@ -1,0 +1,3262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acme Corp — Red Team Assessment Report</title>
+<style>
+  :root {
+    --bg: #0b0f16;
+    --panel: #121824;
+    --panel-2: #171f2e;
+    --line: #232c3d;
+    --ink: #e6edf3;
+    --ink-dim: #93a1b5;
+    --ink-faint: #64748b;
+    --accent: #4c9aff;
+    --critical: #b3123f;
+    --high: #e8590c;
+    --medium: #d6a400;
+    --low: #2f7ed8;
+    --info: #6b7785;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--ink); font-family: var(--sans);
+    font-size: 15px; line-height: 1.65; -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .page { max-width: 1080px; margin: 0 auto; padding: 0 40px; }
+
+  /* ---------- cover ---------- */
+  .cover {
+    min-height: 92vh; display: flex; flex-direction: column; justify-content: center;
+    position: relative; overflow: hidden; border-bottom: 1px solid var(--line);
+    background:
+      radial-gradient(1100px 600px at 78% 12%, rgba(76,154,255,.16), transparent 60%),
+      radial-gradient(900px 500px at 10% 88%, rgba(179,18,63,.14), transparent 60%);
+  }
+  .cover-top { display: flex; justify-content: space-between; align-items: flex-start;
+    padding-top: 48px; font-family: var(--mono); font-size: 12px; letter-spacing: .18em;
+    text-transform: uppercase; color: var(--ink-faint); }
+  .brand { display: flex; align-items: center; gap: 12px; color: var(--ink); }
+  .brand-mark { width: 34px; height: 34px; }
+  .classification {
+    border: 1px solid rgba(179,18,63,.55); color: #ff8fa8; padding: 6px 12px;
+    border-radius: 3px; background: rgba(179,18,63,.10); font-size: 11px;
+  }
+  .cover-main { margin-top: 96px; }
+  .eyebrow { font-family: var(--mono); font-size: 12.5px; letter-spacing: .26em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 22px; }
+  h1.title { font-size: clamp(38px, 6vw, 64px); line-height: 1.04; margin: 0 0 18px;
+    font-weight: 700; letter-spacing: -.025em; }
+  h1.title .thin { color: var(--ink-dim); font-weight: 300; display: block; font-size: .52em;
+    letter-spacing: -.01em; margin-top: 14px; }
+  .cover-target { font-family: var(--mono); font-size: 19px; color: var(--ink);
+    padding: 14px 20px; border-left: 3px solid var(--accent); background: rgba(76,154,255,.06);
+    display: inline-block; margin: 26px 0 44px; word-break: break-all; }
+
+  .cover-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+    background: var(--line); border: 1px solid var(--line); margin-bottom: 56px; }
+  .cover-metric { background: var(--panel); padding: 22px 20px; }
+  .cover-metric .k { font-family: var(--mono); font-size: 10.5px; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--ink-faint); margin-bottom: 10px; }
+  .cover-metric .v { font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
+  .cover-metric .v small { font-size: 13px; color: var(--ink-dim); font-weight: 400; }
+
+  .cover-foot { display: flex; justify-content: space-between; align-items: flex-end;
+    border-top: 1px solid var(--line); padding-top: 22px; padding-bottom: 40px;
+    font-family: var(--mono); font-size: 11.5px; color: var(--ink-faint); gap: 24px; }
+  .cover-foot .sig { text-align: right; color: var(--ink-dim); }
+  .cover-foot b { color: var(--ink); font-weight: 600; }
+
+  /* ---------- layout ---------- */
+  section.block { padding: 72px 0 0; }
+  .sec-head { display: flex; align-items: baseline; gap: 18px; margin-bottom: 30px;
+    border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+  .sec-num { font-family: var(--mono); font-size: 12px; color: var(--accent);
+    letter-spacing: .18em; }
+  .sec-head h2 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
+  .sec-head .sub { margin-left: auto; font-family: var(--mono); font-size: 11.5px;
+    color: var(--ink-faint); text-align: right; }
+  p { color: var(--ink-dim); }
+  p strong, li strong { color: var(--ink); }
+
+  /* ---------- risk dashboard ---------- */
+  .dash { display: grid; grid-template-columns: 300px 1fr; gap: 28px; align-items: stretch; }
+  .gauge-card, .dist-card { background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 28px; }
+  .gauge-wrap { position: relative; display: flex; justify-content: center; }
+  .gauge-center { position: absolute; top: 54%; left: 0; right: 0; text-align: center;
+    transform: translateY(-50%); }
+  .gauge-score { font-size: 46px; font-weight: 700; letter-spacing: -.04em; line-height: 1; }
+  .gauge-label { font-family: var(--mono); font-size: 10px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--ink-faint); margin-top: 8px; }
+  .gauge-verdict { margin-top: 18px; text-align: center; font-size: 12px; font-weight: 600;
+    letter-spacing: .1em; text-transform: uppercase; }
+
+  .bars { display: flex; flex-direction: column; gap: 16px; }
+  .bar-row { display: grid; grid-template-columns: 92px 1fr 54px; gap: 14px;
+    align-items: center; }
+  .bar-label { font-family: var(--mono); font-size: 11px; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--ink-dim); }
+  .bar-track { height: 9px; background: var(--panel-2); border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 6px; }
+  .bar-count { font-family: var(--mono); font-size: 13px; text-align: right;
+    color: var(--ink); font-weight: 600; }
+
+  /* ---------- stats ---------- */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px;
+    overflow: hidden; margin-top: 28px; }
+  .stat { background: var(--panel); padding: 20px 22px; }
+  .stat .k { font-family: var(--mono); font-size: 10px; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--ink-faint); margin-bottom: 8px; }
+  .stat .v { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+
+  /* ---------- prose blocks ---------- */
+  .prose { color: var(--ink-dim); }
+  .prose h3 { color: var(--ink); font-size: 17px; margin: 28px 0 10px; letter-spacing: -.01em; }
+  .prose h4 { color: var(--ink); font-size: 14.5px; margin: 22px 0 8px; }
+  .prose ul, .prose ol { padding-left: 22px; }
+  .prose li { margin-bottom: 7px; }
+  .prose code { font-family: var(--mono); font-size: 12.5px; background: var(--panel-2);
+    padding: 2px 6px; border-radius: 4px; color: #a5d6ff; }
+  .prose table { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 13.5px; }
+  .prose th { text-align: left; font-family: var(--mono); font-size: 10.5px;
+    text-transform: uppercase; letter-spacing: .12em; color: var(--ink-faint);
+    border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  .prose td { border-bottom: 1px solid var(--line); padding: 10px; color: var(--ink-dim);
+    vertical-align: top; }
+
+  /* ---------- phases ---------- */
+  .phase-list { display: flex; flex-direction: column; gap: 1px; background: var(--line);
+    border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .phase-row { display: grid; grid-template-columns: 54px 1fr 100px 90px 100px;
+    gap: 16px; align-items: center; background: var(--panel); padding: 16px 20px; }
+  .phase-row .n { font-family: var(--mono); font-size: 13px; color: var(--ink-faint); }
+  .phase-row .t { font-weight: 600; color: var(--ink); font-size: 14px; }
+  .phase-row .d { display: block; font-weight: 400; color: var(--ink-faint);
+    font-size: 12px; margin-top: 2px; }
+  .phase-row .meta { font-family: var(--mono); font-size: 11.5px; color: var(--ink-dim); }
+  .pill { display: inline-block; font-family: var(--mono); font-size: 10px; letter-spacing: .1em;
+    text-transform: uppercase; padding: 3px 9px; border-radius: 20px; }
+  .pill.ok { background: rgba(63,185,80,.14); color: #56d364; }
+  .pill.partial { background: rgba(214,164,0,.14); color: #e3b341; }
+  .pill.skipped { background: rgba(107,119,133,.16); color: #93a1b5; }
+  .pill.failed { background: rgba(179,18,63,.16); color: #ff8fa8; }
+  .pill.pending { background: rgba(76,154,255,.12); color: #79b8ff; }
+
+  /* ---------- findings ---------- */
+  .finding { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    margin-bottom: 18px; overflow: hidden; page-break-inside: avoid; }
+  .finding-head { display: flex; gap: 16px; align-items: flex-start; padding: 20px 24px;
+    border-bottom: 1px solid var(--line); }
+  .sev-badge { font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .12em;
+    text-transform: uppercase; padding: 5px 10px; border-radius: 4px; white-space: nowrap;
+    color: #0b0f16; margin-top: 2px; }
+  .finding-title { flex: 1; }
+  .finding-title h3 { margin: 0 0 6px; font-size: 17px; font-weight: 600;
+    letter-spacing: -.01em; color: var(--ink); }
+  .finding-meta { font-family: var(--mono); font-size: 11px; color: var(--ink-faint);
+    display: flex; flex-wrap: wrap; gap: 14px; }
+  .finding-meta span { white-space: nowrap; }
+  .cvss { font-family: var(--mono); text-align: right; min-width: 74px; }
+  .cvss .num { font-size: 24px; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+  .cvss .lbl { font-size: 9px; letter-spacing: .14em; color: var(--ink-faint);
+    text-transform: uppercase; }
+  .finding-body { padding: 20px 24px 24px; display: grid; gap: 18px; }
+  .lede { font-size: 14.5px; color: var(--ink-dim); line-height: 1.65; margin-bottom: 22px;
+    max-width: 68ch; }
+  .chain { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid #b3123f;
+    border-radius: 10px; padding: 20px 24px; margin-bottom: 18px; }
+  .chain-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .chain-head h3 { margin: 0; font-size: 17px; font-weight: 600; }
+  .chain-narrative { color: var(--ink-dim); font-size: 14px; line-height: 1.6; margin: 0 0 14px; }
+  .chain-steps { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 9px; }
+  .chain-steps li { font-size: 13.5px; }
+  .chain-step-title { color: var(--ink); text-decoration: none; font-weight: 500; }
+  .chain-step-title:hover { text-decoration: underline; }
+  .chain-role { display: block; color: var(--ink-faint); font-size: 12px; margin-top: 2px; }
+  .chain-asset { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); }
+  .chain-impact, .chain-fix, .chain-assumes { font-size: 13px; line-height: 1.55;
+    color: var(--ink-dim); margin-top: 6px; }
+  .chain-fix { border-left: 2px solid #3fb950; padding-left: 10px; }
+  .chain-assumes { font-style: italic; color: var(--ink-faint); }
+  .sub-head { font-size: 15px; margin: 26px 0 14px; color: var(--ink); }
+  .bridge-panel { background: rgba(63,185,80,.06); border: 1px solid rgba(63,185,80,.25);
+    border-radius: 10px; padding: 16px 20px; margin-top: 8px; }
+  .bridge-k { font-family: var(--mono); font-size: 10px; letter-spacing: .12em;
+    text-transform: uppercase; color: #3fb950; margin-bottom: 8px; }
+  .bridge-panel ul { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--ink-dim); }
+  .heat { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 10px; margin: 22px 0 16px; }
+  .heat-cell { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 14px; }
+  .heat-cell.band-strong { border-left: 3px solid #b3123f; }
+  .heat-cell.band-moderate { border-left: 3px solid #d6a400; }
+  .heat-cell.band-thin { border-left: 3px solid #2f7ed8; }
+  .heat-cell.band-blind { border-left: 3px solid #2a3444; }
+  .heat-cell.band-na { border-left: 3px solid #2a3444; opacity: .55; }
+  .heat-title { font-size: 12.5px; font-weight: 600; margin-bottom: 8px; }
+  .heat-bar { height: 4px; background: #1d2534; border-radius: 2px; overflow: hidden; }
+  .heat-bar span { display: block; height: 100%; background: linear-gradient(90deg,#2f7ed8,#b3123f); }
+  .heat-meta { display: flex; justify-content: space-between; align-items: baseline;
+    margin-top: 7px; }
+  .heat-score { font-family: var(--mono); font-size: 13px; color: var(--ink); }
+  .heat-status { font-family: var(--mono); font-size: 9.5px; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--ink-faint); }
+  .heat-techs { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .heat-techs code { font-family: var(--mono); font-size: 9.5px; color: var(--ink-faint);
+    background: rgba(255,255,255,.04); padding: 1px 5px; border-radius: 3px; }
+  .axis { display: flex; flex-wrap: wrap; gap: 18px; font-size: 11.5px;
+    color: var(--ink-faint); margin-bottom: 16px; }
+  .axis-item { display: flex; align-items: center; gap: 6px; }
+  .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .sw.band-strong { background: #b3123f; } .sw.band-moderate { background: #d6a400; }
+  .sw.band-thin { background: #2f7ed8; } .sw.band-blind { background: #2a3444; }
+  .sw.band-na { background: #2a3444; opacity: .5; }
+  .gap-note { background: rgba(214,164,0,.05); border: 1px solid rgba(214,164,0,.22);
+    border-radius: 8px; padding: 14px 18px; font-size: 13.5px; color: var(--ink-dim);
+    line-height: 1.6; }
+  .headline { margin-top: 28px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 20px 24px; }
+  .headline-k { font-family: var(--mono); font-size: 10px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--ink-faint); margin-bottom: 12px; }
+  .headline-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .headline-list li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .headline-t { color: var(--ink); text-decoration: none; font-weight: 500; font-size: 15px; }
+  .headline-t:hover { text-decoration: underline; }
+  .headline-a { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); }
+  .metrics { margin-top: 22px; display: flex; gap: 26px; flex-wrap: wrap;
+    font-size: 12px; color: var(--ink-faint); }
+  .hint { font-size: 12px; color: var(--ink-faint); margin-top: 4px; }
+  .sev-badge.sm { font-size: 9px; padding: 3px 7px; }
+  .verdict { background: rgba(255,255,255,.03); border-radius: 6px; padding: 12px 16px; }
+  .verdict .k { font-family: var(--mono); font-size: 10px; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--ink-faint); margin-bottom: 5px; }
+  .verdict .v { font-size: 14px; color: var(--ink); }
+  .steps { margin: 6px 0 0; padding-left: 20px; color: var(--ink-dim); font-size: 13.5px; }
+  .steps li { margin-bottom: 6px; line-height: 1.55; }
+  .steps.small { font-size: 13px; }
+  .fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 18px; }
+  .field .k { font-family: var(--mono); font-size: 9.5px; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--ink-faint); margin-bottom: 6px; }
+  .field .v { color: var(--ink-dim); font-size: 13.8px; }
+  .field .v ul { margin: 0; padding-left: 18px; }
+  pre.evidence { margin: 0; background: #0a0e15; border: 1px solid var(--line);
+    border-left: 3px solid var(--accent); border-radius: 6px; padding: 14px 16px;
+    font-family: var(--mono); font-size: 12px; color: #c9d6e4; overflow-x: auto;
+    white-space: pre-wrap; word-break: break-word; max-height: 320px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 7px; }
+  .tag { font-family: var(--mono); font-size: 10px; letter-spacing: .06em; color: var(--ink-dim);
+    background: var(--panel-2); border: 1px solid var(--line); padding: 3px 9px;
+    border-radius: 20px; }
+  .cve-tag { color: #ffa657; border-color: rgba(255,166,87,.35); background: rgba(255,166,87,.08); }
+
+  /* ---------- matrix ---------- */
+  table.matrix { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.matrix th { font-family: var(--mono); font-size: 10px; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--ink-faint); text-align: left; padding: 10px;
+    border-bottom: 1px solid var(--line); background: var(--panel-2); }
+  table.matrix td { padding: 11px 10px; border-bottom: 1px solid var(--line);
+    color: var(--ink-dim); vertical-align: top; }
+  table.matrix tr:last-child td { border-bottom: none; }
+  table.matrix td.id { font-family: var(--mono); font-size: 11.5px; color: var(--ink-faint); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; }
+
+  /* ---------- appendix ---------- */
+  details.evidence-item { border: 1px solid var(--line); border-radius: 8px;
+    margin-bottom: 10px; background: var(--panel); }
+  details.evidence-item summary { cursor: pointer; padding: 13px 18px; font-size: 13px;
+    color: var(--ink-dim); list-style: none; display: flex; gap: 12px; align-items: center; }
+  details.evidence-item summary::-webkit-details-marker { display: none; }
+  details.evidence-item summary::before { content: "▸"; color: var(--accent); font-size: 11px; }
+  details.evidence-item[open] summary::before { content: "▾"; }
+  details.evidence-item .inner { padding: 0 18px 16px; }
+  details.evidence-item code { font-family: var(--mono); font-size: 12px; color: #a5d6ff; }
+
+  footer { margin-top: 80px; padding: 34px 0 60px; border-top: 1px solid var(--line);
+    font-family: var(--mono); font-size: 11px; color: var(--ink-faint);
+    display: flex; justify-content: space-between; gap: 20px; }
+
+  /* ---------- print ---------- */
+  @media print {
+    :root { --bg: #ffffff; --panel: #ffffff; --panel-2: #f6f8fa; --line: #d8dee4;
+            --ink: #0b0f16; --ink-dim: #3d4753; --ink-faint: #6b7785; }
+    body { font-size: 11.5pt; }
+    .cover { min-height: auto; padding: 40px 0; page-break-after: always; }
+    section.block { page-break-inside: avoid; padding-top: 36px; }
+    .finding { page-break-inside: avoid; }
+    pre.evidence { max-height: none; }
+    .page { padding: 0; max-width: 100%; }
+  }
+  /* ---- wave 5: authorisation matrix, logic coverage, federation ---- */
+  .grid-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 18px; }
+  .grid-table th, .grid-table td { padding: 6px 9px; border-bottom: 1px solid var(--line);
+    text-align: left; vertical-align: top; }
+  .grid-table th { font-family: var(--mono); font-size: 9.5px; letter-spacing: .09em;
+    text-transform: uppercase; color: var(--ink-faint); font-weight: 500; }
+  .grid-table td.mono { font-family: var(--mono); font-size: 10.5px; color: var(--ink-dim); }
+  .cell-ok { color: #5f9e6a; } .cell-deny { color: var(--ink-faint); }
+  .cell-open { color: #e8590c; font-weight: 600; }
+  .pill { display: inline-block; font-family: var(--mono); font-size: 9px; letter-spacing: .07em;
+    padding: 2px 6px; border-radius: 3px; border: 1px solid var(--line); text-transform: uppercase; }
+  .pill-pass { color: #5f9e6a; border-color: rgba(95,158,106,.4); }
+  .pill-fail { color: #e8590c; border-color: rgba(232,89,12,.45); }
+  .pill-unknown { color: #d6a400; border-color: rgba(214,164,0,.4); }
+  .pill-na { color: var(--ink-faint); }
+  .checklist { margin: 16px 0 0; padding: 0; list-style: none; }
+  .checklist li { padding: 9px 0 9px 26px; border-bottom: 1px solid var(--line);
+    position: relative; font-size: 12.5px; line-height: 1.5; }
+  .checklist li::before { position: absolute; left: 0; top: 9px; font-family: var(--mono);
+    font-size: 11px; }
+  .checklist li.did::before { content: "\2714"; color: #5f9e6a; }
+  .checklist li.failed::before { content: "\2715"; color: #b3123f; font-weight: 700; }
+  .checklist li.blocked::before { content: "\2014"; color: #d6a400; }
+  .checklist li.na::before { content: "\00b7"; color: var(--ink-faint); }
+  .checklist .why-line { display: block; color: var(--ink-faint); font-size: 11px; margin-top: 3px; }
+  .coverage-strip { display: flex; flex-wrap: wrap; gap: 26px; margin: 18px 0 4px; }
+  .coverage-stat .num { font-family: var(--mono); font-size: 22px; color: var(--ink); }
+  .coverage-stat .lbl { font-family: var(--mono); font-size: 9px; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--ink-faint); }
+
+</style>
+</head>
+<body>
+
+<!-- ======================= COVER ======================= -->
+<div class="cover">
+  <div class="page">
+    <div class="cover-top">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M24 3 43 11v14c0 11.6-8 17.8-19 20C13 42.8 5 36.6 5 25V11L24 3Z"
+                stroke="#4c9aff" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M17 17 28 24 17 31V17Z" fill="#b3123f"/>
+          <circle cx="33" cy="24" r="2.4" fill="#4c9aff"/>
+        </svg>
+        <span>HORNET</span>
+      </div>
+      <div class="classification">CONFIDENTIAL</div>
+    </div>
+
+    <div class="cover-main">
+      <div class="eyebrow">Hornet Security · Offensive Security Assessment</div>
+      <h1 class="title">
+        Red Team<br>Assessment Report
+        <span class="thin">Acme Corp</span>
+      </h1>
+      <div class="cover-target">acme-corp.example</div>
+
+      <div class="cover-grid">
+        <div class="cover-metric">
+          <div class="k">Risk Score</div>
+          <div class="v" style="color: #e01e5a">100.0<small>/100</small></div>
+        </div>
+        <div class="cover-metric">
+          <div class="k">Findings</div>
+          <div class="v">19<small> total</small></div>
+        </div>
+        <div class="cover-metric">
+          <div class="k">Critical / High</div>
+          <div class="v">14<small> urgent</small></div>
+        </div>
+        <div class="cover-metric">
+          <div class="k">Hosts In Scope</div>
+          <div class="v">2<small> tested</small></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cover-foot">
+      <div>
+        <div>ENGAGEMENT <b>acme-corp-external</b></div>
+        <div>PROFILE <b>full</b> · DURATION <b>20m 40s</b></div>
+        <div>AUTHORIZATION <b>PO-2026-0142 / Acme Corp, signed 2026-01-08</b></div>
+      </div>
+      <div class="sig">
+        <div>OPERATOR <b>operator</b></div>
+        <div>GENERATED <b>2026-12-12 09:59 UTC</b></div>
+        <div>REPORT ID <b>RS-BFDEF4F72918</b></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="page">
+
+  <!-- ======================= 01 EXECUTIVE SUMMARY ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">01</span>
+      <h2>Executive Summary</h2>
+      <span class="sub">Business risk<br>non-technical view</span>
+    </div>
+
+    <div class="dash">
+      <div class="gauge-card">
+        <div class="gauge-wrap">
+          <svg width="220" height="140" viewBox="0 0 220 140">
+            <defs>
+              <linearGradient id="gaugeGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#3fb950"/>
+                <stop offset="45%" stop-color="#e3b341"/>
+                <stop offset="75%" stop-color="#e8590c"/>
+                <stop offset="100%" stop-color="#e01e5a"/>
+              </linearGradient>
+            </defs>
+            <path d="M20 120 A90 90 0 0 1 200 120" fill="none" stroke="#1d2534"
+                  stroke-width="18" stroke-linecap="round"/>
+            <path d="M20 120 A90 90 0 0 1 200 120" fill="none" stroke="url(#gaugeGrad)"
+                  stroke-width="18" stroke-linecap="round"
+                  stroke-dasharray="283" stroke-dashoffset="0.0"/>
+          </svg>
+          <div class="gauge-center">
+            <div class="gauge-score" style="color: #e01e5a">100.0</div>
+            <div class="gauge-label">exposure index</div>
+          </div>
+        </div>
+        <div class="gauge-verdict" style="color: #e01e5a">CRITICAL EXPOSURE</div>
+      </div>
+
+      <div class="dist-card">
+        <div class="bars">
+          <div class="bar-row">
+            <div class="bar-label">critical</div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width: 15.8%; background: #b3123f;"></div>
+            </div>
+            <div class="bar-count">3</div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">high</div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width: 57.9%; background: #e8590c;"></div>
+            </div>
+            <div class="bar-count">11</div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">medium</div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width: 15.8%; background: #d6a400;"></div>
+            </div>
+            <div class="bar-count">3</div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">low</div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width: 5.3%; background: #2f7ed8;"></div>
+            </div>
+            <div class="bar-count">1</div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">info</div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width: 5.3%; background: #6b7785;"></div>
+            </div>
+            <div class="bar-count">1</div>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="k">Hosts</div><div class="v">2</div></div>
+          <div class="stat"><div class="k">Open Ports</div><div class="v">4</div></div>
+          <div class="stat"><div class="k">Phases</div><div class="v">7</div></div>
+          <div class="stat"><div class="k">Tool Sources</div><div class="v">10</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="headline">
+      <div class="headline-k">If you read nothing else</div>
+      <ol class="headline-list">
+        <li>
+          <span class="sev-badge" style="background: #b3123f">critical</span>
+          <a href="#RS-C39EE461" class="headline-t">Unauthenticated Redis exposed to the internet</a>
+          <span class="headline-a">203.0.113.24:6379</span>
+        </li>
+        <li>
+          <span class="sev-badge" style="background: #b3123f">critical</span>
+          <a href="#RS-09774547" class="headline-t">Negative quantity accepted, reversing the order total</a>
+          <span class="headline-a">Commerce Pricing, Discounts & Cart Integrity — Submit a negative or zero quantity and check whether the total reverses</span>
+        </li>
+        <li>
+          <span class="sev-badge" style="background: #b3123f">critical</span>
+          <a href="#RS-E7231355" class="headline-t">SAML response signature does not cover the assertion</a>
+          <span class="headline-a">SAML federation</span>
+        </li>
+      </ol>
+    </div>
+
+    <div class="prose" style="margin-top: 28px;">
+      <p><strong>acme-corp.example</strong> is critically exposed. The assessment produced <strong>19 findings</strong> (3 critical, 11 high, 3 medium, 1 low, 1 informational) across 2 host(s) and 4 exposed service(s). Composite exposure score: <strong>100.0/100</strong>.</p>
+<p>Immediate attention is required for: Unauthenticated Redis exposed to the internet; Negative quantity accepted, reversing the order total; SAML response signature does not cover the assertion. These represent paths to direct compromise and should be treated as incidents in progress until proven otherwise.</p>
+<p>Testing covered 7 phases of the red-team lifecycle, mapping to 6 MITRE ATT&amp;CK techniques (T1021, T1133, T1185, T1190, T1539, T1584).</p>
+    </div>
+
+    <div class="metrics">
+      <span>Reading level: <strong>dense</strong> (Flesch 30.4)</span>
+      <span>7 of the 7 planned phases completed cleanly against acme-corp.example. We recorded 19 findings (3 critical, 11 high, 3 medium, 1 low and 1 informational) and captured 7 commands with their output as evidence. Everything in this report is reproducible from the commands shown; nothing is inferred from a scanner alone.</span>
+    </div>
+  </section>
+
+  <!-- ======================= 02 SCOPE & METHODOLOGY ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">02</span>
+      <h2>Scope &amp; Methodology</h2>
+      <span class="sub">Rules of engagement<br>ten-phase lifecycle</span>
+    </div>
+
+    <div class="fgrid">
+      <div class="field">
+        <div class="k">Primary Target</div>
+        <div class="v"><code style="font-family: var(--mono)">acme-corp.example</code></div>
+      </div>
+      <div class="field">
+        <div class="k">Resolved Addresses</div>
+        <div class="v">203.0.113.10, 203.0.113.24</div>
+      </div>
+      <div class="field">
+        <div class="k">Authorization Reference</div>
+        <div class="v">PO-2026-0142 / Acme Corp, signed 2026-01-08</div>
+      </div>
+      <div class="field">
+        <div class="k">Testing Window</div>
+        <div class="v">2026-01-12T09:00:00+00:00 → 2026-01-12T11:41:00+00:00 (20m 40s)</div>
+      </div>
+      <div class="field">
+        <div class="k">Anonymisation</div>
+        <div class="v">
+          Tor enabled · 29 exit IP(s) observed ·
+          37 circuit rotation(s)
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top: 30px;">
+      <div class="phase-list">
+        <div class="phase-row">
+          <div class="n">02</div>
+          <div class="t">Scanning<span class="d">Port, service and technology mapping</span></div>
+          <div class="meta">1 finding(s)</div>
+          <div class="meta">486.2s</div>
+          <div><span class="pill ok">ok</span></div>
+        </div>
+        <div class="phase-row">
+          <div class="n">05</div>
+          <div class="t">Gaining Access<span class="d">Validated exploitation attempts</span></div>
+          <div class="meta">1 finding(s)</div>
+          <div class="meta">61.3s</div>
+          <div><span class="pill ok">ok</span></div>
+        </div>
+        <div class="phase-row">
+          <div class="n">04</div>
+          <div class="t">Vulnerability Analysis<span class="d">CVE / CVSS / misconfiguration triage</span></div>
+          <div class="meta">14 finding(s)</div>
+          <div class="meta">302.4s</div>
+          <div><span class="pill ok">ok</span></div>
+        </div>
+        <div class="phase-row">
+          <div class="n">01</div>
+          <div class="t">Reconnaissance<span class="d">Passive & active target discovery</span></div>
+          <div class="meta">3 finding(s)</div>
+          <div class="meta">214.6s</div>
+          <div><span class="pill ok">ok</span></div>
+        </div>
+        <div class="phase-row">
+          <div class="n">03</div>
+          <div class="t">Enumeration<span class="d">Users, shares, DNS, banners, content</span></div>
+          <div class="meta">0 finding(s)</div>
+          <div class="meta">173.9s</div>
+          <div><span class="pill ok">ok</span></div>
+        </div>
+        <div class="phase-row">
+          <div class="n">09</div>
+          <div class="t">Reporting<span class="d">Findings, risk, evidence, deliverable</span></div>
+          <div class="meta">0 finding(s)</div>
+          <div class="meta">2.1s</div>
+          <div><span class="pill ok">ok</span></div>
+        </div>
+        <div class="phase-row">
+          <div class="n">10</div>
+          <div class="t">Remediation<span class="d">Hardening plan for the blue team</span></div>
+          <div class="meta">0 finding(s)</div>
+          <div class="meta">0.4s</div>
+          <div><span class="pill ok">ok</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= 03 FINDINGS MATRIX ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">03</span>
+      <h2>Findings Overview</h2>
+      <span class="sub">19 item(s)<br>sorted by risk</span>
+    </div>
+    <table class="matrix">
+      <thead>
+        <tr>
+          <th style="width:78px">ID</th>
+          <th style="width:88px">Severity</th>
+          <th style="width:62px">CVSS</th>
+          <th>Title</th>
+          <th style="width:190px">Asset</th>
+          <th style="width:110px">Confidence</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="id">RS-C39EE461</td>
+          <td><span class="dot" style="background: #b3123f"></span>CRITICAL</td>
+          <td class="id">9.8</td>
+          <td><a href="#RS-C39EE461" style="color:inherit;text-decoration:none;">Unauthenticated Redis exposed to the internet</a></td>
+          <td class="id">203.0.113.24:6379</td>
+          <td class="id">confirmed</td>
+        </tr>
+        <tr>
+          <td class="id">RS-09774547</td>
+          <td><span class="dot" style="background: #b3123f"></span>CRITICAL</td>
+          <td class="id">—</td>
+          <td><a href="#RS-09774547" style="color:inherit;text-decoration:none;">Negative quantity accepted, reversing the order total</a></td>
+          <td class="id">Commerce Pricing, Discounts & Cart Integrity — Submit a negative or zero quantity and check whether the total reverses</td>
+          <td class="id">high</td>
+        </tr>
+        <tr>
+          <td class="id">RS-E7231355</td>
+          <td><span class="dot" style="background: #b3123f"></span>CRITICAL</td>
+          <td class="id">—</td>
+          <td><a href="#RS-E7231355" style="color:inherit;text-decoration:none;">SAML response signature does not cover the assertion</a></td>
+          <td class="id">SAML federation</td>
+          <td class="id">high</td>
+        </tr>
+        <tr>
+          <td class="id">RS-72B86920</td>
+          <td><span class="dot" style="background: #e8590c"></span>HIGH</td>
+          <td class="id">8.6</td>
+          <td><a href="#RS-72B86920" style="color:inherit;text-decoration:none;">SQL injection in product category filter</a></td>
+          <td class="id">https://www.acme-corp.example/shop?cat=12</td>
+          <td class="id">high</td>
+        </tr>
+        <tr>
+          <td class="id">RS-C7E832D1</td>
+          <td><span class="dot" style="background: #e8590c"></span>HIGH</td>
+          <td class="id">8.1</td>
+          <td><a href="#RS-C7E832D1" style="color:inherit;text-decoration:none;">CORS reflects arbitrary origins with credentials</a></td>
+          <td class="id">https://api.acme-corp.example/v2/profile</td>
+          <td class="id">high</td>
+        </tr>
+        <tr>
+          <td class="id">RS-603BE383</td>
+          <td><span class="dot" style="background: #e8590c"></span>HIGH</td>
+          <td class="id">—</td>
+          <td><a href="#RS-603BE383" style="color:inherit;text-decoration:none;">Privilege boundary not enforced (vertical escalation)</a></td>
+          <td class="id">GET https://portal.acme-corp.example/admin/users</td>
+          <td class="id">high</td>
+        </tr>
+        <tr>
+          <td class="id">RS-18DA55B2</td>
+          <td><span class="dot" style="background: #e8590c"></span>HIGH</td>
+          <td class="id">—</td>
+          <td><a href="#RS-18DA55B2" style="color:inherit;text-decoration:none;">Object-level authorisation missing (IDOR)</a></td>
+          <td class="id">GET https://portal.acme-corp.example/api/invoices/4112</td>
+          <td class="id">high</td>
+        </tr>
+        <tr>
+          <td class="id">RS-9547CEF1</td>
+          <td><span class="dot" style="background: #e8590c"></span>HIGH</td>
+          <td class="id">—</td>
+          <td><a href="#RS-9547CEF1" style="color:inherit;text-decoration:none;">Password reset link built from an attacker-controlled host header</a></td>
+          <td class="id">Account Lifecycle & Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header</td>
+          <td class="id">high</td>
+        </tr>
+        <tr>
+          <td class="id">RS-C02E7312</td>
+          <td><span class="dot" style="background: #e8590c"></span>HIGH</td>
+          <td class="id">—</td>
+          <td><a href="#RS-C02E7312" style="color:inherit;text-decoration:none;">Single-use coupon reusable or replayable</a></td>
+          <td class="id">Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items</td>
+          <td class="id">high</td>
+        </tr>
+        <tr>
+          <td class="id">RS-B07EBF87</td>
+          <td><span class="dot" style="background: #e8590c"></span>HIGH</td>
+          <td class="id">—</td>
+          <td><a href="#RS-B07EBF87" style="color:inherit;text-decoration:none;">SQL injection in parameter 'category'</a></td>
+          <td class="id">https://shop.acme.example/product?category=books</td>
+          <td class="id">high</td>
+        </tr>
+        <tr>
+          <td class="id">RS-CACE00ED</td>
+          <td><span class="dot" style="background: #e8590c"></span>HIGH</td>
+          <td class="id">—</td>
+          <td><a href="#RS-CACE00ED" style="color:inherit;text-decoration:none;">Public client without PKCE</a></td>
+          <td class="id">OAUTH federation</td>
+          <td class="id">high</td>
+        </tr>
+        <tr>
+          <td class="id">RS-421959C8</td>
+          <td><span class="dot" style="background: #e8590c"></span>HIGH</td>
+          <td class="id">—</td>
+          <td><a href="#RS-421959C8" style="color:inherit;text-decoration:none;">IdP metadata does not require signed assertions</a></td>
+          <td class="id">SSO federation</td>
+          <td class="id">high</td>
+        </tr>
+        <tr>
+          <td class="id">RS-61D3DEE1</td>
+          <td><span class="dot" style="background: #e8590c"></span>HIGH</td>
+          <td class="id">—</td>
+          <td><a href="#RS-61D3DEE1" style="color:inherit;text-decoration:none;">Client secret present in a supplied configuration</a></td>
+          <td class="id">SSO federation</td>
+          <td class="id">high</td>
+        </tr>
+        <tr>
+          <td class="id">RS-2EB49D9E</td>
+          <td><span class="dot" style="background: #e8590c"></span>HIGH</td>
+          <td class="id">—</td>
+          <td><a href="#RS-2EB49D9E" style="color:inherit;text-decoration:none;">PKCE not required for the registered client</a></td>
+          <td class="id">OIDC federation</td>
+          <td class="id">high</td>
+        </tr>
+        <tr>
+          <td class="id">RS-130AA963</td>
+          <td><span class="dot" style="background: #d6a400"></span>MEDIUM</td>
+          <td class="id">7.5</td>
+          <td><a href="#RS-130AA963" style="color:inherit;text-decoration:none;">CVE-2021-41773: Apache path traversal (version match)</a> <span class="tag cve-tag">CVE-2021-41773</span></td>
+          <td class="id">203.0.113.10:8080</td>
+          <td class="id">medium</td>
+        </tr>
+        <tr>
+          <td class="id">RS-FCCDA7AA</td>
+          <td><span class="dot" style="background: #d6a400"></span>MEDIUM</td>
+          <td class="id">6.1</td>
+          <td><a href="#RS-FCCDA7AA" style="color:inherit;text-decoration:none;">Dangling CNAME: legacy.acme-corp.example</a></td>
+          <td class="id">legacy.acme-corp.example</td>
+          <td class="id">medium</td>
+        </tr>
+        <tr>
+          <td class="id">RS-AE071199</td>
+          <td><span class="dot" style="background: #d6a400"></span>MEDIUM</td>
+          <td class="id">—</td>
+          <td><a href="#RS-AE071199" style="color:inherit;text-decoration:none;">Device authorisation grant enabled</a></td>
+          <td class="id">OAUTH federation</td>
+          <td class="id">high</td>
+        </tr>
+        <tr>
+          <td class="id">RS-E6005569</td>
+          <td><span class="dot" style="background: #2f7ed8"></span>LOW</td>
+          <td class="id">3.1</td>
+          <td><a href="#RS-E6005569" style="color:inherit;text-decoration:none;">Missing HTTP security headers</a></td>
+          <td class="id">https://www.acme-corp.example</td>
+          <td class="id">high</td>
+        </tr>
+        <tr>
+          <td class="id">RS-2977BD29</td>
+          <td><span class="dot" style="background: #6b7785"></span>INFO</td>
+          <td class="id">—</td>
+          <td><a href="#RS-2977BD29" style="color:inherit;text-decoration:none;">14 subdomains disclosed via certificate transparency</a></td>
+          <td class="id"></td>
+          <td class="id">high</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ======================= 04 ATTACK CHAINS ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">04</span>
+      <h2>Attack Chains</h2>
+      <span class="sub">how findings combine<br>into real impact</span>
+    </div>
+
+    <p class="lede">
+      Individually, most of the findings in this report are survivable. What matters is how
+      they combine. Below are the paths we can build from evidence we actually recorded —
+      each step names the finding that supplies it, and every assumption is stated.
+    </p>
+
+    <div class="chain">
+      <div class="chain-head">
+        <span class="sev-badge" style="background: #b3123f">critical</span>
+        <h3>Session theft from any user who clicks a link</h3>
+      </div>
+      <p class="chain-narrative">The application lets another website read its responses on behalf of a logged-in user, and its session tokens are not bound tightly enough to stop that read from being useful. An attacker builds one page, sends the link to a member of staff, and the browser does the rest: the victim never sees a password prompt, and no malware is installed.</p>
+      <ol class="chain-steps">
+        <li>
+          <a href="#RS-C7E832D1" class="chain-step-title">CORS reflects arbitrary origins with credentials</a>
+          <span class="chain-role">the browser is told to trust another origin — gives the browser's permission to read across origins</span>
+<code class="chain-asset">https://api.acme-corp.example/v2/profile</code>        </li>
+        <li>
+          <a href="#RS-603BE383" class="chain-step-title">Privilege boundary not enforced (vertical escalation)</a>
+          <span class="chain-role">a session token that is readable from that origin — gives code execution on a host, a usable session token</span>
+<code class="chain-asset">GET https://portal.acme-corp.example/admin/users</code>        </li>
+      </ol>
+      <div class="chain-impact"><strong>If this completes:</strong> Full account takeover of anyone who opens the link, including administrators. From there the attacker inherits every permission the victim has.</div>
+      <div class="chain-assumes">
+        <strong>Assumes</strong> (stated, not proven):
+The victim is logged in when they open the link. · The session cookie is sent with cross-origin requests (SameSite=Lax or None).      </div>
+      <div class="chain-fix"><strong>Break it here:</strong> Fix the cross-origin policy first: an explicit allow-list, and never credentials with a wildcard. It closes the whole chain, which is why it is also the cheapest fix.</div>
+    </div>
+    <div class="chain">
+      <div class="chain-head">
+        <span class="sev-badge" style="background: #d6a400">medium</span>
+        <h3>Reconnaissance that hands over the target list</h3>
+      </div>
+      <p class="chain-narrative">Public sources told us which hosts exist and which are forgotten. Combined with an attack surface that is reachable, this turns guesswork into a worklist — and the forgotten hosts are usually the unpatched ones.</p>
+      <ol class="chain-steps">
+        <li>
+          <a href="#RS-FCCDA7AA" class="chain-step-title">Dangling CNAME: legacy.acme-corp.example</a>
+          <span class="chain-role">inventory disclosure from public sources — gives visibility into the internal network</span>
+<code class="chain-asset">legacy.acme-corp.example</code>        </li>
+        <li>
+          <a href="#RS-C39EE461" class="chain-step-title">Unauthenticated Redis exposed to the internet</a>
+          <span class="chain-role">something in that inventory worth attacking — gives direct access to a datastore, usable credentials, a reachable entry point</span>
+<code class="chain-asset">203.0.113.24:6379</code>        </li>
+      </ol>
+      <div class="chain-impact"><strong>If this completes:</strong> A prioritised target list assembled entirely from public data, with no traffic to your network until the attacker is ready to use it.</div>
+      <div class="chain-fix"><strong>Break it here:</strong> Treat forgotten DNS records and shadow IT as vulnerabilities. Maintain an inventory that includes what you no longer remember deploying.</div>
+    </div>
+
+    <h3 class="sub-head">Complete paths contained in a single finding</h3>
+    <div class="chain">
+      <div class="chain-head">
+        <span class="sev-badge" style="background: #b3123f">critical</span>
+        <h3>Internet exposure to bulk data</h3>
+      </div>
+      <p class="chain-narrative">A service that should be private answers to the internet, and its authentication does not hold. We did not need an exploit: services that fail this way were built to trust their network, so reaching them is the same as being authorised.</p>
+      <ol class="chain-steps">
+        <li>
+          <a href="#RS-C39EE461" class="chain-step-title">Unauthenticated Redis exposed to the internet</a>
+          <span class="chain-role">a service that answers the internet</span>
+<code class="chain-asset">203.0.113.24:6379</code>        </li>
+        <li>
+          <a href="#RS-C39EE461" class="chain-step-title">Unauthenticated Redis exposed to the internet</a>
+          <span class="chain-role">a way past its authentication</span>
+<code class="chain-asset">203.0.113.24:6379</code>        </li>
+      </ol>
+      <div class="chain-impact"><strong>If this completes:</strong> Direct read and write access to the data on the exposed host, without any credentials. This is the shortest path from the internet to your records.</div>
+      <div class="chain-fix"><strong>Break it here:</strong> Remove the public route to the service. That single change breaks the chain even before you harden authentication.</div>
+    </div>
+
+    <div class="bridge-panel">
+      <div class="bridge-k">Fix one thing, break several paths</div>
+      <ul>
+        <li><strong>Unauthenticated Redis exposed to the internet</strong> appears in 2 of the paths above.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ======================= 05 TECHNICAL FINDINGS ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05</span>
+      <h2>Technical Findings</h2>
+      <span class="sub">evidence &amp;<br>remediation detail</span>
+    </div>
+
+    <div class="finding">
+      <div class="finding-head" id="RS-C39EE461">
+        <span class="sev-badge" style="background: #b3123f">critical</span>
+        <div class="finding-title">
+          <h3>Unauthenticated Redis exposed to the internet</h3><div class="finding-meta">
+            <span>RS-C39EE461</span>
+            <span>203.0.113.24:6379</span>
+            <span>Scanning</span>
+<span>tool: scan</span>            <span>confidence: confirmed</span>
+<span class="tag">CWE-306</span>          </div>
+        </div>
+        <div class="cvss">
+          <div class="num" style="color: #b3123f">9.8</div>
+          <div class="lbl">cvss</div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #b3123f;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this before the next release. It is exploitable today, by an attacker with no account and no special access.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">Redis accepts commands without authentication on a public interface. `PING` returned `PONG` and `CONFIG GET dir` was readable.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">These services were built to trust the local machine, so they have no concept of an untrusted caller. An attacker reads everything in them, and often writes. Complete control of the affected system is likely, including the data on it and any credentials stored nearby.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`</li><li>Block 6379 at the edge.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>From an external host, attempt a TCP connection to the port; it must time out.</li><li>From the application host, confirm the client still connects using the new password.</li><li>Confirm the administrative command now returns a permission error.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Alert on any connection to the datastore port from a source that is not an approved application host.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">redis-cli -h 203.0.113.24 ping
+PONG
+
+redis-cli -h 203.0.113.24 config get dir
+1) "dir"
+2) "/var/lib/redis"</pre>
+        </div>
+
+        <div class="field">
+          <div class="k">CVSS vector</div>
+          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H</code></div>
+        </div>
+
+        <div class="field">
+          <div class="k">Further reading</div>
+          <div class="v">
+            <div><a href="https://redis.io/docs/management/security/" target="_blank" rel="noopener">https://redis.io/docs/management/security/</a></div>
+          </div>
+        </div>
+
+        <div class="tags">
+<span class="tag">exposure</span><span class="tag">network</span><span class="tag">credentials</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-09774547">
+        <span class="sev-badge" style="background: #b3123f">critical</span>
+        <div class="finding-title">
+          <h3>Negative quantity accepted, reversing the order total</h3><div class="finding-meta">
+            <span>RS-09774547</span>
+            <span>Commerce Pricing, Discounts & Cart Integrity — Submit a negative or zero quantity and check whether the total reverses</span>
+            <span>Vulnerability Analysis</span>
+<span>tool: logic-playbook</span>            <span>confidence: high</span>
+          </div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #b3123f;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this before the next release. It is exploitable today, by an attacker with no account and no special access.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">While testing commerce pricing, discounts & cart integrity, the check “Submit a negative or zero quantity and check whether the total reverses” was confirmed to fail against the live application. Reproduction: Add an item to the cart, intercept the update request, set quantity to -1, and read the resulting order total. Repeat with 0 and with a decimal such as 0.4. Expected behaviour: The server rejects the value or clamps it to a valid quantity; the total never drops. The evidence below is the operator's record of what the application actually did; the test was performed manually because the defect is a violation of business intent rather than a signature a scanner can match.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. Complete control of the affected system is likely, including the data on it and any credentials stored nearby.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Validate quantity as an integer within 1..stock_limit before any arithmetic</li><li>Store money as integer minor units so a sign error cannot silently invert a total.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Repeat the original request and confirm the old response no longer occurs.</li><li>Check the change is applied on every instance, including standby hosts.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Look for the request pattern in web or authentication logs around the timestamp in the evidence section.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">PLAYBOOK  ecommerce-pricing — Commerce Pricing, Discounts & Cart Integrity
+STEP      negative-quantity: Submit a negative or zero quantity and check whether the total reverses
+PROCEDURE Add an item to the cart, intercept the update request, set quantity to -1, and read the resulting order total. Repeat with 0 and with a decimal such as 0.4.
+EXPECTED  The server rejects the value or clamps it to a valid quantity; the total never drops.
+RESULT    vulnerable
+NOTES     quantity=-1 accepted; order total became -€42.00</pre>
+        </div>
+
+
+
+        <div class="tags">
+<span class="tag">business-logic</span><span class="tag">ecommerce-pricing</span><span class="tag">negative-quantity</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-E7231355">
+        <span class="sev-badge" style="background: #b3123f">critical</span>
+        <div class="finding-title">
+          <h3>SAML response signature does not cover the assertion</h3><div class="finding-meta">
+            <span>RS-E7231355</span>
+            <span>SAML federation</span>
+            <span>Vulnerability Analysis</span>
+<span>tool: federation-review</span>            <span>confidence: high</span>
+          </div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #b3123f;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this before the next release. It is exploitable today, by an attacker with no account and no special access.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">The signature must cover the assertion that is consumed, not only the enclosing Response element. The configuration reviewed does not satisfy it: The Response is signed, but 1 of 1 Assertion element(s) carry no <ds:Signature>. NameID observed: alice.chen@acme-corp.example</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. Complete control of the affected system is likely, including the data on it and any credentials stored nearby.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Reproduce the issue using the evidence in this report.</li><li>Apply the vendor's current patch, or the configuration change described above.</li><li>Re-test with the same request and confirm the response has changed.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Repeat the original request and confirm the old response no longer occurs.</li><li>Check the change is applied on every instance, including standby hosts.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Look for the request pattern in web or authentication logs around the timestamp in the evidence section.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">The Response is signed, but 1 of 1 Assertion element(s) carry no <ds:Signature>. NameID observed: alice.chen@acme-corp.example</pre>
+        </div>
+
+
+        <div class="field">
+          <div class="k">Further reading</div>
+          <div class="v">
+            <div><a href="SAML 2.0 Core §5.4.2; OWASP SAML Security Cheat Sheet" target="_blank" rel="noopener">SAML 2.0 Core §5.4.2; OWASP SAML Security Cheat Sheet</a></div>
+          </div>
+        </div>
+
+        <div class="tags">
+<span class="tag">sso</span><span class="tag">saml</span><span class="tag">saml-assertion-unsigned</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-72B86920">
+        <span class="sev-badge" style="background: #e8590c">high</span>
+        <div class="finding-title">
+          <h3>SQL injection in product category filter</h3><div class="finding-meta">
+            <span>RS-72B86920</span>
+            <span>https://www.acme-corp.example/shop?cat=12</span>
+            <span>Gaining Access</span>
+<span>tool: sqli-probe</span>            <span>confidence: high</span>
+<span class="tag">CWE-89</span>          </div>
+        </div>
+        <div class="cvss">
+          <div class="num" style="color: #e8590c">8.6</div>
+          <div class="lbl">cvss</div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #e8590c;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this in the current sprint. The missing control is well known and routinely automated by attackers.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">Appending a single quote to `cat` produced a MySQL syntax error; a boolean pair changed the response body by 1.8 KB with the same status.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">An attacker can read data they were never meant to see, and on many systems can also write or delete it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors</li><li>Add a regression test with a malicious `cat` value.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Replay the payload from the evidence section; the response must be an error or escaped text, never data.</li><li>Confirm the fix exists on every code path that touches the same query.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Search web logs for quote, comment and union keywords in parameters; alert on database error text returning to the client.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">GET /shop?cat=12%27  -> 500
+You have an error in your SQL syntax; check the manual ... near ''' at line 1
+
+GET /shop?cat=12 AND 1=1  -> 200, 48213 bytes
+GET /shop?cat=12 AND 1=2  -> 200, 46401 bytes</pre>
+        </div>
+
+        <div class="field">
+          <div class="k">CVSS vector</div>
+          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N</code></div>
+        </div>
+
+
+        <div class="tags">
+<span class="tag">injection</span><span class="tag">sqli</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-C7E832D1">
+        <span class="sev-badge" style="background: #e8590c">high</span>
+        <div class="finding-title">
+          <h3>CORS reflects arbitrary origins with credentials</h3><div class="finding-meta">
+            <span>RS-C7E832D1</span>
+            <span>https://api.acme-corp.example/v2/profile</span>
+            <span>Vulnerability Analysis</span>
+<span>tool: cors-check</span>            <span>confidence: high</span>
+<span class="tag">CWE-942</span>          </div>
+        </div>
+        <div class="cvss">
+          <div class="num" style="color: #e8590c">8.1</div>
+          <div class="lbl">cvss</div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #e8590c;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this in the current sprint. The missing control is well known and routinely automated by attackers.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">`Access-Control-Allow-Origin` mirrors the supplied Origin while `Access-Control-Allow-Credentials: true` is set.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">Any page a victim visits can read their data from your application and send it elsewhere. No malware required. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Replace origin reflection with a strict allowlist and never combine wildcards with credentials.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Send an Origin header for an unrelated domain and confirm no Access-Control-Allow-Origin is returned.</li><li>Confirm the legitimate front-end still works after the change.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Log rejected origins; a steady stream from one domain is someone testing you.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">GET /v2/profile
+Origin: https://hornet-canary.example
+Access-Control-Allow-Origin: https://hornet-canary.example
+Access-Control-Allow-Credentials: true</pre>
+        </div>
+
+        <div class="field">
+          <div class="k">CVSS vector</div>
+          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:N/A:N</code></div>
+        </div>
+
+
+        <div class="tags">
+<span class="tag">cors</span><span class="tag">web</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-603BE383">
+        <span class="sev-badge" style="background: #e8590c">high</span>
+        <div class="finding-title">
+          <h3>Privilege boundary not enforced (vertical escalation)</h3><div class="finding-meta">
+            <span>RS-603BE383</span>
+            <span>GET https://portal.acme-corp.example/admin/users</span>
+            <span>Vulnerability Analysis</span>
+<span>tool: authz-matrix</span>            <span>confidence: high</span>
+          </div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #e8590c;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this in the current sprint. The missing control is well known and routinely automated by attackers.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">The policy declared for this endpoint requires admin, yet a user session receives exactly the same payload as svc-admin. The role check is missing or applied only in the interface.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">A stolen or guessed token is a full account takeover without touching a password, so password resets do not help. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button.</li><li>Write a regression test for the exact identity pair below.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Log in twice and confirm the tokens differ and old ones stop working after logout.</li><li>Confirm the cookie attributes are present in the Set-Cookie header.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Alert on the same session token used from two distant countries within an hour.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">declared policy: min_role=admin
+alice.chen   (user) → user: HTTP 200, 143 bytes, keys=last_login,role,user
+svc-admin    (admin) → admin: HTTP 200, 143 bytes, keys=last_login,role,user
+content digest 94abc731bfc71813bae8f5be — identical bodies</pre>
+        </div>
+
+
+
+        <div class="tags">
+<span class="tag">authorization</span><span class="tag">access-control</span><span class="tag">vertical</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-18DA55B2">
+        <span class="sev-badge" style="background: #e8590c">high</span>
+        <div class="finding-title">
+          <h3>Object-level authorisation missing (IDOR)</h3><div class="finding-meta">
+            <span>RS-18DA55B2</span>
+            <span>GET https://portal.acme-corp.example/api/invoices/4112</span>
+            <span>Vulnerability Analysis</span>
+<span>tool: authz-matrix</span>            <span>confidence: high</span>
+          </div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #e8590c;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this in the current sprint. The missing control is well known and routinely automated by attackers.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">r.moreau asked for the object that belongs to alice.chen (GET https://portal.acme-corp.example/api/invoices/4112) and received byte-identical content to what the owner receives. Ownership is not checked.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button.</li><li>Write a regression test for the exact identity pair below.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Repeat the original request and confirm the old response no longer occurs.</li><li>Check the change is applied on every instance, including standby hosts.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Look for the request pattern in web or authentication logs around the timestamp in the evidence section.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">REQUEST (as r.moreau)
+GET https://portal.acme-corp.example/api/invoices/4112
+
+r.moreau     → user: HTTP 200, 81 bytes, keys=iban,invoice,owner,total
+alice.chen   → user: HTTP 200, 81 bytes, keys=iban,invoice,owner,total   (owner)
+content digest 2c1abf5c32a13814c4fcccb9 — identical bodies for a record owned by alice.chen</pre>
+        </div>
+
+
+
+        <div class="tags">
+<span class="tag">authorization</span><span class="tag">access-control</span><span class="tag">horizontal</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-9547CEF1">
+        <span class="sev-badge" style="background: #e8590c">high</span>
+        <div class="finding-title">
+          <h3>Password reset link built from an attacker-controlled host header</h3><div class="finding-meta">
+            <span>RS-9547CEF1</span>
+            <span>Account Lifecycle & Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header</span>
+            <span>Vulnerability Analysis</span>
+<span>tool: logic-playbook</span>            <span>confidence: high</span>
+          </div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #e8590c;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this in the current sprint. The missing control is well known and routinely automated by attackers.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">While testing account lifecycle & recovery logic, the check “Poison the reset link through the Host or X-Forwarded-Host header” was confirmed to fail against the live application. Reproduction: Trigger a reset with Host attacker.example and read the resulting email; the link's domain shows where the token will be sent next. Expected behaviour: Links are built from a fixed, configured base URL, never from the request host. The evidence below is the operator's record of what the application actually did; the test was performed manually because the defect is a violation of business intent rather than a signature a scanner can match.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">A stolen or guessed token is a full account takeover without touching a password, so password resets do not help. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Build absolute URLs from a configured base URL</li><li>Otherwise validate Host against an allow-list and disable X-Forwarded-Host trust at the edge.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Log in twice and confirm the tokens differ and old ones stop working after logout.</li><li>Confirm the cookie attributes are present in the Set-Cookie header.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Alert on the same session token used from two distant countries within an hour.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">PLAYBOOK  account-recovery — Account Lifecycle & Recovery Logic
+STEP      reset-host-header: Poison the reset link through the Host or X-Forwarded-Host header
+PROCEDURE Trigger a reset with Host attacker.example and read the resulting email; the link's domain shows where the token will be sent next.
+EXPECTED  Links are built from a fixed, configured base URL, never from the request host.
+RESULT    vulnerable
+NOTES     reset link used Host: attacker.example</pre>
+        </div>
+
+
+
+        <div class="tags">
+<span class="tag">business-logic</span><span class="tag">account-recovery</span><span class="tag">reset-host-header</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-C02E7312">
+        <span class="sev-badge" style="background: #e8590c">high</span>
+        <div class="finding-title">
+          <h3>Single-use coupon reusable or replayable</h3><div class="finding-meta">
+            <span>RS-C02E7312</span>
+            <span>Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items</span>
+            <span>Vulnerability Analysis</span>
+<span>tool: logic-playbook</span>            <span>confidence: high</span>
+          </div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #e8590c;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this in the current sprint. The missing control is well known and routinely automated by attackers.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">While testing commerce pricing, discounts & cart integrity, the check “Apply the same coupon more than once and to ineligible items” was confirmed to fail against the live application. Reproduction: Apply a single-use coupon twice in one order, in two concurrent requests, and on a second order from the same account. Expected behaviour: The second attempt is refused with a clear message; the discount is consumed once. The evidence below is the operator's record of what the application actually did; the test was performed manually because the defect is a violation of business intent rather than a signature a scanner can match.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Mark redemption atomically in the same transaction that creates the order (UPDATE ...</li><li>WHERE redeemed_at IS NULL), never with a read-then-write pair.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Repeat the original request and confirm the old response no longer occurs.</li><li>Check the change is applied on every instance, including standby hosts.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Look for the request pattern in web or authentication logs around the timestamp in the evidence section.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">PLAYBOOK  ecommerce-pricing — Commerce Pricing, Discounts & Cart Integrity
+STEP      coupon-reuse: Apply the same coupon more than once and to ineligible items
+PROCEDURE Apply a single-use coupon twice in one order, in two concurrent requests, and on a second order from the same account.
+EXPECTED  The second attempt is refused with a clear message; the discount is consumed once.
+RESULT    vulnerable
+NOTES     WELCOME10 applied on two consecutive orders</pre>
+        </div>
+
+
+
+        <div class="tags">
+<span class="tag">business-logic</span><span class="tag">ecommerce-pricing</span><span class="tag">coupon-reuse</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-B07EBF87">
+        <span class="sev-badge" style="background: #e8590c">high</span>
+        <div class="finding-title">
+          <h3>SQL injection in parameter 'category'</h3><div class="finding-meta">
+            <span>RS-B07EBF87</span>
+            <span>https://shop.acme.example/product?category=books</span>
+            <span>Vulnerability Analysis</span>
+<span>tool: web-probe</span>            <span>confidence: high</span>
+<span class="tag">CWE-89</span>          </div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #e8590c;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this in the current sprint. The missing control is well known and routinely automated by attackers.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">The 'category' parameter changes the server's response according to the truth value of an injected SQL condition (single-quote string). This is differential proof, not a signature match: identical control requests returned identical bytes, while the true and false conditions produced stable, different responses.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">An attacker can read data they were never meant to see, and on many systems can also write or delete it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Use parameterised queries for every value; never concatenate input into SQL.</li><li>Add a least-privilege database account, and keep database errors out of responses.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Replay the payload from the evidence section; the response must be an error or escaped text, never data.</li><li>Confirm the fix exists on every code path that touches the same query.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Search web logs for quote, comment and union keywords in parameters; alert on database error text returning to the client.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">URL: https://shop.acme.example/product?category=books
+parameter: category
+context: single-quote string
+response excerpt:
+<h1>Books</h1><li>SQL and the web</li></pre>
+        </div>
+
+
+
+        <div class="tags">
+<span class="tag">sqli</span><span class="tag">injection</span><span class="tag">web</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-CACE00ED">
+        <span class="sev-badge" style="background: #e8590c">high</span>
+        <div class="finding-title">
+          <h3>Public client without PKCE</h3><div class="finding-meta">
+            <span>RS-CACE00ED</span>
+            <span>OAUTH federation</span>
+            <span>Vulnerability Analysis</span>
+<span>tool: federation-review</span>            <span>confidence: high</span>
+          </div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #e8590c;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this in the current sprint. The missing control is well known and routinely automated by attackers.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">Public clients must send a code_challenge using S256. The configuration reviewed does not satisfy it: response_type=code with no code_challenge in the request.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Reproduce the issue using the evidence in this report.</li><li>Apply the vendor's current patch, or the configuration change described above.</li><li>Re-test with the same request and confirm the response has changed.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Repeat the original request and confirm the old response no longer occurs.</li><li>Check the change is applied on every instance, including standby hosts.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Look for the request pattern in web or authentication logs around the timestamp in the evidence section.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">response_type=code with no code_challenge in the request.</pre>
+        </div>
+
+
+        <div class="field">
+          <div class="k">Further reading</div>
+          <div class="v">
+            <div><a href="RFC 7636; OAuth 2.0 Security BCP §2.1" target="_blank" rel="noopener">RFC 7636; OAuth 2.0 Security BCP §2.1</a></div>
+          </div>
+        </div>
+
+        <div class="tags">
+<span class="tag">sso</span><span class="tag">oauth</span><span class="tag">oauth-pkce</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-421959C8">
+        <span class="sev-badge" style="background: #e8590c">high</span>
+        <div class="finding-title">
+          <h3>IdP metadata does not require signed assertions</h3><div class="finding-meta">
+            <span>RS-421959C8</span>
+            <span>SSO federation</span>
+            <span>Vulnerability Analysis</span>
+<span>tool: federation-review</span>            <span>confidence: high</span>
+          </div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #e8590c;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this in the current sprint. The missing control is well known and routinely automated by attackers.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">WantAssertionsSigned must be true on the SP side. The configuration reviewed does not satisfy it: WantAssertionsSigned was absent or false in the supplied metadata.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Reproduce the issue using the evidence in this report.</li><li>Apply the vendor's current patch, or the configuration change described above.</li><li>Re-test with the same request and confirm the response has changed.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Repeat the original request and confirm the old response no longer occurs.</li><li>Check the change is applied on every instance, including standby hosts.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Look for the request pattern in web or authentication logs around the timestamp in the evidence section.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">WantAssertionsSigned was absent or false in the supplied metadata.</pre>
+        </div>
+
+
+        <div class="field">
+          <div class="k">Further reading</div>
+          <div class="v">
+            <div><a href="SAML 2.0 Metadata §2.4.4" target="_blank" rel="noopener">SAML 2.0 Metadata §2.4.4</a></div>
+          </div>
+        </div>
+
+        <div class="tags">
+<span class="tag">sso</span><span class="tag">sso</span><span class="tag">sso-want-signed</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-61D3DEE1">
+        <span class="sev-badge" style="background: #e8590c">high</span>
+        <div class="finding-title">
+          <h3>Client secret present in a supplied configuration</h3><div class="finding-meta">
+            <span>RS-61D3DEE1</span>
+            <span>SSO federation</span>
+            <span>Vulnerability Analysis</span>
+<span>tool: federation-review</span>            <span>confidence: high</span>
+          </div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #e8590c;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this in the current sprint. The missing control is well known and routinely automated by attackers.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">Secrets must never be stored in a document that is shared or versioned. The configuration reviewed does not satisfy it: The client registration JSON contains a client_secret value.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">On its own this is reconnaissance, not a break-in. It becomes serious when combined with a vulnerable version or a guessable internal name. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Suppress version banners and detailed error pages in production.</li><li>Return a generic error page with a correlation ID, and log the detail server-side.</li><li>Remove internal hostnames and IP addresses from public responses and headers.</li><li>Keep the detail available to your own engineers through logs, not the wire.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Trigger an error and an unknown path; the response must be generic.</li><li>Check headers and HTML comments for version strings.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Alert on bursts of 404s and 500s from one source — that is usually enumeration.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">The client registration JSON contains a client_secret value.</pre>
+        </div>
+
+
+        <div class="field">
+          <div class="k">Further reading</div>
+          <div class="v">
+            <div><a href="OWASP ASVS 2.10.3" target="_blank" rel="noopener">OWASP ASVS 2.10.3</a></div>
+          </div>
+        </div>
+
+        <div class="tags">
+<span class="tag">sso</span><span class="tag">sso</span><span class="tag">sso-secret-in-artefact</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-2EB49D9E">
+        <span class="sev-badge" style="background: #e8590c">high</span>
+        <div class="finding-title">
+          <h3>PKCE not required for the registered client</h3><div class="finding-meta">
+            <span>RS-2EB49D9E</span>
+            <span>OIDC federation</span>
+            <span>Vulnerability Analysis</span>
+<span>tool: federation-review</span>            <span>confidence: high</span>
+          </div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #e8590c;">
+          <div class="k">What this means</div>
+          <div class="v">Fix this in the current sprint. The missing control is well known and routinely automated by attackers.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">PKCE must be mandatory for public and first-party clients. The configuration reviewed does not satisfy it: The client registration disables PKCE.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. An attacker can read or change sensitive data, or use the host as a stepping stone into the wider network.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Reproduce the issue using the evidence in this report.</li><li>Apply the vendor's current patch, or the configuration change described above.</li><li>Re-test with the same request and confirm the response has changed.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Repeat the original request and confirm the old response no longer occurs.</li><li>Check the change is applied on every instance, including standby hosts.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Look for the request pattern in web or authentication logs around the timestamp in the evidence section.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">The client registration disables PKCE.</pre>
+        </div>
+
+
+        <div class="field">
+          <div class="k">Further reading</div>
+          <div class="v">
+            <div><a href="OAuth 2.0 Security BCP §2.1.1" target="_blank" rel="noopener">OAuth 2.0 Security BCP §2.1.1</a></div>
+          </div>
+        </div>
+
+        <div class="tags">
+<span class="tag">sso</span><span class="tag">oidc</span><span class="tag">sso-pkce-disabled</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-130AA963">
+        <span class="sev-badge" style="background: #d6a400">medium</span>
+        <div class="finding-title">
+          <h3>CVE-2021-41773: Apache path traversal (version match)</h3><div class="finding-meta">
+            <span>RS-130AA963</span>
+            <span>203.0.113.10:8080</span>
+            <span>Vulnerability Analysis</span>
+<span>tool: banner-map</span>            <span>confidence: medium</span>
+<span class="cve-tag tag">CVE-2021-41773</span><span class="tag">CWE-22</span>          </div>
+        </div>
+        <div class="cvss">
+          <div class="num" style="color: #d6a400">7.5</div>
+          <div class="lbl">cvss</div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #d6a400;">
+          <div class="k">What this means</div>
+          <div class="v">Schedule this. On its own it is not enough to break in, but it removes a layer of defence attackers rely on chaining.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">Banner reports Apache httpd 2.4.49, affected by a path-traversal flaw that escalates to RCE when mod_cgi is enabled.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">Known vulnerabilities are the most common way into a network, because the work of finding them has already been done by someone else. An attacker gains information or a foothold that makes the next step easier.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Re-run the version check and the original probe; both must show the fixed build.</li><li>Confirm the package manager, not just the running process, reports the new version.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Subscribe to CISA KEV and vendor advisories, and alert when an inventory host matches a newly listed CVE.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">Server: Apache/2.4.49 (Debian)</pre>
+        </div>
+
+        <div class="field">
+          <div class="k">CVSS vector</div>
+          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H</code></div>
+        </div>
+
+        <div class="field">
+          <div class="k">Further reading</div>
+          <div class="v">
+            <div><a href="https://nvd.nist.gov/vuln/detail/CVE-2021-41773" target="_blank" rel="noopener">https://nvd.nist.gov/vuln/detail/CVE-2021-41773</a></div>
+          </div>
+        </div>
+
+        <div class="tags">
+<span class="tag">cve</span><span class="tag">version-based</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-FCCDA7AA">
+        <span class="sev-badge" style="background: #d6a400">medium</span>
+        <div class="finding-title">
+          <h3>Dangling CNAME: legacy.acme-corp.example</h3><div class="finding-meta">
+            <span>RS-FCCDA7AA</span>
+            <span>legacy.acme-corp.example</span>
+            <span>Reconnaissance</span>
+<span>tool: http-fingerprint</span>            <span>confidence: medium</span>
+          </div>
+        </div>
+        <div class="cvss">
+          <div class="num" style="color: #d6a400">6.1</div>
+          <div class="lbl">cvss</div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #d6a400;">
+          <div class="k">What this means</div>
+          <div class="v">Schedule this. On its own it is not enough to break in, but it removes a layer of defence attackers rely on chaining.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">The hostname points to a decommissioned Heroku app; the provider returns 'No such app', meaning the name can be claimed.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. An attacker gains information or a foothold that makes the next step easier.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Repeat the original request and confirm the old response no longer occurs.</li><li>Check the change is applied on every instance, including standby hosts.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Look for the request pattern in web or authentication logs around the timestamp in the evidence section.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">dig CNAME legacy.acme-corp.example -> legacy-app.herokuapp.com
+GET http://legacy.acme-corp.example -> 'No such app'</pre>
+        </div>
+
+        <div class="field">
+          <div class="k">CVSS vector</div>
+          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N</code></div>
+        </div>
+
+
+        <div class="tags">
+<span class="tag">takeover</span><span class="tag">dns</span><span class="tag">osint</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-AE071199">
+        <span class="sev-badge" style="background: #d6a400">medium</span>
+        <div class="finding-title">
+          <h3>Device authorisation grant enabled</h3><div class="finding-meta">
+            <span>RS-AE071199</span>
+            <span>OAUTH federation</span>
+            <span>Vulnerability Analysis</span>
+<span>tool: federation-review</span>            <span>confidence: high</span>
+          </div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #d6a400;">
+          <div class="k">What this means</div>
+          <div class="v">Schedule this. On its own it is not enough to break in, but it removes a layer of defence attackers rely on chaining.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">Device grants must be limited to clients that need them. The configuration reviewed does not satisfy it: Device grant is listed in the client's allowed grants.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">The system exposes more than its owners intended. How much that matters depends on what the system holds and who can reach it. An attacker gains information or a foothold that makes the next step easier.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Reproduce the issue using the evidence in this report.</li><li>Apply the vendor's current patch, or the configuration change described above.</li><li>Re-test with the same request and confirm the response has changed.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Repeat the original request and confirm the old response no longer occurs.</li><li>Check the change is applied on every instance, including standby hosts.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Look for the request pattern in web or authentication logs around the timestamp in the evidence section.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">Device grant is listed in the client's allowed grants.</pre>
+        </div>
+
+
+        <div class="field">
+          <div class="k">Further reading</div>
+          <div class="v">
+            <div><a href="RFC 8628 §5.4" target="_blank" rel="noopener">RFC 8628 §5.4</a></div>
+          </div>
+        </div>
+
+        <div class="tags">
+<span class="tag">sso</span><span class="tag">oauth</span><span class="tag">sso-device-grant</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-E6005569">
+        <span class="sev-badge" style="background: #2f7ed8">low</span>
+        <div class="finding-title">
+          <h3>Missing HTTP security headers</h3><div class="finding-meta">
+            <span>RS-E6005569</span>
+            <span>https://www.acme-corp.example</span>
+            <span>Reconnaissance</span>
+<span>tool: http-fingerprint</span>            <span>confidence: high</span>
+          </div>
+        </div>
+        <div class="cvss">
+          <div class="num" style="color: #2f7ed8">3.1</div>
+          <div class="lbl">cvss</div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #2f7ed8;">
+          <div class="k">What this means</div>
+          <div class="v">Low effort, low urgency. Fix it as part of routine hardening.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">HSTS, CSP, X-Frame-Options, X-Content-Type-Options and Referrer-Policy are all absent from the origin response.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">Anything that crosses this link — passwords, session cookies, personal data — can be read or altered by someone on the path. An attacker learns something small about the environment; useful for planning, not for breaking in.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>End TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Re-scan the endpoint with an SSL test and confirm an A grade or better.</li><li>Confirm the certificate chain validates from outside without a browser warning.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Alert when a certificate is within 21 days of expiry, and when a host starts offering a protocol you disabled.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">strict-transport-security: (absent)
+content-security-policy: (absent)
+x-frame-options: (absent)</pre>
+        </div>
+
+        <div class="field">
+          <div class="k">CVSS vector</div>
+          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H</code></div>
+        </div>
+
+
+        <div class="tags">
+<span class="tag">web</span><span class="tag">hardening</span>        </div>
+      </div>
+    </div>
+    <div class="finding">
+      <div class="finding-head" id="RS-2977BD29">
+        <span class="sev-badge" style="background: #6b7785">info</span>
+        <div class="finding-title">
+          <h3>14 subdomains disclosed via certificate transparency</h3><div class="finding-meta">
+            <span>RS-2977BD29</span>
+            <span></span>
+            <span>Reconnaissance</span>
+<span>tool: crt.sh</span>            <span>confidence: high</span>
+          </div>
+        </div>
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid #6b7785;">
+          <div class="k">What this means</div>
+          <div class="v">No action required. Recorded so the next assessment can compare like with like.</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">CT logs expose staging, dev and internal hostnames that are not referenced publicly elsewhere.</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">Anything that crosses this link — passwords, session cookies, personal data — can be read or altered by someone on the path. Nothing is exposed today. This is context for future decisions.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+<li>Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain.</li>          </ol>
+        </div>
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+<li>Re-scan the endpoint with an SSL test and confirm an A grade or better.</li><li>Confirm the certificate chain validates from outside without a browser warning.</li>            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">Alert when a certificate is within 21 days of expiry, and when a host starts offering a protocol you disabled.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">We sent the request in the evidence section directly to the service and read the response. No automated guesswork was involved.</div>
+        </div>
+
+        <div class="field">
+          <div class="k">Evidence — exactly what we sent</div>
+          <pre class="evidence">dev.acme-corp.example
+staging.acme-corp.example
+jenkins.acme-corp.example
+vpn-old.acme-corp.example</pre>
+        </div>
+
+
+
+        <div class="tags">
+<span class="tag">osint</span><span class="tag">attack-surface</span>        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= 05b ATT&CK COVERAGE ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05b</span>
+      <h2>ATT&amp;CK Coverage</h2>
+      <span class="sub">what was tested<br>and what was not</span>
+    </div>
+
+    <p class="lede">ATT&CK coverage 44/100 across 12 applicable tactics: 5 exercised with findings, 2 exercised and held, 5 never tested.</p>
+
+    <div class="heat">
+      <div class="heat-cell band-strong" title="5 finding(s) across 3 technique(s). Exercised by 2 phase(s).">
+        <div class="heat-title">Reconnaissance</div>
+        <div class="heat-bar"><span style="width: 100%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">100</span>
+          <span class="heat-status">tested</span>
+        </div>
+        <div class="heat-techs"><code>T1590</code><code>T1592</code><code>T1593</code></div>
+      </div>
+      <div class="heat-cell band-blind" title="Out of scope for a network assessment: this tactic happens on attacker infrastructure or requires wielding destructive capability.">
+        <div class="heat-title">Resource Development</div>
+        <div class="heat-bar"><span style="width: 0%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">0</span>
+          <span class="heat-status">not-applicable</span>
+        </div>
+      </div>
+      <div class="heat-cell band-strong" title="16 finding(s) across 3 technique(s). Exercised by 2 phase(s).">
+        <div class="heat-title">Initial Access</div>
+        <div class="heat-bar"><span style="width: 100%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">100</span>
+          <span class="heat-status">tested</span>
+        </div>
+        <div class="heat-techs"><code>T1078</code><code>T1133</code><code>T1190</code></div>
+      </div>
+      <div class="heat-cell band-strong" title="4 finding(s) across 1 technique(s). Exercised by 1 phase(s).">
+        <div class="heat-title">Execution</div>
+        <div class="heat-bar"><span style="width: 90%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">90</span>
+          <span class="heat-status">tested</span>
+        </div>
+        <div class="heat-techs"><code>T1059</code></div>
+      </div>
+      <div class="heat-cell band-blind" title="No phase and no finding touched this tactic. Treat the absence of findings here as a gap in the assessment, not a clean result.">
+        <div class="heat-title">Persistence</div>
+        <div class="heat-bar"><span style="width: 0%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">0</span>
+          <span class="heat-status">blind</span>
+        </div>
+      </div>
+      <div class="heat-cell band-blind" title="No phase and no finding touched this tactic. Treat the absence of findings here as a gap in the assessment, not a clean result.">
+        <div class="heat-title">Privilege Escalation</div>
+        <div class="heat-bar"><span style="width: 0%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">0</span>
+          <span class="heat-status">blind</span>
+        </div>
+      </div>
+      <div class="heat-cell band-blind" title="No phase and no finding touched this tactic. Treat the absence of findings here as a gap in the assessment, not a clean result.">
+        <div class="heat-title">Defense Evasion</div>
+        <div class="heat-bar"><span style="width: 0%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">0</span>
+          <span class="heat-status">blind</span>
+        </div>
+      </div>
+      <div class="heat-cell band-strong" title="1 finding(s) across 1 technique(s). Exercised by 1 phase(s).">
+        <div class="heat-title">Credential Access</div>
+        <div class="heat-bar"><span style="width: 75%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">75</span>
+          <span class="heat-status">tested</span>
+        </div>
+        <div class="heat-techs"><code>T1552</code></div>
+      </div>
+      <div class="heat-cell band-strong" title="2 finding(s) across 2 technique(s). Exercised by 2 phase(s).">
+        <div class="heat-title">Discovery</div>
+        <div class="heat-bar"><span style="width: 90%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">90</span>
+          <span class="heat-status">tested</span>
+        </div>
+        <div class="heat-techs"><code>T1018</code><code>T1083</code></div>
+      </div>
+      <div class="heat-cell band-thin" title="1 phase(s) exercised this tactic and it held. Coverage exists, but no finding proves a technique here.">
+        <div class="heat-title">Lateral Movement</div>
+        <div class="heat-bar"><span style="width: 35%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">35</span>
+          <span class="heat-status">partial</span>
+        </div>
+      </div>
+      <div class="heat-cell band-thin" title="1 phase(s) exercised this tactic and it held. Coverage exists, but no finding proves a technique here.">
+        <div class="heat-title">Collection</div>
+        <div class="heat-bar"><span style="width: 35%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">35</span>
+          <span class="heat-status">partial</span>
+        </div>
+      </div>
+      <div class="heat-cell band-blind" title="No phase and no finding touched this tactic. Treat the absence of findings here as a gap in the assessment, not a clean result.">
+        <div class="heat-title">Command and Control</div>
+        <div class="heat-bar"><span style="width: 0%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">0</span>
+          <span class="heat-status">blind</span>
+        </div>
+      </div>
+      <div class="heat-cell band-blind" title="No phase and no finding touched this tactic. Treat the absence of findings here as a gap in the assessment, not a clean result.">
+        <div class="heat-title">Exfiltration</div>
+        <div class="heat-bar"><span style="width: 0%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">0</span>
+          <span class="heat-status">blind</span>
+        </div>
+      </div>
+      <div class="heat-cell band-blind" title="Out of scope for a network assessment: this tactic happens on attacker infrastructure or requires wielding destructive capability.">
+        <div class="heat-title">Impact</div>
+        <div class="heat-bar"><span style="width: 0%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">0</span>
+          <span class="heat-status">not-applicable</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="axis">
+      <span class="axis-item"><i class="sw band-strong"></i> exercised, findings recorded</span>
+      <span class="axis-item"><i class="sw band-moderate"></i> exercised and held</span>
+      <span class="axis-item"><i class="sw band-thin"></i> touched only</span>
+      <span class="axis-item"><i class="sw band-blind"></i> not tested</span>
+      <span class="axis-item"><i class="sw band-na"></i> out of scope</span>
+    </div>
+
+    <div class="gap-note">
+      <strong>How to read this.</strong> 5 tactic(s) were not exercised by this engagement: Persistence, Privilege Escalation, Defense Evasion, Command and Control, Exfiltration. If that coverage matters, say so in the next scope — an untested tactic is an unknown, not a pass.
+    </div>
+  </section>
+
+  <!-- ======================= 05c AUTHORISATION MATRIX ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05c</span>
+      <h2>Authorisation Matrix</h2>
+      <span class="sub">same request<br>every identity</span>
+    </div>
+
+    <p class="lede">the matrix of 5 endpoint(s) against 4 identities produced 2 divergence(s). Each one is a case where a lower-privileged or unauthenticated request received the exact bytes another account was entitled to; the evidence shows the identity pair and the content digest, so the finding can be reproduced without interpretation.</p>
+
+    <table class="grid-table">
+      <thead>
+        <tr>
+          <th>endpoint</th>
+<th>anonymous</th><th>alice.chen</th><th>r.moreau</th><th>svc-admin</th>        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="mono">GET https://portal.acme-corp.example/api/public/status</td>
+          <td class="cell-ok">200</td>
+          <td class="cell-ok">200</td>
+          <td class="cell-ok">200</td>
+          <td class="cell-ok">200</td>
+        </tr>
+        <tr>
+          <td class="mono">GET https://portal.acme-corp.example/api/me</td>
+          <td class="cell-deny">401</td>
+          <td class="cell-ok">200</td>
+          <td class="cell-ok">200</td>
+          <td class="cell-ok">200</td>
+        </tr>
+        <tr>
+          <td class="mono">GET https://portal.acme-corp.example/api/invoices/4112</td>
+          <td class="cell-deny">401</td>
+          <td class="cell-ok">200</td>
+          <td class="cell-ok">200</td>
+          <td class="cell-ok">200</td>
+        </tr>
+        <tr>
+          <td class="mono">GET https://portal.acme-corp.example/api/invoices/4408</td>
+          <td class="cell-deny">401</td>
+          <td class="cell-deny">403</td>
+          <td class="cell-ok">200</td>
+          <td class="cell-ok">200</td>
+        </tr>
+        <tr>
+          <td class="mono">GET https://portal.acme-corp.example/admin/users</td>
+          <td class="cell-deny">401</td>
+          <td class="cell-ok">200</td>
+          <td class="cell-ok">200</td>
+          <td class="cell-ok">200</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="gap-note">
+      <strong>What the matrix proves.</strong> A cell only counts as a finding when a lower
+      identity received byte-identical content to the account that legitimately owns the object.
+      Status codes and page shapes are deliberately not used as evidence, because a public page
+      and a protected one routinely look the same.
+    </div>
+    <ul class="checklist">
+      <li class="failed">
+        <span class="mono">GET https://portal.acme-corp.example/admin/users</span> —
+        Privilege boundary not enforced (vertical escalation) <span class="pill pill-fail">high</span>
+        <span class="why-line">alice.chen vs svc-admin · The policy declared for this endpoint requires admin, yet a user session receives exactly the same payload as svc-admin. The role check is missing or applied only in the interface.</span>
+      </li>
+      <li class="failed">
+        <span class="mono">GET https://portal.acme-corp.example/api/invoices/4112</span> —
+        Object-level authorisation missing (IDOR) <span class="pill pill-fail">high</span>
+        <span class="why-line">r.moreau vs alice.chen · r.moreau asked for the object that belongs to alice.chen (GET https://portal.acme-corp.example/api/invoices/4112) and received byte-identical content to what the owner receives. Ownership is not checked.</span>
+      </li>
+    </ul>
+
+    <div class="gap-note">
+      <strong>Limits of this test.</strong>
+write methods skipped (POST, PUT): re-run with --allow-write if the client has agreed to state-changing tests    </div>
+  </section>
+
+  <!-- ======================= 05d BUSINESS LOGIC ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05d</span>
+      <h2>Business-Logic Testing</h2>
+      <span class="sub">manual checks<br>against intent</span>
+    </div>
+
+    <p class="lede">3 of 24 business-logic checks failed and 2 could not be exercised in this environment. The blocked checks are listed so the client can arrange access and close the gap.</p>
+
+    <div class="coverage-strip">
+      <div class="coverage-stat"><div class="num">24</div>
+        <div class="lbl">checks attempted</div></div>
+      <div class="coverage-stat"><div class="num">3</div>
+        <div class="lbl">failed</div></div>
+      <div class="coverage-stat"><div class="num">13</div>
+        <div class="lbl">held</div></div>
+      <div class="coverage-stat"><div class="num">2</div>
+        <div class="lbl">could not test</div></div>
+    </div>
+
+    <h3 style="margin-top:26px;font-size:14px;">Account Lifecycle & Recovery Logic</h3>
+    <ul class="checklist">
+      <li class="did">
+        Use account A's reset token to reset account B
+        <span class="why-line">behaved correctly — token bound to the requesting account</span>
+      </li>
+      <li class="did">
+        Reuse a reset token after it has been consumed
+        <span class="why-line">behaved correctly — replay returned 410</span>
+      </li>
+      <li class="did">
+        Use a reset token after its stated lifetime
+        <span class="why-line">behaved correctly — expired at 30 minutes as documented</span>
+      </li>
+      <li class="failed">
+        Poison the reset link through the Host or X-Forwarded-Host header
+        <span class="why-line">vulnerable — reset link used Host: attacker.example</span>
+      </li>
+      <li class="did">
+        Change the account email without verifying the new address
+        <span class="why-line">behaved correctly — new address inert until confirmed</span>
+      </li>
+      <li class="did">
+        Invite a user with a role higher than your own
+        <span class="why-line">behaved correctly — role capped at the inviter's own</span>
+      </li>
+    </ul>
+    <h3 style="margin-top:26px;font-size:14px;">Commerce Pricing, Discounts & Cart Integrity</h3>
+    <ul class="checklist">
+      <li class="failed">
+        Submit a negative or zero quantity and check whether the total reverses
+        <span class="why-line">vulnerable — quantity=-1 accepted; order total became -€42.00</span>
+      </li>
+      <li class="did">
+        Change the unit price in the request and see whether the server honours it
+        <span class="why-line">behaved correctly — server recomputed from catalogue</span>
+      </li>
+      <li class="failed">
+        Apply the same coupon more than once and to ineligible items
+        <span class="why-line">vulnerable — WELCOME10 applied on two consecutive orders</span>
+      </li>
+      <li class="blocked">
+        Combine discounts that the interface allows only one at a time
+        <span class="why-line">could not test — no gift-card instrument in the staging tenant</span>
+      </li>
+      <li class="did">
+        Buy more stock than exists by racing the checkout
+        <span class="why-line">behaved correctly — 20 concurrent checkouts, stock stayed at 0</span>
+      </li>
+      <li class="did">
+        Refund more than was paid, or refund twice
+        <span class="why-line">behaved correctly — second refund rejected with 409</span>
+      </li>
+    </ul>
+    <h3 style="margin-top:26px;font-size:14px;">Financial Limits, Rate Limits & Abuse Resistance</h3>
+    <ul class="checklist">
+      <li class="na">
+        Exceed a per-user limit by sending concurrent requests
+        <span class="why-line">not applicable — no money movement in the staging environment</span>
+      </li>
+      <li class="na">
+        Raise your own limit through a request parameter
+        <span class="why-line">not applicable — no money movement in the staging environment</span>
+      </li>
+      <li class="na">
+        Send a negative amount to reverse the direction of a transfer
+        <span class="why-line">not applicable — no money movement in the staging environment</span>
+      </li>
+      <li class="na">
+        Move funds between currencies at the wrong rate
+        <span class="why-line">not applicable — no money movement in the staging environment</span>
+      </li>
+      <li class="na">
+        Turn a timeout into a double spend
+        <span class="why-line">not applicable — no money movement in the staging environment</span>
+      </li>
+      <li class="na">
+        Reset the free tier by rotating identifiers
+        <span class="why-line">not applicable — single-tenant deployment, no free tier</span>
+      </li>
+    </ul>
+    <h3 style="margin-top:26px;font-size:14px;">Multi-Tenant Isolation & Workflow State</h3>
+    <ul class="checklist">
+      <li class="did">
+        Read another tenant's object by changing only its identifier
+        <span class="why-line">behaved correctly — cross-tenant id returned 404</span>
+      </li>
+      <li class="did">
+        Supply another tenant's identifier in a header, path or JWT claim
+        <span class="why-line">behaved correctly — tenant derived from session only</span>
+      </li>
+      <li class="blocked">
+        Run an export or report that includes another tenant's rows
+        <span class="why-line">could not test — export queue disabled in staging</span>
+      </li>
+      <li class="did">
+        Point a webhook at yourself and replay a signed delivery
+        <span class="why-line">behaved correctly — duplicate delivery ignored, signature verified</span>
+      </li>
+      <li class="did">
+        Read another tenant's background-job result
+        <span class="why-line">behaved correctly — job scoped to the polling tenant</span>
+      </li>
+      <li class="did">
+        Skip a required workflow step (approval, KYC, payment)
+        <span class="why-line">behaved correctly — out-of-order transition rejected</span>
+      </li>
+    </ul>
+
+    <div class="gap-note">
+      <strong>What was not tested, and why.</strong> The checks marked with a dash could not be
+      exercised in this environment. They are listed deliberately: a report that silently omits
+      them would overstate the coverage of the engagement.
+    </div>
+  </section>
+
+  <!-- ======================= 05e FEDERATION REVIEW ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05e</span>
+      <h2>Federation Review</h2>
+      <span class="sub">SAML · OAuth 2.0<br>OpenID Connect</span>
+    </div>
+
+    <p class="lede">The federation configuration was reviewed against 14 protocol requirements across SAML, OAuth and OIDC handling. 6 requirement(s) are not met in OAuth 2.0 and OpenID Connect and SAML 2.0 and SSO edge; 5 need an active check and are marked as such rather than assumed. Each finding names the norm it violates so the fix is unambiguous.</p>
+
+    <table class="grid-table">
+      <thead>
+        <tr><th>control</th><th>protocol</th><th>result</th><th>what was observed</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>SAML response signature does not cover the assertion<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">SAML 2.0 Core §5.4.2; OWASP SAML Security Cheat Sheet</span></td>
+          <td class="mono">saml</td>
+          <td><span class="pill pill-fail">fails</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">The Response is signed, but 1 of 1 Assertion element(s) carry no <ds:Signature>. NameID observed: alice.chen@acme-corp.example</td>
+        </tr>
+        <tr>
+          <td>Audience restriction declared<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">SAML 2.0 Profiles §4.1.4.2</span></td>
+          <td class="mono">saml</td>
+          <td><span class="pill pill-pass">pass</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">Audience in the assertion: urn:acme:portal. Confirm the SP compares this value and rejects mismatches.</td>
+        </tr>
+        <tr>
+          <td>Assertion is bound to a single recipient<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">SAML 2.0 Profiles §4.1.4.3</span></td>
+          <td class="mono">saml</td>
+          <td><span class="pill pill-pass">pass</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">Destination=(absent); Recipient=https://portal.acme-corp.example/saml/acs</td>
+        </tr>
+        <tr>
+          <td>Assertion carries replay protections<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">SAML 2.0 Profiles §4.1.4.5; OWASP ASVS 3.5.4</span></td>
+          <td class="mono">saml</td>
+          <td><span class="pill pill-pass">pass</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">NotOnOrAfter=2026-01-12T10:05:00Z; InResponseTo=_f1c2a9; OneTimeUse=no</td>
+        </tr>
+        <tr>
+          <td>Redirect URI is fully qualified<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">RFC 6749 §3.1.2.3</span></td>
+          <td class="mono">oauth</td>
+          <td><span class="pill pill-unknown">verify</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">redirect_uri=https://portal.acme-corp.example/callback looks well formed; exact-match enforcement was not observable passively — confirm with an active probe using a modified path and host.</td>
+        </tr>
+        <tr>
+          <td>Public client without PKCE<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">RFC 7636; OAuth 2.0 Security BCP §2.1</span></td>
+          <td class="mono">oauth</td>
+          <td><span class="pill pill-fail">fails</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">response_type=code with no code_challenge in the request.</td>
+        </tr>
+        <tr>
+          <td>State parameter present<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">RFC 6749 §10.12</span></td>
+          <td class="mono">oauth</td>
+          <td><span class="pill pill-unknown">verify</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">state=k29fj3… observed in the request; its uniqueness and server-side binding need an active replay check.</td>
+        </tr>
+        <tr>
+          <td>OIDC nonce present<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">OpenID Connect Core §3.1.2.1</span></td>
+          <td class="mono">oidc</td>
+          <td><span class="pill pill-unknown">verify</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">nonce=7d1c8ab4e2… present; the ID token must be checked for the same value.</td>
+        </tr>
+        <tr>
+          <td>IdP signing certificate exposed in metadata<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">SAML 2.0 Metadata §2.4.1</span></td>
+          <td class="mono">sso</td>
+          <td><span class="pill pill-unknown">verify</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">1 certificate(s) published for https://idp.acme-corp.example/metadata. Certificate roll-over is the operative risk: confirm the SP pins a specific key and treats an unknown signer as fatal.</td>
+        </tr>
+        <tr>
+          <td>IdP metadata does not require signed assertions<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">SAML 2.0 Metadata §2.4.4</span></td>
+          <td class="mono">sso</td>
+          <td><span class="pill pill-fail">fails</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">WantAssertionsSigned was absent or false in the supplied metadata.</td>
+        </tr>
+        <tr>
+          <td>Client secret present in a supplied configuration<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">OWASP ASVS 2.10.3</span></td>
+          <td class="mono">sso</td>
+          <td><span class="pill pill-fail">fails</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">The client registration JSON contains a client_secret value.</td>
+        </tr>
+        <tr>
+          <td>PKCE not required for the registered client<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">OAuth 2.0 Security BCP §2.1.1</span></td>
+          <td class="mono">oidc</td>
+          <td><span class="pill pill-fail">fails</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">The client registration disables PKCE.</td>
+        </tr>
+        <tr>
+          <td>Device authorisation grant enabled<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">RFC 8628 §5.4</span></td>
+          <td class="mono">oauth</td>
+          <td><span class="pill pill-fail">fails</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">Device grant is listed in the client's allowed grants.</td>
+        </tr>
+        <tr>
+          <td>Trusted domains enumerated for takeover review<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">OWASP SAML Security Cheat Sheet — domain ownership</span></td>
+          <td class="mono">sso</td>
+          <td><span class="pill pill-unknown">verify</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">Domains referenced by the provided metadata: idp.acme-corp.example. Verify MX/NS delegation and that no trusted domain resolves to a claimable cloud resource; that check needs DNS lookups, so it is left explicit rather than assumed.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="gap-note">
+      <strong>How to read the verdicts.</strong> <em>Pass</em> means the artefact satisfied the
+      requirement. <em>Fails</em> means it did not, and the finding above carries the impact and
+      the fix. <em>Verify</em> means the check cannot be settled from configuration alone — it is
+      listed rather than assumed, so nobody mistakes absence of evidence for a clean result.
+    </div>
+  </section>
+
+  <!-- ======================= 05f TOKENS & WEB PROBES ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05f</span>
+      <h2>Session &amp; Token Review</h2>
+      <span class="sub">what a token proves<br>and what it allows</span>
+    </div>
+
+    <p class="lede">5 token defect(s) were proven; the most serious is “Token signed with a guessable secret” (critical). The signing secret was recovered offline. 3 control(s) require a live replay and are listed rather than assumed.</p>
+
+    <div class="coverage-strip">
+      <div class="coverage-stat"><div class="num">HS256</div>
+        <div class="lbl">signing algorithm</div></div>
+      <div class="coverage-stat"><div class="num">6</div>
+        <div class="lbl">claims</div></div>
+      <div class="coverage-stat"><div class="num">yes</div>
+        <div class="lbl">secret recovered</div></div>
+    </div>
+
+    <table class="grid-table">
+      <thead><tr><th>control</th><th>result</th><th>what was observed</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Symmetric signing algorithm in use</td>
+          <td><span class="pill pill-unknown">verify</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">alg=HS256. Verify the verifier pins the algorithm and never accepts a public key as an HMAC secret (the RS256→HS256 confusion).</td>
+        </tr>
+        <tr>
+          <td>Token signed with a guessable secret</td>
+          <td><span class="pill pill-fail">fails</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">Recovered from the supplied dictionary: 'acme-portal-2024' (16 chars). Re-signing the token with it reproduces a valid signature, and an arbitrary claim set validates identically.</td>
+        </tr>
+        <tr>
+          <td>Access token lives longer than a day</td>
+          <td><span class="pill pill-fail">fails</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">exp is 7 day(s) in the future.</td>
+        </tr>
+        <tr>
+          <td>No revocation handle in the token</td>
+          <td><span class="pill pill-fail">fails</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">Neither jti nor sid is present in the claims.</td>
+        </tr>
+        <tr>
+          <td>Token has no audience claim</td>
+          <td><span class="pill pill-fail">fails</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">No aud claim present.</td>
+        </tr>
+        <tr>
+          <td>Token lacks issued-at / not-before claims</td>
+          <td><span class="pill pill-unknown">verify</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">Present claims: email, exp, iat, role, sub, tenant</td>
+        </tr>
+        <tr>
+          <td>Authorisation claims read from the token</td>
+          <td><span class="pill pill-unknown">verify</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">Carries role, tenant, sub. If the server trusts these without a fresh lookup, a forged or replayed token escalates silently — test it with `hornet authz` using two tokens.</td>
+        </tr>
+        <tr>
+          <td>Personal data readable in the token</td>
+          <td><span class="pill pill-fail">fails</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">Claims include: email</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="gap-note">
+      <strong>Demonstrated consequence.</strong> With the recovered secret the tool re-signed the
+      token with a modified
+<code>role</code>: <code>user</code>
+      → <code>admin</code>. The forged token validates under the same
+      secret, which is what turns "weak secret" from an opinion into a finding.
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05g</span>
+      <h2>Active Web Probes</h2>
+      <span class="sub">differential proof<br>not signature matching</span>
+    </div>
+
+    <p class="lede">1 web injection point(s) were confirmed by differential proof across 5 parameter test(s); 0 remain suspected and need manual confirmation.</p>
+
+    <div class="coverage-strip">
+      <div class="coverage-stat"><div class="num">1</div>
+        <div class="lbl">confirmed</div></div>
+      <div class="coverage-stat"><div class="num">0</div>
+        <div class="lbl">suspected</div></div>
+      <div class="coverage-stat"><div class="num">3</div>
+        <div class="lbl">rejected payloads</div></div>
+      <div class="coverage-stat"><div class="num">1</div>
+        <div class="lbl">not tested</div></div>
+    </div>
+
+    <table class="grid-table">
+      <thead><tr><th>probe</th><th>result</th><th>target</th><th>detail</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>sqli</td>
+          <td><span class="pill pill-fail">confirmed</span></td>
+          <td class="mono" style="font-size:10px;">https://shop.acme.example/product?category=books</td>
+          <td style="color:var(--ink-dim);font-size:11px;">category (single-quote string): true/false payloads diverge reproducibly</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="gap-note">
+      <strong>Why these counts look like this.</strong> A probe is only marked
+      <em>confirmed</em> when a control request and a payload request differ reproducibly, and
+      the difference survives a re-request. A 500 error alone is <em>suspected</em>, and a
+      reflected payload that the application encodes is <em>rejected</em> — reported as a clean
+      result rather than inflated into a finding.
+    </div>
+  </section>
+
+  <!-- ======================= 05h DELIVERY TREND ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05h</span>
+      <h2>Delivery Trend</h2>
+      <span class="sub">since the last run<br>on 2026-12-12</span>
+    </div>
+
+    <p class="lede">Compared with the run on 2026-12-12, 1 finding is no longer reproducible; 1 finding dropped in severity.</p>
+
+    <div class="coverage-strip">
+      <div class="coverage-stat"><div class="num">36</div>
+        <div class="lbl">risk score, previous</div></div>
+      <div class="coverage-stat"><div class="num">25</div>
+        <div class="lbl">risk score, now</div></div>
+      <div class="coverage-stat"><div class="num">improving</div>
+        <div class="lbl">direction</div></div>
+    </div>
+
+    <table class="grid-table">
+      <thead><tr><th>change</th><th>before</th><th>after</th><th>finding</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="pill pill-pass">less severe</span></td>
+          <td class="mono">medium</td>
+          <td class="mono">low</td>
+          <td>Missing HTTP security headers<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">https://www.acme-corp.example</span></td>
+        </tr>
+        <tr>
+          <td><span class="pill pill-pass">not reproducible</span></td>
+          <td class="mono">critical</td>
+          <td class="mono">—</td>
+          <td>Exposed Redis instance on 6379<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">203.0.113.10:6379</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="gap-note">
+      <strong>How to read "no longer present".</strong> A finding that disappears from a run has
+      either been fixed or become unreachable. Those are different outcomes, and the retest
+      section separates them: a connection refused or a DNS failure is never counted as a fix.
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05i</span>
+      <h2>Reachability Proof</h2>
+      <span class="sub">labelled canaries<br>observed at the listener</span>
+    </div>
+
+    <p class="lede">1 finding(s) were proven reachable; 1 canary(s) did not fire and are recorded as unproven rather than assumed.</p>
+
+    <table class="grid-table">
+      <thead><tr><th>state</th><th>kind</th><th>evidence</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="pill pill-fail">proven</span></td>
+          <td class="mono">ssrf</td>
+          <td style="color:var(--ink-dim);font-size:11px;">A GET request carrying label hornet-ssrf-9c41f0d2a7be arrived from 203.0.113.10 4s after the canary was issued (path /canary/ssrf/hornet-ssrf-9c41f0d2a7be). This is an observed fetch, not a reflection.</td>
+        </tr>
+        <tr>
+          <td><span class="pill pill-unknown">inconclusive</span></td>
+          <td class="mono">xxe</td>
+          <td style="color:var(--ink-dim);font-size:11px;">No labelled request arrived within 300s. The parser may resolve entities without fetching, or egress from that segment may be blocked.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="gap-note">
+      <strong>What "proven" means here.</strong> A finding is only marked proven when a request
+      carrying its unique label arrived at the operator's listener inside the window. A payload
+      echoed back in a response body is recorded as context and never as proof.
+    </div>
+  </section>
+
+  <!-- ======================= 06 REMEDIATION ROADMAP ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">06</span>
+      <h2>Remediation Roadmap</h2>
+      <span class="sub">prioritised by<br>risk &amp; effort</span>
+    </div>
+    <table class="matrix">
+      <thead>
+        <tr>
+          <th style="width:40px">#</th>
+          <th style="width:70px">Severity</th>
+          <th>What to fix</th>
+          <th style="width:150px">Where</th>
+          <th style="width:120px">Effort</th>
+          <th style="width:170px">Likely owner</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="id">1</td>
+          <td><span class="sev-badge sm" style="background: #b3123f">critical</span></td>
+          <td>Unauthenticated Redis exposed to the internet<div class="hint">Start with: Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`</div></td>
+          <td class="id">203.0.113.24:6379</td>
+          <td>One sprint</td>
+          <td>Infrastructure / platform</td>
+        </tr>
+        <tr>
+          <td class="id">2</td>
+          <td><span class="sev-badge sm" style="background: #b3123f">critical</span></td>
+          <td>Negative quantity accepted, reversing the order total<div class="hint">Start with: Validate quantity as an integer within 1..stock_limit before any arithmetic</div></td>
+          <td class="id">Commerce Pricing, Discounts & Cart Integrity — Submit a negative or zero quantity and check whether the total reverses</td>
+          <td>One sprint</td>
+          <td>Security team</td>
+        </tr>
+        <tr>
+          <td class="id">3</td>
+          <td><span class="sev-badge sm" style="background: #b3123f">critical</span></td>
+          <td>SAML response signature does not cover the assertion<div class="hint">Start with: Reproduce the issue using the evidence in this report.</div></td>
+          <td class="id">SAML federation</td>
+          <td>One sprint</td>
+          <td>Security team</td>
+        </tr>
+        <tr>
+          <td class="id">4</td>
+          <td><span class="sev-badge sm" style="background: #e8590c">high</span></td>
+          <td>CORS reflects arbitrary origins with credentials<div class="hint">Start with: Replace origin reflection with a strict allowlist and never combine wildcards with credentials.</div></td>
+          <td class="id">https://api.acme-corp.example/v2/profile</td>
+          <td>Under an hour</td>
+          <td>Infrastructure / platform</td>
+        </tr>
+        <tr>
+          <td class="id">5</td>
+          <td><span class="sev-badge sm" style="background: #e8590c">high</span></td>
+          <td>Password reset link built from an attacker-controlled host header<div class="hint">Start with: Build absolute URLs from a configured base URL</div></td>
+          <td class="id">Account Lifecycle & Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header</td>
+          <td>Under an hour</td>
+          <td>Infrastructure / platform</td>
+        </tr>
+        <tr>
+          <td class="id">6</td>
+          <td><span class="sev-badge sm" style="background: #e8590c">high</span></td>
+          <td>SQL injection in product category filter<div class="hint">Start with: Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors</div></td>
+          <td class="id">https://www.acme-corp.example/shop?cat=12</td>
+          <td>One sprint</td>
+          <td>Application engineering</td>
+        </tr>
+        <tr>
+          <td class="id">7</td>
+          <td><span class="sev-badge sm" style="background: #e8590c">high</span></td>
+          <td>Privilege boundary not enforced (vertical escalation)<div class="hint">Start with: Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button.</div></td>
+          <td class="id">GET https://portal.acme-corp.example/admin/users</td>
+          <td>One sprint</td>
+          <td>Application engineering</td>
+        </tr>
+        <tr>
+          <td class="id">8</td>
+          <td><span class="sev-badge sm" style="background: #e8590c">high</span></td>
+          <td>Object-level authorisation missing (IDOR)<div class="hint">Start with: Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button.</div></td>
+          <td class="id">GET https://portal.acme-corp.example/api/invoices/4112</td>
+          <td>One sprint</td>
+          <td>Application engineering</td>
+        </tr>
+        <tr>
+          <td class="id">9</td>
+          <td><span class="sev-badge sm" style="background: #e8590c">high</span></td>
+          <td>Single-use coupon reusable or replayable<div class="hint">Start with: Mark redemption atomically in the same transaction that creates the order (UPDATE ...</div></td>
+          <td class="id">Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items</td>
+          <td>One sprint</td>
+          <td>Security team</td>
+        </tr>
+        <tr>
+          <td class="id">10</td>
+          <td><span class="sev-badge sm" style="background: #e8590c">high</span></td>
+          <td>SQL injection in parameter 'category'<div class="hint">Start with: Use parameterised queries for every value; never concatenate input into SQL.</div></td>
+          <td class="id">https://shop.acme.example/product?category=books</td>
+          <td>One sprint</td>
+          <td>Application engineering</td>
+        </tr>
+        <tr>
+          <td class="id">11</td>
+          <td><span class="sev-badge sm" style="background: #e8590c">high</span></td>
+          <td>Public client without PKCE<div class="hint">Start with: Reproduce the issue using the evidence in this report.</div></td>
+          <td class="id">OAUTH federation</td>
+          <td>One sprint</td>
+          <td>Application engineering</td>
+        </tr>
+        <tr>
+          <td class="id">12</td>
+          <td><span class="sev-badge sm" style="background: #e8590c">high</span></td>
+          <td>IdP metadata does not require signed assertions<div class="hint">Start with: Reproduce the issue using the evidence in this report.</div></td>
+          <td class="id">SSO federation</td>
+          <td>One sprint</td>
+          <td>Security team</td>
+        </tr>
+        <tr>
+          <td class="id">13</td>
+          <td><span class="sev-badge sm" style="background: #e8590c">high</span></td>
+          <td>Client secret present in a supplied configuration<div class="hint">Start with: Suppress version banners and detailed error pages in production.</div></td>
+          <td class="id">SSO federation</td>
+          <td>One sprint</td>
+          <td>Security team</td>
+        </tr>
+        <tr>
+          <td class="id">14</td>
+          <td><span class="sev-badge sm" style="background: #e8590c">high</span></td>
+          <td>PKCE not required for the registered client<div class="hint">Start with: Reproduce the issue using the evidence in this report.</div></td>
+          <td class="id">OIDC federation</td>
+          <td>One sprint</td>
+          <td>Security team</td>
+        </tr>
+        <tr>
+          <td class="id">15</td>
+          <td><span class="sev-badge sm" style="background: #d6a400">medium</span></td>
+          <td>CVE-2021-41773: Apache path traversal (version match)<div class="hint">Start with: Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.</div></td>
+          <td class="id">203.0.113.10:8080</td>
+          <td>Under an hour</td>
+          <td>IT operations / patch management</td>
+        </tr>
+        <tr>
+          <td class="id">16</td>
+          <td><span class="sev-badge sm" style="background: #d6a400">medium</span></td>
+          <td>Dangling CNAME: legacy.acme-corp.example<div class="hint">Start with: Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline.</div></td>
+          <td class="id">legacy.acme-corp.example</td>
+          <td>Next maintenance window</td>
+          <td>Infrastructure / platform</td>
+        </tr>
+        <tr>
+          <td class="id">17</td>
+          <td><span class="sev-badge sm" style="background: #d6a400">medium</span></td>
+          <td>Device authorisation grant enabled<div class="hint">Start with: Reproduce the issue using the evidence in this report.</div></td>
+          <td class="id">OAUTH federation</td>
+          <td>Next maintenance window</td>
+          <td>Application engineering</td>
+        </tr>
+        <tr>
+          <td class="id">18</td>
+          <td><span class="sev-badge sm" style="background: #2f7ed8">low</span></td>
+          <td>Missing HTTP security headers<div class="hint">Start with: End TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge.</div></td>
+          <td class="id">https://www.acme-corp.example</td>
+          <td>Under an hour</td>
+          <td>Infrastructure / platform</td>
+        </tr>
+        <tr>
+          <td class="id">19</td>
+          <td><span class="sev-badge sm" style="background: #6b7785">info</span></td>
+          <td>14 subdomains disclosed via certificate transparency<div class="hint">Start with: Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain.</div></td>
+          <td class="id">—</td>
+          <td>Next maintenance window</td>
+          <td>Infrastructure / platform</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="prose" style="margin-top: 26px;"><h5>Within 24 hours</h5>
+<ul>
+<li><strong>Unauthenticated Redis exposed to the internet</strong> (203.0.113.24:6379) — Bind Redis to 127.0.0.1 or a private interface, set a strong <code>requirepass</code>, disable <code>CONFIG</code>/<code>MODULE</code>, and block 6379 at the edge.</li>
+<li><strong>Negative quantity accepted, reversing the order total</strong> (Commerce Pricing, Discounts &amp; Cart Integrity — Submit a negative or zero quantity and check whether the total reverses) — Validate quantity as an integer within 1..stock_limit before any arithmetic, and store money as integer minor units so a sign error cannot silently invert a total.</li>
+<li><strong>SAML response signature does not cover the assertion</strong> (SAML federation) —</li>
+</ul>
+<h5>Within 7 days</h5>
+<ul>
+<li><strong>SQL injection in product category filter</strong> (https://www.acme-corp.example/shop?cat=12) — Replace string concatenation with parameterised statements in <code>CatalogController::filter()</code>, disable verbose SQL errors, and add a regression test with a malicious <code>cat</code> value.</li>
+<li><strong>CORS reflects arbitrary origins with credentials</strong> (https://api.acme-corp.example/v2/profile) — Replace origin reflection with a strict allowlist and never combine wildcards with credentials.</li>
+<li><strong>Privilege boundary not enforced (vertical escalation)</strong> (GET https://portal.acme-corp.example/admin/users) — Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.</li>
+<li><strong>Object-level authorisation missing (IDOR)</strong> (GET https://portal.acme-corp.example/api/invoices/4112) — Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.</li>
+<li><strong>Password reset link built from an attacker-controlled host header</strong> (Account Lifecycle &amp; Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header) — Build absolute URLs from a configured base URL; otherwise validate Host against an allow-list and disable X-Forwarded-Host trust at the edge.</li>
+<li><strong>Single-use coupon reusable or replayable</strong> (Commerce Pricing, Discounts &amp; Cart Integrity — Apply the same coupon more than once and to ineligible items) — Mark redemption atomically in the same transaction that creates the order (UPDATE ... WHERE redeemed_at IS NULL), never with a read-then-write pair.</li>
+<li><strong>SQL injection in parameter 'category'</strong> (https://shop.acme.example/product?category=books) — Use parameterised queries for every value; never concatenate input into SQL. Add a least-privilege database account, and keep database errors out of responses.</li>
+<li><strong>Public client without PKCE</strong> (OAUTH federation) —</li>
+</ul>
+<h5>Within 30 days</h5>
+<ul>
+<li><strong>CVE-2021-41773: Apache path traversal (version match)</strong> (203.0.113.10:8080) — Upgrade httpd to 2.4.51 or later; verify with <code>httpd -v</code> and retest.</li>
+<li><strong>Dangling CNAME: legacy.acme-corp.example</strong> (legacy.acme-corp.example) — Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline.</li>
+<li><strong>Device authorisation grant enabled</strong> (OAUTH federation) —</li>
+</ul>
+<h5>Within 90 days</h5>
+<ul>
+<li><strong>Missing HTTP security headers</strong> (https://www.acme-corp.example) — Terminate TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge.</li>
+<li><strong>14 subdomains disclosed via certificate transparency</strong> () — Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain.</li>
+</ul></div>
+  </section>
+
+  <!-- ======================= 07 DETECTION ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">07</span>
+      <h2>Detection &amp; Blue Team Guidance</h2>
+      <span class="sub">purple-team<br>handover</span>
+    </div>
+    <div class="prose"><h5>Detection opportunities for the blue team</h5>
+<table><thead><tr><th>Activity</th><th>Telemetry source</th><th>Suggested detection</th></tr></thead><tbody><tr><td>Port/service scanning</td><td>Firewall, NetFlow</td><td>One source touching &gt;20 distinct ports within 60s</td></tr><tr><td>Content discovery</td><td>Web server logs</td><td>&gt;100 404s from one source in 5 min</td></tr><tr><td>Injection attempts</td><td>WAF, app logs</td><td>SQL/XSS metacharacter patterns in query strings</td></tr><tr><td>Credential attempts</td><td>auth.log / 4625</td><td>&gt;5 failures across multiple accounts from one source</td></tr><tr><td>Vulnerability scanning</td><td>IDS signatures</td><td>Nuclei/Nikto user-agents and template probe paths</td></tr><tr><td>Tor egress</td><td>Proxy/DNS logs</td><td>Connections to known Tor exit-node lists</td></tr><tr><td>Injection to data access</td><td>T1190</td><td>WAF matches on quote/union/sleep patterns, DB error pages in logs, unusual outbound traffic from the app server.</td></tr><tr><td>Cross-origin data theft</td><td>T1185, T1539</td><td>Requests with unexpected Origin headers, ACAO reflecting arbitrary origins.</td></tr><tr><td>Subdomain takeover</td><td>T1584</td><td>DNS records pointing at unclaimed provider names; monitoring of CNAME targets.</td></tr><tr><td>Internet-exposed management service</td><td>T1133, T1021</td><td>New inbound sessions to 6379/27017/9200/2375 from external ranges; process trees spawning shells from DB services.</td></tr></tbody></table>
+<p>Because version-based CVEs were identified, ensure vulnerability management continuously reconciles installed versions against the CVE feed rather than relying on periodic scans.</p>
+<p><strong>Purple-team check</strong>: replay each row above in the test window and confirm an alert fires. Rows with no alert are the gaps to close first.</p></div>
+  </section>
+
+  <!-- ======================= 07b DEPTH OF ACCESS ======================= -->
+
+  <!-- ======================= 07c RETEST ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">07c</span>
+      <h2>Retest Results</h2>
+      <span class="sub">what changed<br>since the assessment</span>
+    </div>
+    <p class="lede">4 of 7 findings on acme-corp.example are fixed; 2 still reproduce and 1 could not be tested.</p>
+    <table class="matrix">
+      <thead>
+        <tr><th style="width:110px">Finding</th><th style="width:110px">Before</th>
+        <th style="width:110px">Now</th><th style="width:150px">Outcome</th><th>Evidence</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="id">RS-E6005569</td>
+          <td>vulnerable</td>
+          <td>clean</td>
+          <td>
+<span class="pill ok">fixed</span>
+          </td>
+          <td>content-security-policy now present (HTTP 200)</td>
+        </tr>
+        <tr>
+          <td class="id">RS-130AA963</td>
+          <td>vulnerable</td>
+          <td>clean</td>
+          <td>
+<span class="pill ok">fixed</span>
+          </td>
+          <td>httpd reports 2.4.62; traversal path returns 404</td>
+        </tr>
+        <tr>
+          <td class="id">RS-C7E832D1</td>
+          <td>vulnerable</td>
+          <td>clean</td>
+          <td>
+<span class="pill ok">fixed</span>
+          </td>
+          <td>origin https://rs-retest.invalid → allow-origin absent</td>
+        </tr>
+        <tr>
+          <td class="id">RS-2977BD29</td>
+          <td>vulnerable</td>
+          <td>clean</td>
+          <td>
+<span class="pill ok">fixed</span>
+          </td>
+          <td>certificate transparency subdomains removed from DNS</td>
+        </tr>
+        <tr>
+          <td class="id">RS-C39EE461</td>
+          <td>vulnerable</td>
+          <td>vulnerable</td>
+          <td>
+<span class="pill failed">still vulnerable</span>
+          </td>
+          <td>tcp/6379 still accepts connections</td>
+        </tr>
+        <tr>
+          <td class="id">RS-72B86920</td>
+          <td>vulnerable</td>
+          <td>vulnerable</td>
+          <td>
+<span class="pill failed">still vulnerable</span>
+          </td>
+          <td>boolean pair still changes the body</td>
+        </tr>
+        <tr>
+          <td class="id">RS-FCCDA7AA</td>
+          <td>—</td>
+          <td>—</td>
+          <td>
+<span class="pill skipped">not testable</span>          </td>
+          <td>host did not resolve at retest time</td>
+        </tr>
+      </tbody>
+    </table>
+    <p style="margin-top:14px;font-size:13px;color:var(--ink-dim);">
+      Checks are read-only and repeatable: the same command produced the "before" and "now"
+      column. Anything listed as <em>not testable</em> was not reachable at retest time and is
+      reported as unknown rather than fixed.
+    </p>
+  </section>
+
+  <!-- ======================= 08 APPENDIX ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">08</span>
+      <h2>Appendix</h2>
+      <span class="sub">host inventory<br>command log</span>
+    </div>
+
+    <h3 style="font-size: 15px; margin-bottom: 12px;">Host Inventory</h3>
+    <table class="matrix" style="margin-bottom: 34px;">
+      <thead><tr><th>Address</th><th>Hostname</th><th>Open Services</th><th>Technologies</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="id">203.0.113.10</td>
+          <td class="id">www.acme-corp.example</td>
+          <td><span class="tag" style="margin: 2px;">443/tcp https (nginx 1.24.0)</span><span class="tag" style="margin: 2px;">80/tcp http (nginx 1.24.0)</span><span class="tag" style="margin: 2px;">22/tcp ssh (OpenSSH 8.2p1)</span></td>
+          <td>nginx, react, cloudflare, php</td>
+        </tr>
+        <tr>
+          <td class="id">203.0.113.24</td>
+          <td class="id">cache.acme-corp.example</td>
+          <td><span class="tag" style="margin: 2px;">6379/tcp redis (Redis 6.2.6)</span></td>
+          <td>redis</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3 style="font-size: 15px; margin-bottom: 12px;">Command Log</h3>
+    <details class="evidence-item">
+      <summary>
+        <span class="pill pending">scanning</span>
+        <code>nmap -Pn -sV -p 22,80,443,6379 203.0.113.0/24</code>
+      </summary>
+      <div class="inner">
+<p style="margin: 0 0 10px; font-size: 12.5px;">Service discovery on the in-scope range</p>      </div>
+    </details>
+    <details class="evidence-item">
+      <summary>
+        <span class="pill pending">gaining access</span>
+        <code>curl 'https://www.acme-corp.example/shop?cat=12%27'</code>
+      </summary>
+      <div class="inner">
+<p style="margin: 0 0 10px; font-size: 12.5px;">SQL injection validation (error based)</p>      </div>
+    </details>
+    <details class="evidence-item">
+      <summary>
+        <span class="pill pending">vulnerability analysis</span>
+        <code>nuclei -u https://www.acme-corp.example -severity high,critical</code>
+      </summary>
+      <div class="inner">
+<p style="margin: 0 0 10px; font-size: 12.5px;">Template scan</p>      </div>
+    </details>
+    <details class="evidence-item">
+      <summary>
+        <span class="pill pending">reconnaissance</span>
+        <code>dig +short A acme-corp.example</code>
+      </summary>
+      <div class="inner">
+<p style="margin: 0 0 10px; font-size: 12.5px;">Resolve the primary target</p>      </div>
+    </details>
+    <details class="evidence-item">
+      <summary>
+        <span class="pill pending">reconnaissance</span>
+        <code>curl -sI https://www.acme-corp.example</code>
+      </summary>
+      <div class="inner">
+<p style="margin: 0 0 10px; font-size: 12.5px;">HTTP fingerprint</p>      </div>
+    </details>
+    <details class="evidence-item">
+      <summary>
+        <span class="pill pending">enumeration</span>
+        <code>gobuster dir -u https://www.acme-corp.example -w common.txt</code>
+      </summary>
+      <div class="inner">
+<p style="margin: 0 0 10px; font-size: 12.5px;">Content discovery</p>      </div>
+    </details>
+    <details class="evidence-item">
+      <summary>
+        <span class="pill pending">reporting</span>
+        <code>hornet report build</code>
+      </summary>
+      <div class="inner">
+<p style="margin: 0 0 10px; font-size: 12.5px;">Assemble the deliverable</p>      </div>
+    </details>
+
+    <div style="margin-top: 34px; padding: 22px; border: 1px solid var(--line);
+                border-radius: 8px; background: var(--panel);">
+      <div class="k" style="font-family: var(--mono); font-size: 10px; letter-spacing: .16em;
+           text-transform: uppercase; color: var(--ink-faint); margin-bottom: 10px;">
+        Handling &amp; Distribution
+      </div>
+      <p style="margin: 0; font-size: 13.5px;">
+        This report contains sensitive security information and is classified
+        <strong>CONFIDENTIAL</strong>. It was produced under an authorised
+        engagement (reference: PO-2026-0142 / Acme Corp, signed 2026-01-08). Distribute only
+        to named recipients. Retain per your contractual data-retention window, then destroy
+        securely. Findings were validated with non-destructive techniques; no production data was
+        exfiltrated.
+      </p>
+      <p style="margin: 12px 0 0; font-size: 12.5px; color: var(--ink-faint);">
+        Analysis source: offline-analyst+skills-pack · Framework: Hornet 2.0 · Report ID:
+        RS-BFDEF4F72918
+      </p>
+    </div>
+  </section>
+
+  <footer>
+    <div>Hornet Security · CONFIDENTIAL</div>
+    <div>acme-corp.example · 2026-12-12 09:59 UTC</div>
+  </footer>
+</div>
+
+</body>
+</html>

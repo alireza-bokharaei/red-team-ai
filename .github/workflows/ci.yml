@@ -1,0 +1,156 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A security tool is judged on whether it installs and runs cleanly, so CI proves exactly that:
+# a fresh install on the supported Python versions, the full offline test suite, lint, and a
+# self-scan of the package. No network is used by the tests — they bind loopback fixtures only.
+
+jobs:
+  test:
+    name: python ${{ matrix.python-version }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # ubuntu-latest is 26.04, which no longer carries Python 3.9; the oldest supported
+          # interpreter is tested on the newest runner that still ships it.
+          - os: ubuntu-22.04
+            python-version: "3.9"
+          - os: ubuntu-latest
+            python-version: "3.10"
+          - os: ubuntu-latest
+            python-version: "3.11"
+          - os: ubuntu-latest
+            python-version: "3.12"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install the package (the user-facing path)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Lint (fatal errors and undefined names only)
+        run: ruff check --select F,E9 hornet tests examples
+
+      - name: Test suite (fully offline)
+        run: pytest -q
+
+      - name: CLI smoke test
+        run: |
+          hornet version
+          hornet doctor || true
+          hornet playbooks
+          hornet logic list
+          hornet tools list > /dev/null
+
+      - name: Self-scan (the tool must not report on itself)
+        run: |
+          hornet code . --json > self-scan.json
+          python - <<'PY'
+          import json, sys
+          data = json.load(open("self-scan.json"))
+          findings = data.get("findings", [])
+          print(f"{data.get('files_scanned', '?')} files, {len(findings)} findings")
+          if findings:
+              for item in findings[:20]:
+                  print(" -", item)
+              sys.exit("self-scan must be clean")
+          PY
+
+      - name: Build the demo report
+        run: |
+          python examples/demo_report.py
+          test -s examples/demo-report.html
+
+  # A separate job so a Python-version failure never hides a packaging failure.
+  package:
+    name: build and install the wheel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build
+      - name: Install the wheel in a clean environment and run it
+        run: |
+          python -m venv /tmp/venv
+          /tmp/venv/bin/pip install dist/*.whl
+          /tmp/venv/bin/hornet version
+          /tmp/venv/bin/hornet logic list > /dev/null
+          # Every playbook and template must ship inside the package.
+          /tmp/venv/bin/python - <<'PY'
+          from hornet import logic
+          books = logic.catalogue()
+          assert len(books) >= 4, books
+          assert all(b.steps and b.findings for b in books), "a playbook lost its steps"
+          from hornet.report.generator import TEMPLATE_DIR
+          assert (TEMPLATE_DIR / "report.html.j2").exists()
+          print(f"{len(books)} playbooks and templates present in the wheel")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  # The log archive, job summaries and artifacts are all served from blob storage that is not
+  # reachable from every environment. The PR conversation is: so a failing install is reported
+  # there, where both a human and an agent can read the actual error.
+  report-failure:
+    name: report failing install
+    needs: [test]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      actions: read
+    steps:
+      - name: Fetch the failed job log and post it
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const runs = await github.rest.actions.listJobsForWorkflowRun({
+              owner: context.repo.owner, repo: context.repo.repo,
+              run_id: context.runId, per_page: 100,
+            });
+            const failed = runs.data.jobs.filter(j => j.conclusion === 'failure');
+            const lines = failed.map(j => `- ${j.name}: ${j.steps.filter(s => s.conclusion === 'failure').map(s => s.name).join(', ')}`);
+            let body = `## CI install failure\n\n${lines.join('\n')}\n\n`;
+            for (const job of failed) {
+              try {
+                const log = await github.rest.actions.downloadJobLogsForWorkflowRun({
+                  owner: context.repo.owner, repo: context.repo.repo, job_id: job.id,
+                });
+                const text = Buffer.from(log.data).toString('utf8');
+                const tail = text.split('\n').filter(l => /error|fail|could not|no matching|requires/i.test(l)).slice(-15).join('\n');
+                body += `### ${job.name}\n\`\`\`\n${tail || text.split('\n').slice(-25).join('\n')}\n\`\`\`\n\n`;
+              } catch (e) {
+                body += `### ${job.name}\n(log unavailable: ${e.message})\n\n`;
+              }
+            }
+            core.info(body);
+            try {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner, repo: context.repo.repo,
+                issue_number: 1, body,
+              });
+              core.info('comment posted');
+            } catch (e) {
+              core.setFailed(`could not comment: ${e.message}`);
+            }

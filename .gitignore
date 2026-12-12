@@ -1,0 +1,70 @@
+# --- python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# --- virtualenv ---
+.venv/
+venv/
+env/
+ENV/
+
+# --- testing / linting ---
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# --- engagements & generated artefacts (never commit client data) ---
+# Anchored to the repository root on purpose: an unanchored `report/` also matched the package
+# source in hornet/report/, so the whole report engine (generator, voice, templates) was silently
+# never committed and a fresh clone could not be installed. Package code is never an artefact.
+/engagements/
+/reports/
+/report/
+/loot/
+/evidence/
+/workspaces/
+/*.pdf
+/*.zip
+/campaign.json
+/audit.log
+
+# --- local config & secrets ---
+config.yaml
+config.local.yaml
+.hornet/
+.env
+.env.*
+*.pem
+*.key
+!docs/**/*.pem
+
+# --- editors / OS ---
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db

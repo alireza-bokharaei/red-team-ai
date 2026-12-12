@@ -1,0 +1,15 @@
+name: external-perimeter
+title: External Perimeter Assessment
+description: >
+  Black-box assessment of an internet-facing estate. Passive-first footprinting,
+  then service discovery and non-destructive exploitability validation. Tor is
+  on by default so the operator's own address never touches the target.
+phases: [recon, scan, enum, vuln, exploit, report, remedy]
+tor: true
+active: true
+rate_limit: 0.4
+report_formats: [html, pdf, md, json]
+notes:
+  - Requires a scope file covering every domain/CIDR in the contract.
+  - Keep nuclei rate limits low; aggressive templates trip WAFs and page the SOC.
+  - Stop and notify the client immediately if live malware or an active intrusion is found.

@@ -1,0 +1,42 @@
+# Suppressions for Hornet's own source. Every entry needs a reason — an unexplained
+# suppression is the start of a habit.
+#
+# The scanner defines the patterns it looks for, so its own rule strings match themselves.
+tls_no_verify hornet/intel/codereview.py
+weak_hash hornet/intel/codereview.py
+random_secret hornet/intel/codereview.py
+eval_exec hornet/intel/codereview.py
+sql_concat hornet/intel/codereview.py
+shell_true hornet/intel/codereview.py
+os_system hornet/intel/codereview.py
+pickle_loads hornet/intel/codereview.py
+inner_html hornet/intel/codereview.py
+cors_wildcard hornet/intel/codereview.py
+debug_true hornet/intel/codereview.py
+hardcoded_ip hornet/intel/codereview.py
+docker_root hornet/intel/codereview.py
+# Security tooling must connect to hosts with self-signed certificates by design; the
+# verification policy is a deliberate assessment decision, not an accident.
+tls_no_verify hornet/tools/http.py
+tls_no_verify hornet/phases/scan.py
+tls_no_verify hornet/retest.py
+# The validation channel generates a cleanup script that must run shell commands on the
+# client host; it is operator-reviewed and labelled, and never executes locally.
+shell_true hornet/validation/payloads.py
+# SHA-1 is used to derive a short *stable identifier* for a finding, not to protect
+# anything. Changing it would change every historic finding ID and break report diffs.
+weak_hash hornet/models.py
+# Same reasoning for the regression history: the digest is a stable snapshot key, and changing
+# the algorithm would make every previously recorded run look like a brand-new finding.
+weak_hash hornet/regress.py
+weak_hash hornet/tor/controller.py
+# The scanner's own test suite contains deliberately vulnerable fixtures — that is the
+# point of the fixtures. They are never executed, only read as text by the review tests.
+aws_access_key tests/
+password_literal tests/
+shell_true tests/
+pickle_loads tests/
+sql_concat tests/
+eval_exec tests/
+weak_hash tests/
+cors_wildcard tests/

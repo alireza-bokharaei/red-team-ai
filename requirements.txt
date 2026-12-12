@@ -1,0 +1,12 @@
+# Hornet runtime dependencies — deliberately small.
+# Install with:  pip install -r requirements.txt
+# Or the package: pip install -e .   (same result, plus the `hornet` command)
+requests>=2.28
+PySocks>=1.7.1
+rich>=13.0
+jinja2>=3.1
+PyYAML>=6.0
+typer>=0.9
+
+# Optional — PDF export (also needs system libs: libpango-1.0-0)
+# weasyprint>=60.0

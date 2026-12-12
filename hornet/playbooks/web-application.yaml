@@ -1,0 +1,14 @@
+name: web-application
+title: Web Application Deep Dive
+description: >
+  Focused application assessment: content discovery, injection validation,
+  authentication and access-control probing, then a developer-facing report.
+phases: [recon, scan, enum, vuln, exploit, report, remedy]
+tor: true
+active: true
+rate_limit: 0.3
+report_formats: [html, pdf, md, json, csv]
+notes:
+  - Provide a test account in the engagement brief so authenticated paths are covered.
+  - CSRF tokens and captchas intentionally block default-credential checks; note it.
+  - Capture full request/response pairs as evidence for every validated injection.

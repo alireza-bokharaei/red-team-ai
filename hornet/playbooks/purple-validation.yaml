@@ -1,0 +1,13 @@
+name: purple-validation
+title: Purple Team Detection Validation
+description: >
+  Runs the detection-relevant checks and produces the artefact timeline and
+  detection mapping the blue team needs to prove coverage.
+phases: [recon, scan, enum, vuln, cover, report, remedy]
+tor: true
+active: true
+rate_limit: 1.0
+report_formats: [html, md, json]
+notes:
+  - Agree the exact test window and technique list with the SOC in advance.
+  - Every action must be attributable in their telemetry; that is the deliverable.

@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hornet · Mission Control</title>
+<style>
+  :root{
+    --bg:#080b11; --panel:#0f141d; --panel2:#141b26; --line:#1e2836; --ink:#e6edf3;
+    --dim:#8b9bb0; --faint:#5b6b80; --accent:#4c9aff; --green:#3fb950; --yellow:#d6a400;
+    --orange:#e8590c; --red:#e01e5a; --purple:#a371f7;
+    --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--ink);font:14px/1.6 var(--sans);overflow:hidden}
+
+  /* ---------- top bar ---------- */
+  header{height:58px;display:flex;align-items:center;gap:18px;padding:0 20px;
+    border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0d1219,#0a0e15)}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em}
+  .logo svg{width:26px;height:26px}
+  .logo small{display:block;font-weight:400;font-size:10px;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--faint)}
+  .spacer{flex:1}
+  .pill{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+    padding:4px 10px;border-radius:20px;border:1px solid var(--line);color:var(--dim)}
+  .pill.live{border-color:rgba(63,185,80,.4);color:#56d364;background:rgba(63,185,80,.08)}
+  .pill.live::before{content:"●";margin-right:6px;animation:pulse 1.6s infinite}
+  .pill.tor{border-color:rgba(163,113,247,.4);color:#c9a5ff;background:rgba(163,113,247,.08)}
+  .pill.off{border-color:rgba(224,30,90,.35);color:#ff8fa8;background:rgba(224,30,90,.07)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+  select,input,button{font-family:var(--mono);font-size:12px;background:var(--panel2);
+    color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 10px;outline:none}
+  select:focus,input:focus{border-color:var(--accent)}
+  button{cursor:pointer;transition:.15s}
+  button:hover{border-color:var(--accent);color:#fff}
+  button.primary{background:rgba(76,154,255,.12);border-color:rgba(76,154,255,.5);color:#9ecbff}
+  button.danger{background:rgba(224,30,90,.1);border-color:rgba(224,30,90,.4);color:#ff8fa8}
+
+  /* ---------- layout ---------- */
+  main{display:grid;grid-template-columns:236px 1fr 380px;height:calc(100vh - 58px)}
+  nav{border-right:1px solid var(--line);overflow-y:auto;padding:14px 0}
+  .nav-group{padding:0 14px;margin-bottom:6px}
+  .nav-title{font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--faint);margin:14px 6px 8px}
+  .nav-item{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:6px;
+    color:var(--dim);cursor:pointer;font-size:13px;transition:.12s;border:1px solid transparent}
+  .nav-item:hover{background:var(--panel2);color:var(--ink)}
+  .nav-item.active{background:rgba(76,154,255,.1);color:#9ecbff;border-color:rgba(76,154,255,.25)}
+  .nav-item .eng{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+  .nav-item .dot{width:7px;height:7px;border-radius:50%;flex:none}
+  .content{overflow-y:auto;padding:22px 26px 60px}
+  aside{border-left:1px solid var(--line);overflow-y:auto;padding:16px 16px 40px}
+
+  /* ---------- cards ---------- */
+  .grid{display:grid;gap:14px}
+  .cards{grid-template-columns:repeat(auto-fit,minmax(158px,1fr))}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+  .card .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--faint);margin-bottom:8px}
+  .card .v{font-size:26px;font-weight:650;letter-spacing:-.02em;line-height:1.1}
+  .card .v small{font-size:12px;color:var(--dim);font-weight:400}
+
+  section.block{margin-bottom:26px}
+  .sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
+  .sec-head h2{font-size:15px;margin:0;font-weight:600;letter-spacing:.01em}
+  .sec-head .sub{font-family:var(--mono);font-size:10px;color:var(--faint);
+    text-transform:uppercase;letter-spacing:.12em}
+  .sec-head .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+  /* ---------- gauge + bars ---------- */
+  .dash{display:grid;grid-template-columns:200px 1fr;gap:14px;align-items:stretch}
+  .gauge{position:relative;display:flex;justify-content:center;align-items:center}
+  .gauge .center{position:absolute;text-align:center;top:52%;transform:translateY(-50%)}
+  .gauge .score{font-size:34px;font-weight:700;letter-spacing:-.03em;line-height:1}
+  .gauge .lbl{font-family:var(--mono);font-size:8.5px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--faint);margin-top:5px}
+  .bars{display:flex;flex-direction:column;gap:10px;justify-content:center}
+  .bar-row{display:grid;grid-template-columns:70px 1fr 34px;gap:10px;align-items:center}
+  .bar-row .l{font-family:var(--mono);font-size:9.5px;text-transform:uppercase;
+    letter-spacing:.1em;color:var(--dim)}
+  .track{height:7px;background:var(--panel2);border-radius:5px;overflow:hidden}
+  .fill{height:100%;border-radius:5px;transition:width .4s}
+  .bar-row .n{font-family:var(--mono);font-size:12px;text-align:right;font-weight:600}
+
+  /* ---------- phase list ---------- */
+  .phases{background:var(--line);border:1px solid var(--line);border-radius:10px;
+    overflow:hidden;display:flex;flex-direction:column;gap:1px}
+  .phase{display:grid;grid-template-columns:34px 1fr 74px 62px 74px;gap:12px;
+    align-items:center;background:var(--panel);padding:11px 14px;font-size:13px}
+  .phase.run{background:linear-gradient(90deg,rgba(76,154,255,.09),var(--panel) 40%)}
+  .phase .n{font-family:var(--mono);font-size:11px;color:var(--faint)}
+  .phase .t{display:block;font-weight:600}
+  .phase .s{display:block;font-size:11.5px;color:var(--faint);font-weight:400}
+  .phase .meta{font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .st{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;
+    padding:3px 8px;border-radius:20px;text-align:center}
+  .st.ok{background:rgba(63,185,80,.13);color:#56d364}
+  .st.running{background:rgba(76,154,255,.13);color:#79b8ff}
+  .st.partial{background:rgba(214,164,0,.13);color:#e3b341}
+  .st.failed{background:rgba(224,30,90,.13);color:#ff8fa8}
+  .st.skipped,.st.pending{background:rgba(107,119,133,.13);color:#93a1b5}
+  .st.skipped{opacity:.7}
+
+  /* ---------- findings ---------- */
+  .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+  .tab{font-family:var(--mono);font-size:11px;padding:5px 11px;border-radius:20px;
+    border:1px solid var(--line);color:var(--dim);cursor:pointer;background:transparent}
+  .tab.active{background:rgba(76,154,255,.12);border-color:rgba(76,154,255,.45);color:#9ecbff}
+  .finding{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+    padding:13px 16px;margin-bottom:8px;cursor:pointer;transition:.12s;
+    display:grid;grid-template-columns:66px 1fr 62px;gap:12px;align-items:start}
+  .finding:hover{border-color:rgba(76,154,255,.35);transform:translateX(1px)}
+  .sev{font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.08em;
+    text-transform:uppercase;padding:3px 7px;border-radius:4px;color:#080b11;text-align:center}
+  .finding h4{margin:0 0 3px;font-size:13.5px;font-weight:600}
+  .finding .m{font-family:var(--mono);font-size:10.5px;color:var(--faint);
+    display:flex;gap:10px;flex-wrap:wrap}
+  .finding .cvss{font-family:var(--mono);text-align:right;font-size:15px;font-weight:700}
+
+  /* ---------- console ---------- */
+  .console{background:#05070b;border:1px solid var(--line);border-radius:10px;
+    padding:12px 14px;font-family:var(--mono);font-size:11.5px;line-height:1.75;
+    height:230px;overflow-y:auto;color:#9fb3c8;white-space:pre-wrap;word-break:break-word}
+  .console .ev{color:#5b8dd6}
+  .console .cmd{color:#8ee6a0}
+  .console .ph{color:#c9a5ff}
+  .console .ts{color:#3d4d61}
+
+  /* ---------- aside ---------- */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;
+    margin-bottom:14px}
+  .panel h3{font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--faint);margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  .panel h3 .right{margin-left:auto;font-size:9px;color:var(--faint)}
+  .kv{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:4px 0;
+    border-bottom:1px dashed rgba(30,40,54,.7)}
+  .kv:last-child{border-bottom:none}
+  .kv .k{color:var(--faint);font-family:var(--mono);font-size:10.5px}
+  .kv .v{color:var(--ink);text-align:right;font-family:var(--mono);font-size:11px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
+  .files{max-height:190px;overflow-y:auto}
+  .file{display:flex;gap:8px;align-items:center;font-family:var(--mono);font-size:11px;
+    padding:5px 0;color:var(--dim);border-bottom:1px dashed rgba(30,40,54,.5)}
+  .file a{color:#9ecbff;text-decoration:none;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap;flex:1}
+  .file a:hover{text-decoration:underline}
+  .file .sz{color:var(--faint);font-size:10px}
+  .empty{color:var(--faint);font-size:12px;text-align:center;padding:22px 0}
+
+  /* ---------- drawer ---------- */
+  .drawer{position:fixed;inset:0;background:rgba(4,6,10,.75);display:none;
+    align-items:flex-start;justify-content:center;padding:6vh 20px;z-index:50}
+  .drawer.open{display:flex}
+  .drawer-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    width:min(820px,100%);max-height:88vh;overflow-y:auto;padding:24px 26px;
+    box-shadow:0 24px 80px rgba(0,0,0,.6)}
+  .drawer-card h3{margin:0 0 6px;font-size:19px}
+  .field{margin-top:16px}
+  .field .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--faint);margin-bottom:5px}
+  .field .v{color:var(--dim);font-size:13.5px}
+  pre.ev{background:#05070b;border:1px solid var(--line);border-left:3px solid var(--accent);
+    border-radius:6px;padding:11px 13px;font-family:var(--mono);font-size:11.5px;
+    color:#c9d6e4;overflow-x:auto;white-space:pre-wrap;max-height:260px;margin:0}
+  .close{float:right;cursor:pointer;color:var(--faint);font-size:20px;line-height:1}
+  .close:hover{color:var(--ink)}
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-thumb{background:#1e2836;border-radius:5px}
+  ::-webkit-scrollbar-thumb:hover{background:#2a3648}
+  ::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 48 48" fill="none"><path d="M24 3 43 11v14c0 11.6-8 17.8-19 20C13 42.8 5 36.6 5 25V11L24 3Z"
+      stroke="#4c9aff" stroke-width="2.4" stroke-linejoin="round"/><path d="M17 17 28 24 17 31V17Z" fill="#e01e5a"/>
+      <circle cx="33" cy="24" r="2.4" fill="#4c9aff"/></svg>
+    <div>Hornet<small>mission control</small></div>
+  </div>
+  <div id="engSelect"></div>
+  <div class="spacer"></div>
+  <div id="livePill" class="pill">connecting…</div>
+  <div id="torPill" class="pill" style="display:none">tor</div>
+  <button id="refreshBtn" title="force refresh">↻ refresh</button>
+</header>
+
+<main>
+  <nav>
+    <div class="nav-group">
+      <div class="nav-title">engagements</div>
+      <div id="engList"><div class="empty">none yet</div></div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-title">views</div>
+      <div class="nav-item active" data-view="overview">▤ overview</div>
+      <div class="nav-item" data-view="findings">◆ findings</div>
+      <div class="nav-item" data-view="phases">◈ phases</div>
+      <div class="nav-item" data-view="console">▸ console</div>
+      <div class="nav-item" data-view="reports">⬇ reports</div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-title">reports</div>
+      <div class="nav-item" id="openHtml">◧ html report</div>
+      <div class="nav-item" id="openJson">{} json</div>
+    </div>
+  </nav>
+
+  <div class="content" id="content">
+    <div class="empty">waiting for an engagement…</div>
+  </div>
+
+  <aside>
+    <div class="panel">
+      <h3>engagement <span class="right" id="asEngine">—</span></h3>
+      <div id="metaKv"><div class="empty">—</div></div>
+    </div>
+    <div class="panel">
+      <h3>hosts</h3>
+      <div id="hostsBox"><div class="empty">—</div></div>
+    </div>
+    <div class="panel">
+      <h3>artefacts</h3>
+      <div class="files" id="filesBox"><div class="empty">—</div></div>
+    </div>
+    <div class="panel">
+      <h3>autorisation</h3>
+      <div id="authBox" style="font-size:12px;color:var(--dim)">—</div>
+    </div>
+  </aside>
+</main>
+
+<div class="drawer" id="drawer">
+  <div class="drawer-card" id="drawerCard"></div>
+</div>
+
+<script>
+const $ = (s, r=document) => r.querySelector(s);
+const esc = (s='') => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SEV_COLOR = {critical:'#e01e5a', high:'#e8590c', medium:'#d6a400', low:'#2f7ed8', info:'#6b7785'};
+const SEV_ORDER = ['critical','high','medium','low','info'];
+const TOKEN = new URLSearchParams(location.search).get('token') || '';
+let state = null, currentName = null, view = 'overview', sevFilter = 'all';
+
+async function api(path){
+  const url = path + (TOKEN ? (path.includes('?')?'&':'?') + 'token=' + encodeURIComponent(TOKEN) : '');
+  const r = await fetch(url, {cache:'no-store'});
+  if(!r.ok) throw new Error(path + ' -> ' + r.status);
+  return r.json();
+}
+
+function riskColor(s){ return s>=75?'#e01e5a':s>=50?'#e8590c':s>=25?'#d6a400':'#3fb950'; }
+function riskLabel(s){ return s>=75?'critical exposure':s>=50?'high exposure':s>=25?'moderate exposure':s>0?'low exposure':'minimal exposure'; }
+function fmtDur(s){ s=Math.round(s||0); if(s<60) return s+'s'; const m=Math.floor(s/60); return m+'m '+String(s%60).padStart(2,'0')+'s'; }
+function fmtSize(b){ if(b<1024) return b+'B'; if(b<1048576) return (b/1024).toFixed(1)+'K'; return (b/1048576).toFixed(1)+'M'; }
+
+/* ---------------- render ---------------- */
+function renderGauge(score){
+  const r=78, len=Math.PI*r, off=len - len*Math.max(0,Math.min(100,score))/100;
+  return `<div class="gauge">
+    <svg width="184" height="112" viewBox="0 0 184 112">
+      <defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0%" stop-color="#3fb950"/>
+      <stop offset="45%" stop-color="#d6a400"/><stop offset="75%" stop-color="#e8590c"/>
+      <stop offset="100%" stop-color="#e01e5a"/></linearGradient></defs>
+      <path d="M14 100 A78 78 0 0 1 170 100" fill="none" stroke="#141b26" stroke-width="14"
+        stroke-linecap="round"/>
+      <path d="M14 100 A78 78 0 0 1 170 100" fill="none" stroke="url(#gg)" stroke-width="14"
+        stroke-linecap="round" stroke-dasharray="${len}" stroke-dashoffset="${off}"/>
+    </svg>
+    <div class="center"><div class="score" style="color:${riskColor(score)}">${score||0}</div>
+    <div class="lbl">exposure</div></div>
+  </div>`;
+}
+
+function renderOverview(d){
+  const c = d.counts || {};
+  const total = Math.max(1, Object.values(c).reduce((a,b)=>a+(b||0),0));
+  const bars = SEV_ORDER.map(s=>{
+    const n = c[s]||0;
+    return `<div class="bar-row"><div class="l">${s}</div>
+      <div class="track"><div class="fill" style="width:${(n/total*100).toFixed(1)}%;background:${SEV_COLOR[s]}"></div></div>
+      <div class="n">${n}</div></div>`;
+  }).join('');
+
+  const phases = (d.phases||[]).filter(p=>p.status!=='pending'||true).map(p=>`
+    <div class="phase ${p.status==='running'?'run':''}">
+      <div class="n">${p.number}</div>
+      <div><span class="t">${esc(p.title)}</span><span class="s">${esc(p.subtitle)}</span></div>
+      <div class="meta">${p.findings} findings</div>
+      <div class="meta">${fmtDur(p.duration)}</div>
+      <div class="st ${p.status}">${p.status}</div>
+    </div>`).join('');
+
+  const top = (d.findings||[]).slice(0,8).map(findingRow).join('')
+    || '<div class="empty">no findings yet</div>';
+
+  return `
+    <section class="block">
+      <div class="sec-head"><h2>${esc(d.target||'—')}</h2>
+        <span class="sub">${esc(d.profile||'')} · ${esc(d.name||'')}</span>
+        <div class="right"><span class="pill ${d.running?'live':'off'}">${d.running?'running':'finished'}</span></div></div>
+      <div class="cards grid" style="margin-bottom:14px">
+        <div class="card"><div class="k">risk</div><div class="v" style="color:${riskColor(d.risk)}">${d.risk||0}<small>/100</small></div></div>
+        <div class="card"><div class="k">findings</div><div class="v">${(d.findings||[]).length}</div></div>
+        <div class="card"><div class="k">critical+high</div><div class="v" style="color:var(--red)">${(c.critical||0)+(c.high||0)}</div></div>
+        <div class="card"><div class="k">hosts</div><div class="v">${d.hosts||0}</div></div>
+        <div class="card"><div class="k">open ports</div><div class="v">${d.open_ports||0}</div></div>
+      </div>
+      <div class="dash grid">
+        <div class="card">${renderGauge(d.risk)}<div style="text-align:center;margin-top:6px;
+          font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;
+          color:${riskColor(d.risk)}">${riskLabel(d.risk)}</div></div>
+        <div class="card"><div class="k" style="margin-bottom:12px">severity distribution</div><div class="bars">${bars}</div></div>
+      </div>
+    </section>
+    <section class="block">
+      <div class="sec-head"><h2>phase timeline</h2><span class="sub">ten-phase lifecycle</span></div>
+      <div class="phases">${phases}</div>
+    </section>
+    <section class="block">
+      <div class="sec-head"><h2>priority findings</h2><span class="sub">sorted by risk</span>
+        <div class="right"><button onclick="setView('findings')">see all →</button></div></div>
+      ${top}
+    </section>`;
+}
+
+function findingRow(f){
+  return `<div class="finding" data-id="${esc(f.id)}">
+    <div class="sev" style="background:${SEV_COLOR[f.severity]||'#666'}">${esc(f.severity)}</div>
+    <div><h4>${esc(f.title)}</h4>
+      <div class="m"><span>${esc(f.id)}</span><span>${esc(f.asset)}</span>
+      ${f.cve&&f.cve.length?`<span style="color:#ffa657">${esc(f.cve[0])}</span>`:''}
+      <span>${esc(f.tool||'')}</span></div></div>
+    <div class="cvss" style="color:${SEV_COLOR[f.severity]||'#666'}">${f.cvss_score?f.cvss_score.toFixed(1):'—'}</div>
+  </div>`;
+}
+
+function renderFindings(d){
+  const all = d.findings||[];
+  const tabs = ['all',...SEV_ORDER].map(s=>{
+    const n = s==='all'?all.length:all.filter(f=>f.severity===s).length;
+    return `<div class="tab ${sevFilter===s?'active':''}" data-sev="${s}">${s} ${n}</div>`;
+  }).join('');
+  const list = all.filter(f=>sevFilter==='all'||f.severity===sevFilter);
+  return `<section class="block">
+    <div class="sec-head"><h2>findings</h2><span class="sub">${list.length} shown of ${all.length}</span></div>
+    <div class="tabs">${tabs}</div>
+    ${list.map(findingRow).join('') || '<div class="empty">no findings match</div>'}
+  </section>`;
+}
+
+function renderPhases(d){
+  const rows = (d.phases||[]).map(p=>`
+    <div class="phase ${p.status==='running'?'run':''}">
+      <div class="n">${p.number}</div>
+      <div><span class="t">${esc(p.title)}</span><span class="s">${esc(p.summary||p.subtitle)}</span></div>
+      <div class="meta">${p.findings} findings</div>
+      <div class="meta">${fmtDur(p.duration)}</div>
+      <div class="st ${p.status}">${p.status}</div>
+    </div>`).join('');
+  return `<section class="block"><div class="sec-head"><h2>phase detail</h2>
+    <span class="sub">status · findings · duration</span></div>
+    <div class="phases">${rows}</div></section>`;
+}
+
+function renderConsole(d){
+  const lines = (d.audit_tail||[]).map(e=>{
+    const ts = (e.ts||'').slice(11,19);
+    const ev = e.event||'';
+    let cls = 'ev', body = '';
+    if(ev==='command'){ cls='cmd'; body = `$ ${esc(e.cmd)}${e.rc!==undefined?`  [rc=${e.rc}]`:''}`; }
+    else if(ev==='phase'){ cls='ph'; body = `phase ${esc(e.phase)} → ${esc(e.status)} (${e.findings||0} findings, ${fmtDur(e.duration)})`; }
+    else if(ev==='http_planned'){ cls='ev'; body = `plan ${esc(e.method||'GET')} ${esc(e.url)}`; }
+    else if(ev==='http_error'){ cls='ev'; body = `http error ${esc(e.url)} ${esc(e.error||'')}`; }
+    else { body = `${esc(ev)} ${esc(JSON.stringify(Object.fromEntries(Object.entries(e).filter(([k])=>!['ts','event'].includes(k)))).slice(0,220))}`; }
+    return `<span class="ts">${esc(ts)}</span> <span class="${cls}">${body}</span>`;
+  }).join('\n');
+  return `<section class="block"><div class="sec-head"><h2>console</h2>
+    <span class="sub">audit log · append-only</span></div>
+    <div class="console" id="consoleBox">${lines||'<span class="ts">no events yet</span>'}</div></section>`;
+}
+
+function renderReports(d){
+  const files = (d.files||[]).filter(f=>f.kind==='report');
+  const rows = files.map(f=>`<div class="file"><span>▤</span>
+    <a href="/files/${encodeURIComponent(d.name)}/${encodeURIComponent(f.path)}${TOKEN?'?token='+encodeURIComponent(TOKEN):''}"
+       target="_blank">${esc(f.path)}</a><span class="sz">${fmtSize(f.size)}</span></div>`).join('');
+  return `<section class="block"><div class="sec-head"><h2>deliverables</h2>
+    <span class="sub">${files.length} file(s)</span></div>
+    ${rows || '<div class="empty">no report built yet — run the reporting phase</div>'}
+    <p style="color:var(--faint);font-size:12px;margin-top:14px">
+      HTML opens in a new tab. JSON is the machine-readable campaign dump.</p></section>`;
+}
+
+function renderAside(d){
+  const m = d.metadata||{};
+  const tor = m.tor||{};
+  $("#asEngine").textContent = d.running?'live':'done';
+  $("#metaKv").innerHTML = [
+    ['target', d.target||'—'],
+    ['profile', d.profile||'—'],
+    ['workspace', d.name||'—'],
+    ['started', (d.started||'').slice(0,19).replace('T',' ')],
+    ['finished', (d.finished||'—').slice(0,19).replace('T',' ')||'in progress'],
+    ['risk', (d.risk||0)+'/100'],
+  ].map(([k,v])=>`<div class="kv"><span class="k">${k}</span><span class="v" title="${esc(v)}">${esc(v)}</span></div>`).join('');
+
+  const torPill = $("#torPill");
+  if(tor.enabled){ torPill.style.display=''; torPill.className='pill tor';
+    torPill.textContent = `tor · ${tor.unique_exit_ips||0} exits · ${tor.rotations||0} rot`; }
+  else torPill.style.display='none';
+
+  const hosts = d.hosts_detail||[];
+  $("#hostsBox").innerHTML = hosts.length ? hosts.slice(0,10).map(h=>`
+    <div class="kv"><span class="k" style="max-width:52%;overflow:hidden;text-overflow:ellipsis">${esc(h.address)}</span>
+    <span class="v">${(h.ports||[]).length} ports</span></div>`).join('') : '<div class="empty">no hosts</div>';
+
+  const files = d.files||[];
+  $("#filesBox").innerHTML = files.length ? files.slice(0,24).map(f=>`
+    <div class="file"><span>▸</span>
+      <a href="/files/${encodeURIComponent(d.name)}/${encodeURIComponent(f.path)}${TOKEN?'?token='+encodeURIComponent(TOKEN):''}"
+        target="_blank" title="${esc(f.path)}">${esc(f.path.split('/').pop())}</a>
+      <span class="sz">${fmtSize(f.size)}</span></div>`).join('') : '<div class="empty">none</div>';
+
+  const ref = m.authorization_ref||'';
+  $("#authBox").innerHTML = ref
+    ? `<div style="color:var(--green)">✔ ${esc(ref)}</div><div style="color:var(--faint);font-size:11px;margin-top:6px">
+        Active actions were permitted only inside the declared scope.</div>`
+    : `<div style="color:var(--yellow)">▲ no authorisation reference recorded</div>`;
+}
+
+function setView(v){
+  view = v;
+  document.querySelectorAll('.nav-item[data-view]').forEach(el=>
+    el.classList.toggle('active', el.dataset.view===v));
+  renderContent();
+}
+
+function renderContent(){
+  if(!state){ $("#content").innerHTML = '<div class="empty">waiting for an engagement…</div>'; return; }
+  const d = state;
+  const map = {overview:renderOverview, findings:renderFindings, phases:renderPhases,
+               console:renderConsole, reports:renderReports};
+  $("#content").innerHTML = (map[view]||renderOverview)(d);
+  renderAside(d);
+  const box = $("#consoleBox"); if(box) box.scrollTop = box.scrollHeight;
+}
+
+/* ---------------- drawer ---------------- */
+function openFinding(id){
+  const f = (state.findings||[]).find(x=>x.id===id); if(!f) return;
+  const fields = [
+    ['description', f.description], ['impact', f.impact], ['remediation', f.remediation],
+  ].filter(([,v])=>v).map(([k,v])=>`<div class="field"><div class="k">${k}</div>
+    <div class="v">${esc(v)}</div></div>`).join('');
+  const meta = [['asset',f.asset],['phase',f.phase],['tool',f.tool],['confidence',f.confidence],
+    ['cvss',f.cvss_score?f.cvss_score.toFixed(1):'—'],['vector',f.cvss_vector]]
+    .filter(([,v])=>v).map(([k,v])=>`<div class="kv"><span class="k">${k}</span>
+    <span class="v" style="max-width:70%">${esc(v)}</span></div>`).join('');
+  const tags = (f.tags||[]).map(t=>`<span style="font-family:var(--mono);font-size:10px;
+    border:1px solid var(--line);border-radius:20px;padding:2px 8px;color:var(--dim);margin-right:5px;
+    display:inline-block;margin-bottom:5px">${esc(t)}</span>`).join('');
+  const cve = (f.cve||[]).map(c=>`<span style="font-family:var(--mono);font-size:10px;color:#ffa657;
+    border:1px solid rgba(255,166,87,.35);background:rgba(255,166,87,.08);border-radius:20px;
+    padding:2px 8px;margin-right:5px">${esc(c)}</span>`).join('');
+  $("#drawerCard").innerHTML = `
+    <span class="close" onclick="closeDrawer()">×</span>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:4px">
+      <span class="sev" style="background:${SEV_COLOR[f.severity]}">${esc(f.severity)}</span>
+      <span style="font-family:var(--mono);font-size:11px;color:var(--faint)">${esc(f.id)}</span>
+      ${f.cvss_score?`<span style="margin-left:auto;font-family:var(--mono);font-size:22px;
+        font-weight:700;color:${SEV_COLOR[f.severity]}">${f.cvss_score.toFixed(1)}</span>`:''}
+    </div>
+    <h3>${esc(f.title)}</h3>
+    <div style="margin-top:10px">${meta}</div>
+    ${fields}
+    ${f.evidence?`<div class="field"><div class="k">evidence</div><pre class="ev">${esc(f.evidence)}</pre></div>`:''}
+    ${(f.references||[]).length?`<div class="field"><div class="k">references</div><div class="v">
+      ${f.references.map(r=>`<div><a href="${esc(r)}" target="_blank" rel="noopener"
+        style="color:#9ecbff">${esc(r)}</a></div>`).join('')}</div></div>`:''}
+    ${tags||cve?`<div class="field"><div class="k">tags</div><div>${cve}${tags}</div></div>`:''}`;
+  $("#drawer").classList.add('open');
+}
+function closeDrawer(){ $("#drawer").classList.remove('open'); }
+
+/* ---------------- data loop ---------------- */
+async function refresh(){
+  try{
+    const list = await api('/api/engagements');
+    renderEngagements(list.engagements||[]);
+    if(!currentName && list.engagements && list.engagements.length)
+      currentName = list.engagements[0].name;
+    if(currentName){
+      state = await api('/api/state?name=' + encodeURIComponent(currentName));
+      renderContent();
+    }
+    const pill = $("#livePill");
+    pill.className = 'pill ' + (state && state.running ? 'live' : '');
+    pill.textContent = state ? (state.running?'live':'idle') : 'no engagement';
+  }catch(e){
+    const pill = $("#livePill"); pill.className='pill off'; pill.textContent='offline';
+  }
+}
+
+function renderEngagements(list){
+  const box = $("#engList");
+  if(!list.length){ box.innerHTML = '<div class="empty">none yet</div>'; return; }
+  box.innerHTML = list.map(e=>`
+    <div class="nav-item ${e.name===currentName?'active':''}" data-eng="${esc(e.name)}">
+      <span class="dot" style="background:${e.running?'#3fb950':riskColor(e.risk)}"></span>
+      <span class="eng" title="${esc(e.target)}">${esc(e.target||e.name)}</span>
+    </div>`).join('');
+  box.querySelectorAll('[data-eng]').forEach(el=>el.onclick=()=>{
+    currentName = el.dataset.eng; state=null; refresh();
+  });
+  $("#engSelect").innerHTML = '';
+}
+
+/* ---------------- events ---------------- */
+document.querySelectorAll('.nav-item[data-view]').forEach(el=>{
+  el.onclick = ()=> setView(el.dataset.view);
+});
+document.addEventListener('click', e=>{
+  const tab = e.target.closest('.tab');
+  if(tab){ sevFilter = tab.dataset.sev; renderContent(); return; }
+  const row = e.target.closest('.finding');
+  if(row){ openFinding(row.dataset.id); return; }
+  if(e.target.id==='drawer') closeDrawer();
+});
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeDrawer(); });
+$("#refreshBtn").onclick = refresh;
+$("#openHtml").onclick = ()=>{
+  if(!state) return;
+  const f = (state.files||[]).find(x=>x.kind==='report'&&x.path.endsWith('.html'));
+  if(f) window.open(`/files/${encodeURIComponent(state.name)}/${encodeURIComponent(f.path)}${TOKEN?'?token='+encodeURIComponent(TOKEN):''}`,'_blank');
+};
+$("#openJson").onclick = ()=>{
+  if(!state) return;
+  const f = (state.files||[]).find(x=>x.kind==='report'&&x.path.endsWith('.json'));
+  if(f) window.open(`/files/${encodeURIComponent(state.name)}/${encodeURIComponent(f.path)}${TOKEN?'?token='+encodeURIComponent(TOKEN):''}`,'_blank');
+};
+
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

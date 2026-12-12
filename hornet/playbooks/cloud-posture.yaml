@@ -1,0 +1,13 @@
+name: cloud-posture
+title: Cloud & Exposed Service Review
+description: >
+  Reconnaissance of cloud-hosted assets: bucket/CNAME hygiene, metadata exposure,
+  public service inventory and CORS/SSRF validation.
+phases: [recon, scan, vuln, report, remedy]
+tor: true
+active: true
+rate_limit: 0.5
+report_formats: [html, pdf, md, json]
+notes:
+  - SSRF probes target IMDSv1 style endpoints; coordinate with the cloud owner first.
+  - Report every dangling CNAME even if takeover is not confirmed.

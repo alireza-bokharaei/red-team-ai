@@ -1,0 +1,13 @@
+name: local-hardening-audit
+title: Local Host Hardening Audit
+description: >
+  Assesses the machine Hornet runs on: kernel exposure, sudo rules, SUID
+  binaries, capabilities, cron, persistence surface and logging coverage.
+phases: [privesc, persistence, cover, report, remedy]
+tor: false
+active: false
+rate_limit: 0
+report_formats: [html, md, json]
+notes:
+  - Run as the account you want to audit, not as root.
+  - Findings describe what a low-privilege local user could reach.

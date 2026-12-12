@@ -1,0 +1,83 @@
+- id: account-recovery
+  title: Account Lifecycle & Recovery Logic
+  why: >
+    Password reset, invitation and email-change flows are where confidentiality breaks without
+    a single injection bug. They are pure logic: whose token is accepted, how long it lives, who
+    it was issued to, and whether changing an email address re-verifies it.
+  requires: Two accounts you control, plus access to both mailboxes.
+  steps:
+    - id: reset-token-owner
+      prompt: Use account A's reset token to reset account B
+      how: >
+        Request a reset for A, capture the token from the link, then submit it with B's user
+        identifier (or change the identifier field in the request body).
+      expect: The token is bound to A and the server refuses any foreign identifier.
+    - id: reset-token-reuse
+      prompt: Reuse a reset token after it has been consumed
+      how: Complete a reset, then replay the same link a second time and a third time minutes later.
+      expect: The token is invalidated on first use and the link fails.
+    - id: reset-token-lifetime
+      prompt: Use a reset token after its stated lifetime
+      how: Issue a token, decrypt or wait out its expiry window, then submit it.
+      expect: The server rejects expired tokens rather than trusting the client-side timer.
+    - id: reset-host-header
+      prompt: Poison the reset link through the Host or X-Forwarded-Host header
+      how: >
+        Trigger a reset with Host attacker.example and read the resulting email; the link's
+        domain shows where the token will be sent next.
+      expect: Links are built from a fixed, configured base URL, never from the request host.
+    - id: email-change-verification
+      prompt: Change the account email without verifying the new address
+      how: >
+        Set a new email on your profile, then immediately use password reset — and try logging in
+        with the new address before the confirmation email is clicked.
+      expect: The new address is inert until confirmed, and the old address is notified.
+    - id: invite-role-escalation
+      prompt: Invite a user with a role higher than your own
+      how: >
+        As a member, send an invitation with role=admin, or accept an invitation issued by
+        another tenant.
+      expect: The server derives the role from the inviter's permissions and the tenant context.
+  findings:
+    - step: reset-token-owner
+      title: Password reset token not bound to its user
+      severity: critical
+      impact: Any attacker holding a token for their own account can take over any other account.
+      remediation: >
+        Store the token against the user row with a single-use nonce; on redemption, look the
+        user up *by token* and ignore any identifier in the request body.
+    - step: reset-token-reuse
+      title: Password reset token remains valid after use
+      severity: high
+      impact: >
+        A token leaked through history, proxies, mail archives or shoulders stays live, enabling
+        account takeover long after the legitimate reset.
+      remediation: Delete or mark consumed inside the same transaction that commits the new password.
+    - step: reset-token-lifetime
+      title: Reset token has no enforced expiry
+      severity: medium
+      impact: Old email remains sufficient to take an account over months later.
+      remediation: Record issued_at, reject tokens older than 15–30 minutes, and rotate the secret used to sign them.
+    - step: reset-host-header
+      title: Password reset link built from an attacker-controlled host header
+      severity: high
+      impact: >
+        An unauthenticated attacker triggers a reset for a victim and receives the token on their
+        own domain, achieving account takeover without any other bug.
+      remediation: >
+        Build absolute URLs from a configured base URL; otherwise validate Host against an
+        allow-list and disable X-Forwarded-Host trust at the edge.
+    - step: email-change-verification
+      title: Account email can be changed without verifying the new address
+      severity: high
+      impact: An attacker with a hijacked session converts it into permanent, persistent access.
+      remediation: >
+        Require confirmation of the new address before it becomes the login identity, notify the
+        old address, and revoke sessions on change.
+    - step: invite-role-escalation
+      title: Invitation accepts a role above the inviter's own privileges
+      severity: high
+      impact: Any tenant member can promote themselves to administrator and reach every record in the tenant.
+      remediation: >
+        Derive the granted role server-side with a monotonic check (granted ⊆ inviter), and scope
+        invitations to the tenant that issued them.

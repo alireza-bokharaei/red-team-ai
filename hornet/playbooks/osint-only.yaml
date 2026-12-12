@@ -1,0 +1,13 @@
+name: osint-only
+title: OSINT & Attack Surface Mapping
+description: >
+  Fully passive. No packets beyond public data sources. Ideal for pre-engagement
+  scoping and for clients who want an exposure picture before authorising testing.
+phases: [recon, report]
+tor: true
+active: false
+rate_limit: 1.0
+report_formats: [html, md, json]
+notes:
+  - Requires no authorisation for public data, but the report must still be handled as confidential.
+  - Tor protects the analyst's address from third-party data providers.

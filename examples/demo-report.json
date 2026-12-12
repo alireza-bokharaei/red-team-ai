@@ -1,0 +1,2476 @@
+{
+  "id": "bfdef4f72918",
+  "name": "acme-corp-external",
+  "target": {
+    "value": "acme-corp.example",
+    "kind": "domain",
+    "resolved": [
+      "203.0.113.10",
+      "203.0.113.24"
+    ],
+    "meta": {}
+  },
+  "profile": "full",
+  "operator": "operator",
+  "authorization_ref": "PO-2026-0142 / Acme Corp, signed 2026-01-08",
+  "started": "2026-01-12T09:00:00+00:00",
+  "finished": "2026-01-12T11:41:00+00:00",
+  "metadata": {
+    "retest": {
+      "headline": "4 of 7 findings on acme-corp.example are fixed; 2 still reproduce and 1 could not be tested.",
+      "generated": "2026-02-03T10:12:00+00:00",
+      "tally": {
+        "fixed": 4,
+        "still vulnerable": 2,
+        "not testable": 1
+      },
+      "rows": [
+        {
+          "finding_id": "RS-E6005569",
+          "before": true,
+          "after": false,
+          "outcome": "fixed",
+          "detail": "content-security-policy now present (HTTP 200)"
+        },
+        {
+          "finding_id": "RS-130AA963",
+          "before": true,
+          "after": false,
+          "outcome": "fixed",
+          "detail": "httpd reports 2.4.62; traversal path returns 404"
+        },
+        {
+          "finding_id": "RS-C7E832D1",
+          "before": true,
+          "after": false,
+          "outcome": "fixed",
+          "detail": "origin https://rs-retest.invalid → allow-origin absent"
+        },
+        {
+          "finding_id": "RS-2977BD29",
+          "before": true,
+          "after": false,
+          "outcome": "fixed",
+          "detail": "certificate transparency subdomains removed from DNS"
+        },
+        {
+          "finding_id": "RS-C39EE461",
+          "before": true,
+          "after": true,
+          "outcome": "still vulnerable",
+          "detail": "tcp/6379 still accepts connections"
+        },
+        {
+          "finding_id": "RS-72B86920",
+          "before": true,
+          "after": true,
+          "outcome": "still vulnerable",
+          "detail": "boolean pair still changes the body"
+        },
+        {
+          "finding_id": "RS-FCCDA7AA",
+          "before": null,
+          "after": null,
+          "outcome": "not testable",
+          "detail": "host did not resolve at retest time"
+        }
+      ]
+    },
+    "regression": {
+      "label": "month-2",
+      "taken": "2026-12-12T09:59:20+00:00",
+      "counts": {
+        "critical": 1,
+        "high": 2,
+        "medium": 2,
+        "low": 1,
+        "info": 1
+      },
+      "previous": "2026-12-12T09:59:20+00:00",
+      "headline": "Compared with the run on 2026-12-12, 1 finding is no longer reproducible; 1 finding dropped in severity.",
+      "tally": {
+        "unchanged": 6,
+        "improved": 1,
+        "fixed": 1
+      },
+      "trend": {
+        "before": 36,
+        "after": 25,
+        "delta": -11,
+        "verdict": "improving"
+      },
+      "changes": [
+        {
+          "kind": "improved",
+          "title": "Missing HTTP security headers",
+          "asset": "https://www.acme-corp.example",
+          "before": "medium",
+          "after": "low",
+          "note": "severity changed since the last run",
+          "label": "less severe",
+          "pill": "pill-pass"
+        },
+        {
+          "kind": "fixed",
+          "title": "Exposed Redis instance on 6379",
+          "asset": "203.0.113.10:6379",
+          "before": "critical",
+          "after": "",
+          "note": "no longer present: either fixed or no longer reachable",
+          "label": "not reproducible",
+          "pill": "pill-pass"
+        }
+      ]
+    },
+    "reachability": {
+      "listening": true,
+      "public_base": "https://canary.hornet.example",
+      "counts": {
+        "pending": 0,
+        "proven": 1,
+        "inconclusive": 1,
+        "failed": 0
+      },
+      "summary": "1 finding(s) were proven reachable; 1 canary(s) did not fire and are recorded as unproven rather than assumed.",
+      "attempts": [
+        {
+          "finding_id": "RS-77C1A9E0",
+          "kind": "ssrf",
+          "label": "hornet-ssrf-9c41f0d2a7be",
+          "url": "https://canary.hornet.example/canary/ssrf?label=hornet-ssrf-9c41f0d2a7be",
+          "parameter": "image_url",
+          "status": "proven",
+          "evidence": "A GET request carrying label hornet-ssrf-9c41f0d2a7be arrived from 203.0.113.10 4s after the canary was issued (path /canary/ssrf/hornet-ssrf-9c41f0d2a7be). This is an observed fetch, not a reflection.",
+          "callbacks": [],
+          "window_seconds": 0,
+          "pill": "pill-fail"
+        },
+        {
+          "finding_id": "RS-130AA963",
+          "kind": "xxe",
+          "label": "hornet-xxe-4b7e01cc55a2",
+          "url": "https://canary.hornet.example/canary/xxe?label=hornet-xxe-4b7e01cc55a2",
+          "parameter": "xml",
+          "status": "inconclusive",
+          "evidence": "No labelled request arrived within 300s. The parser may resolve entities without fetching, or egress from that segment may be blocked.",
+          "callbacks": [],
+          "window_seconds": 0,
+          "pill": "pill-unknown"
+        }
+      ]
+    },
+    "tokens": {
+      "counts": {
+        "pass": 0,
+        "fail": 5,
+        "unknown": 3,
+        "n/a": 0
+      },
+      "summary": "5 token defect(s) were proven; the most serious is “Token signed with a guessable secret” (critical). The signing secret was recovered offline. 3 control(s) require a live replay and are listed rather than assumed.",
+      "token": {
+        "algorithm": "HS256",
+        "header": {
+          "alg": "HS256",
+          "typ": "JWT",
+          "kid": "portal-key-1"
+        },
+        "payload": {
+          "sub": "alice.chen",
+          "role": "user",
+          "tenant": "acme",
+          "email": "alice.chen@acme.example",
+          "iat": 1797069560,
+          "exp": 1797674360
+        },
+        "redacted": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InBv….BzLoOl…"
+      },
+      "checks": [
+        {
+          "id": "jwt-alg-symmetric",
+          "title": "Symmetric signing algorithm in use",
+          "severity": "medium",
+          "requirement": "HS* is acceptable only when the secret is strong and the verifier cannot be tricked into treating a public key as an HMAC secret.",
+          "status": "unknown",
+          "evidence": "alg=HS256. Verify the verifier pins the algorithm and never accepts a public key as an HMAC secret (the RS256→HS256 confusion).",
+          "reference": "RFC 8725 §3.1 — algorithm confusion"
+        },
+        {
+          "id": "jwt-weak-secret",
+          "title": "Token signed with a guessable secret",
+          "severity": "critical",
+          "requirement": "HMAC secrets must be high-entropy and never appear in source, images or examples.",
+          "status": "fail",
+          "evidence": "Recovered from the supplied dictionary: 'acme-portal-2024' (16 chars). Re-signing the token with it reproduces a valid signature, and an arbitrary claim set validates identically.",
+          "reference": "RFC 8725 §3.5; OWASP ASVS 3.5.5"
+        },
+        {
+          "id": "jwt-long-lived",
+          "title": "Access token lives longer than a day",
+          "severity": "medium",
+          "requirement": "Access tokens should live minutes; refresh tokens carry the long lifetime.",
+          "status": "fail",
+          "evidence": "exp is 7 day(s) in the future.",
+          "reference": "OAuth 2.0 Security BCP §4.13"
+        },
+        {
+          "id": "jwt-revocable",
+          "title": "No revocation handle in the token",
+          "severity": "medium",
+          "requirement": "Tokens must be revocable before expiry (jti/sid + a denylist).",
+          "status": "fail",
+          "evidence": "Neither jti nor sid is present in the claims.",
+          "reference": "OWASP ASVS 3.5.6"
+        },
+        {
+          "id": "jwt-audience",
+          "title": "Token has no audience claim",
+          "severity": "medium",
+          "requirement": "The verifier must reject tokens issued for another service.",
+          "status": "fail",
+          "evidence": "No aud claim present.",
+          "reference": "RFC 8725 §3.9"
+        },
+        {
+          "id": "jwt-iat-nbf",
+          "title": "Token lacks issued-at / not-before claims",
+          "severity": "low",
+          "requirement": "iat and nbf let the verifier bound a token's validity window.",
+          "status": "unknown",
+          "evidence": "Present claims: email, exp, iat, role, sub, tenant",
+          "reference": ""
+        },
+        {
+          "id": "jwt-authz-claims",
+          "title": "Authorisation claims read from the token",
+          "severity": "medium",
+          "requirement": "Role or tenant claims in a token must never be the client's only protection; the server must re-derive them.",
+          "status": "unknown",
+          "evidence": "Carries role, tenant, sub. If the server trusts these without a fresh lookup, a forged or replayed token escalates silently — test it with `hornet authz` using two tokens.",
+          "reference": "OWASP ASVS 4.1.3"
+        },
+        {
+          "id": "jwt-pii-plaintext",
+          "title": "Personal data readable in the token",
+          "severity": "low",
+          "requirement": "JWS payloads are base64, not encrypted — anyone holding the token reads them.",
+          "status": "fail",
+          "evidence": "Claims include: email",
+          "reference": "OWASP ASVS 6.1.1"
+        }
+      ],
+      "forged": [
+        {
+          "claim": "role",
+          "original": "user",
+          "forged": "admin",
+          "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InBvcnRhbC1rZXktMSJ9.eyJzdWIiOiJhbGljZS5jaGVuIiwicm9sZSI6ImFkbWluIiwidGVuYW50IjoiYWNtZSIsImVtYWlsIjoiYWxpY2UuY2hlbkBhY21lLmV4YW1wbGUiLCJpYXQiOjE3OTcwNjk1NjAsImV4cCI6MTc5NzY3NDM2MH0.TlMEoOMs2CCKtGy6eGwkbuJGNU-NV-f5z7MpjTuu70o"
+        }
+      ],
+      "secret_recovered": true
+    },
+    "web_probes": {
+      "counts": {
+        "confirmed": 1,
+        "clean": 3,
+        "skipped": 1
+      },
+      "summary": "1 web injection point(s) were confirmed by differential proof across 5 parameter test(s); 0 remain suspected and need manual confirmation.",
+      "results": [
+        {
+          "probe": "sqli",
+          "url": "https://shop.acme.example/product?category=books",
+          "status": "confirmed",
+          "note": "category (single-quote string): true/false payloads diverge reproducibly",
+          "finding": "SQL injection in parameter 'category'"
+        },
+        {
+          "probe": "traversal",
+          "url": "https://shop.acme.example/download?file=terms.pdf",
+          "status": "clean",
+          "note": "file: all traversal payloads rejected with 404",
+          "finding": ""
+        },
+        {
+          "probe": "xss",
+          "url": "https://shop.acme.example/search?q=shoes",
+          "status": "clean",
+          "note": "q: reflected but encoded (html-context)",
+          "finding": ""
+        },
+        {
+          "probe": "redirect",
+          "url": "https://portal.acme.example/login?next=/dashboard",
+          "status": "clean",
+          "note": "next: only relative paths accepted",
+          "finding": ""
+        },
+        {
+          "probe": "ssrf",
+          "url": "https://portal.acme.example/preview?url=https://x",
+          "status": "skipped",
+          "note": "no --ssrf-canary supplied, so SSRF was not tested",
+          "finding": ""
+        }
+      ]
+    },
+    "authz": {
+      "endpoints": [
+        "https://portal.acme-corp.example/api/public/status",
+        "https://portal.acme-corp.example/api/invoices/4112",
+        "https://portal.acme-corp.example/api/invoices/4408",
+        "https://portal.acme-corp.example/api/me",
+        "https://portal.acme-corp.example/admin/users"
+      ],
+      "identities": [
+        {
+          "name": "anonymous",
+          "role": "anonymous"
+        },
+        {
+          "name": "alice.chen",
+          "role": "user"
+        },
+        {
+          "name": "r.moreau",
+          "role": "user"
+        },
+        {
+          "name": "svc-admin",
+          "role": "admin"
+        }
+      ],
+      "grid": [
+        {
+          "endpoint": "https://portal.acme-corp.example/api/public/status",
+          "method": "GET",
+          "identity": "anonymous",
+          "role": "anonymous",
+          "status": 200,
+          "length": 45,
+          "denied": false,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/public/status",
+          "method": "GET",
+          "identity": "alice.chen",
+          "role": "user",
+          "status": 200,
+          "length": 45,
+          "denied": false,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/public/status",
+          "method": "GET",
+          "identity": "r.moreau",
+          "role": "user",
+          "status": 200,
+          "length": 45,
+          "denied": false,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/public/status",
+          "method": "GET",
+          "identity": "svc-admin",
+          "role": "admin",
+          "status": 200,
+          "length": 45,
+          "denied": false,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/me",
+          "method": "GET",
+          "identity": "anonymous",
+          "role": "anonymous",
+          "status": 401,
+          "length": 27,
+          "denied": true,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/me",
+          "method": "GET",
+          "identity": "alice.chen",
+          "role": "user",
+          "status": 200,
+          "length": 46,
+          "denied": false,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/me",
+          "method": "GET",
+          "identity": "r.moreau",
+          "role": "user",
+          "status": 200,
+          "length": 45,
+          "denied": false,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/me",
+          "method": "GET",
+          "identity": "svc-admin",
+          "role": "admin",
+          "status": 200,
+          "length": 46,
+          "denied": false,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/invoices/4112",
+          "method": "GET",
+          "identity": "anonymous",
+          "role": "anonymous",
+          "status": 401,
+          "length": 27,
+          "denied": true,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/invoices/4112",
+          "method": "GET",
+          "identity": "alice.chen",
+          "role": "user",
+          "status": 200,
+          "length": 81,
+          "denied": false,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/invoices/4112",
+          "method": "GET",
+          "identity": "r.moreau",
+          "role": "user",
+          "status": 200,
+          "length": 81,
+          "denied": false,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/invoices/4112",
+          "method": "GET",
+          "identity": "svc-admin",
+          "role": "admin",
+          "status": 200,
+          "length": 81,
+          "denied": false,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/invoices/4112",
+          "method": "GET",
+          "identity": "r.moreau",
+          "role": "user",
+          "status": 200,
+          "length": 81,
+          "denied": false,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/invoices/4408",
+          "method": "GET",
+          "identity": "anonymous",
+          "role": "anonymous",
+          "status": 401,
+          "length": 27,
+          "denied": true,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/invoices/4408",
+          "method": "GET",
+          "identity": "alice.chen",
+          "role": "user",
+          "status": 403,
+          "length": 47,
+          "denied": true,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/invoices/4408",
+          "method": "GET",
+          "identity": "r.moreau",
+          "role": "user",
+          "status": 200,
+          "length": 88,
+          "denied": false,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/invoices/4408",
+          "method": "GET",
+          "identity": "svc-admin",
+          "role": "admin",
+          "status": 200,
+          "length": 88,
+          "denied": false,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/admin/users",
+          "method": "GET",
+          "identity": "anonymous",
+          "role": "anonymous",
+          "status": 401,
+          "length": 27,
+          "denied": true,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/admin/users",
+          "method": "GET",
+          "identity": "alice.chen",
+          "role": "user",
+          "status": 200,
+          "length": 143,
+          "denied": false,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/admin/users",
+          "method": "GET",
+          "identity": "r.moreau",
+          "role": "user",
+          "status": 200,
+          "length": 143,
+          "denied": false,
+          "error": ""
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/admin/users",
+          "method": "GET",
+          "identity": "svc-admin",
+          "role": "admin",
+          "status": 200,
+          "length": 143,
+          "denied": false,
+          "error": ""
+        }
+      ],
+      "divergences": [
+        {
+          "endpoint": "https://portal.acme-corp.example/admin/users",
+          "method": "GET",
+          "kind": "vertical",
+          "severity": "high",
+          "title": "Privilege boundary not enforced (vertical escalation)",
+          "detail": "The policy declared for this endpoint requires admin, yet a user session receives exactly the same payload as svc-admin. The role check is missing or applied only in the interface.",
+          "privileged_identity": "alice.chen",
+          "privileged_role": "user",
+          "bystander_identity": "svc-admin",
+          "bystander_role": "admin",
+          "evidence": "declared policy: min_role=admin\nalice.chen   (user) → user: HTTP 200, 143 bytes, keys=last_login,role,user\nsvc-admin    (admin) → admin: HTTP 200, 143 bytes, keys=last_login,role,user\ncontent digest 94abc731bfc71813bae8f5be — identical bodies"
+        },
+        {
+          "endpoint": "https://portal.acme-corp.example/api/invoices/4112",
+          "method": "GET",
+          "kind": "horizontal",
+          "severity": "high",
+          "title": "Object-level authorisation missing (IDOR)",
+          "detail": "r.moreau asked for the object that belongs to alice.chen (GET https://portal.acme-corp.example/api/invoices/4112) and received byte-identical content to what the owner receives. Ownership is not checked.",
+          "privileged_identity": "r.moreau",
+          "privileged_role": "user",
+          "bystander_identity": "alice.chen",
+          "bystander_role": "user",
+          "evidence": "REQUEST (as r.moreau)\nGET https://portal.acme-corp.example/api/invoices/4112\n\nr.moreau     → user: HTTP 200, 81 bytes, keys=iban,invoice,owner,total\nalice.chen   → user: HTTP 200, 81 bytes, keys=iban,invoice,owner,total   (owner)\ncontent digest 2c1abf5c32a13814c4fcccb9 — identical bodies for a record owned by alice.chen"
+        }
+      ],
+      "notes": [
+        "write methods skipped (POST, PUT): re-run with --allow-write if the client has agreed to state-changing tests"
+      ]
+    },
+    "logic": {
+      "operator": "a.bokharaei",
+      "started": "2026-01-12T10:04:00+00:00",
+      "playbooks": [
+        {
+          "id": "account-recovery",
+          "title": "Account Lifecycle & Recovery Logic",
+          "why": "Password reset, invitation and email-change flows are where confidentiality breaks without a single injection bug. They are pure logic: whose token is accepted, how long it lives, who it was issued to, and whether changing an email address re-verifies it.",
+          "requires": "Two accounts you control, plus access to both mailboxes.",
+          "progress": {
+            "pass": 5,
+            "fails": 1,
+            "n/a": 0,
+            "blocked": 0,
+            "unanswered": 0
+          },
+          "steps": [
+            {
+              "id": "reset-token-owner",
+              "prompt": "Use account A's reset token to reset account B",
+              "how": "Request a reset for A, capture the token from the link, then submit it with B's user identifier (or change the identifier field in the request body).",
+              "expect": "The token is bound to A and the server refuses any foreign identifier.",
+              "verdict": "pass",
+              "note": "token bound to the requesting account"
+            },
+            {
+              "id": "reset-token-reuse",
+              "prompt": "Reuse a reset token after it has been consumed",
+              "how": "Complete a reset, then replay the same link a second time and a third time minutes later.",
+              "expect": "The token is invalidated on first use and the link fails.",
+              "verdict": "pass",
+              "note": "replay returned 410"
+            },
+            {
+              "id": "reset-token-lifetime",
+              "prompt": "Use a reset token after its stated lifetime",
+              "how": "Issue a token, decrypt or wait out its expiry window, then submit it.",
+              "expect": "The server rejects expired tokens rather than trusting the client-side timer.",
+              "verdict": "pass",
+              "note": "expired at 30 minutes as documented"
+            },
+            {
+              "id": "reset-host-header",
+              "prompt": "Poison the reset link through the Host or X-Forwarded-Host header",
+              "how": "Trigger a reset with Host attacker.example and read the resulting email; the link's domain shows where the token will be sent next.",
+              "expect": "Links are built from a fixed, configured base URL, never from the request host.",
+              "verdict": "fails",
+              "note": "reset link used Host: attacker.example"
+            },
+            {
+              "id": "email-change-verification",
+              "prompt": "Change the account email without verifying the new address",
+              "how": "Set a new email on your profile, then immediately use password reset — and try logging in with the new address before the confirmation email is clicked.",
+              "expect": "The new address is inert until confirmed, and the old address is notified.",
+              "verdict": "pass",
+              "note": "new address inert until confirmed"
+            },
+            {
+              "id": "invite-role-escalation",
+              "prompt": "Invite a user with a role higher than your own",
+              "how": "As a member, send an invitation with role=admin, or accept an invitation issued by another tenant.",
+              "expect": "The server derives the role from the inviter's permissions and the tenant context.",
+              "verdict": "pass",
+              "note": "role capped at the inviter's own"
+            }
+          ],
+          "findings": [
+            {
+              "step": "reset-token-owner",
+              "title": "Password reset token not bound to its user",
+              "severity": "critical",
+              "impact": "Any attacker holding a token for their own account can take over any other account.",
+              "remediation": "Store the token against the user row with a single-use nonce; on redemption, look the user up *by token* and ignore any identifier in the request body."
+            },
+            {
+              "step": "reset-token-reuse",
+              "title": "Password reset token remains valid after use",
+              "severity": "high",
+              "impact": "A token leaked through history, proxies, mail archives or shoulders stays live, enabling account takeover long after the legitimate reset.",
+              "remediation": "Delete or mark consumed inside the same transaction that commits the new password."
+            },
+            {
+              "step": "reset-token-lifetime",
+              "title": "Reset token has no enforced expiry",
+              "severity": "medium",
+              "impact": "Old email remains sufficient to take an account over months later.",
+              "remediation": "Record issued_at, reject tokens older than 15–30 minutes, and rotate the secret used to sign them."
+            },
+            {
+              "step": "reset-host-header",
+              "title": "Password reset link built from an attacker-controlled host header",
+              "severity": "high",
+              "impact": "An unauthenticated attacker triggers a reset for a victim and receives the token on their own domain, achieving account takeover without any other bug.",
+              "remediation": "Build absolute URLs from a configured base URL; otherwise validate Host against an allow-list and disable X-Forwarded-Host trust at the edge."
+            },
+            {
+              "step": "email-change-verification",
+              "title": "Account email can be changed without verifying the new address",
+              "severity": "high",
+              "impact": "An attacker with a hijacked session converts it into permanent, persistent access.",
+              "remediation": "Require confirmation of the new address before it becomes the login identity, notify the old address, and revoke sessions on change."
+            },
+            {
+              "step": "invite-role-escalation",
+              "title": "Invitation accepts a role above the inviter's own privileges",
+              "severity": "high",
+              "impact": "Any tenant member can promote themselves to administrator and reach every record in the tenant.",
+              "remediation": "Derive the granted role server-side with a monotonic check (granted ⊆ inviter), and scope invitations to the tenant that issued them."
+            }
+          ]
+        },
+        {
+          "id": "ecommerce-pricing",
+          "title": "Commerce Pricing, Discounts & Cart Integrity",
+          "why": "Pricing logic lives in application code, not in the framework, so it is where money leaks. Every one of these bugs pays the tester directly or costs the merchant directly, which is why bounty programmes rank them among the highest-value findings a manual tester can submit.",
+          "requires": "A customer account and a paid test order (or the client's sandbox merchant).",
+          "progress": {
+            "pass": 3,
+            "fails": 2,
+            "n/a": 0,
+            "blocked": 1,
+            "unanswered": 0
+          },
+          "steps": [
+            {
+              "id": "negative-quantity",
+              "prompt": "Submit a negative or zero quantity and check whether the total reverses",
+              "how": "Add an item to the cart, intercept the update request, set quantity to -1, and read the resulting order total. Repeat with 0 and with a decimal such as 0.4.",
+              "expect": "The server rejects the value or clamps it to a valid quantity; the total never drops.",
+              "verdict": "fails",
+              "note": "quantity=-1 accepted; order total became -€42.00"
+            },
+            {
+              "id": "price-tampering",
+              "prompt": "Change the unit price in the request and see whether the server honours it",
+              "how": "Replay the checkout request with the unit price, subtotal or total lowered to 1, and with the currency code swapped for a cheaper one.",
+              "expect": "The server recomputes every price from its own records and ignores client-supplied amounts.",
+              "verdict": "pass",
+              "note": "server recomputed from catalogue"
+            },
+            {
+              "id": "coupon-reuse",
+              "prompt": "Apply the same coupon more than once and to ineligible items",
+              "how": "Apply a single-use coupon twice in one order, in two concurrent requests, and on a second order from the same account.",
+              "expect": "The second attempt is refused with a clear message; the discount is consumed once.",
+              "verdict": "fails",
+              "note": "WELCOME10 applied on two consecutive orders"
+            },
+            {
+              "id": "coupon-stacking",
+              "prompt": "Combine discounts that the interface allows only one at a time",
+              "how": "Apply a percentage coupon and a fixed-amount gift card in sequence, then replay both in one request body.",
+              "expect": "The rules engine rejects incompatible combinations server-side.",
+              "verdict": "blocked",
+              "note": "no gift-card instrument in the staging tenant"
+            },
+            {
+              "id": "cart-race",
+              "prompt": "Buy more stock than exists by racing the checkout",
+              "how": "Place two orders for the last unit in parallel from two accounts, or fire ten concurrent checkouts for one item with stock of one.",
+              "expect": "One order succeeds and the rest fail cleanly; stock never goes negative.",
+              "verdict": "pass",
+              "note": "20 concurrent checkouts, stock stayed at 0"
+            },
+            {
+              "id": "refund-abuse",
+              "prompt": "Refund more than was paid, or refund twice",
+              "how": "Request a refund, then replay the same refund request; try a partial refund amount larger than the line item.",
+              "expect": "Refunds are idempotent and capped at the amount actually captured.",
+              "verdict": "pass",
+              "note": "second refund rejected with 409"
+            }
+          ],
+          "findings": [
+            {
+              "step": "negative-quantity",
+              "title": "Negative quantity accepted, reversing the order total",
+              "severity": "critical",
+              "impact": "An attacker can place orders that pay them instead of charging them, or drain gift-card balances, at whatever rate the store permits.",
+              "remediation": "Validate quantity as an integer within 1..stock_limit before any arithmetic, and store money as integer minor units so a sign error cannot silently invert a total."
+            },
+            {
+              "step": "price-tampering",
+              "title": "Client-supplied price trusted by the checkout service",
+              "severity": "critical",
+              "impact": "Any customer can buy any product at any price, including zero.",
+              "remediation": "Treat the request as a product-id and quantity list only. Resolve price server-side from the catalogue at the moment of capture, and sign the cart between steps."
+            },
+            {
+              "step": "coupon-reuse",
+              "title": "Single-use coupon reusable or replayable",
+              "severity": "high",
+              "impact": "Marketing spend is consumed by one person instead of the intended audience.",
+              "remediation": "Mark redemption atomically in the same transaction that creates the order (UPDATE ... WHERE redeemed_at IS NULL), never with a read-then-write pair."
+            },
+            {
+              "step": "coupon-stacking",
+              "title": "Discount combinations enforced only in the interface",
+              "severity": "medium",
+              "impact": "Orders are discounted twice, cutting margin on every affected sale.",
+              "remediation": "Evaluate the full discount set server-side against an explicit compatibility matrix and reject the request rather than silently dropping a code."
+            },
+            {
+              "step": "cart-race",
+              "title": "Inventory not decremented atomically, allowing oversell",
+              "severity": "high",
+              "impact": "Stock is sold to more buyers than exists, producing cancellations, refunds and public complaints that outlast the bug.",
+              "remediation": "Decrement stock with a conditional update (SET stock = stock - 1 WHERE stock >= 1) inside the order transaction, and verify the affected row count."
+            },
+            {
+              "step": "refund-abuse",
+              "title": "Refund endpoint not idempotent and not bounded by captured amount",
+              "severity": "high",
+              "impact": "A customer can withdraw more money than they paid, repeatedly.",
+              "remediation": "Key refunds on the payment intent, cap them at captured minus already-refunded, and reject a repeated idempotency key with the original result."
+            }
+          ]
+        },
+        {
+          "id": "financial-limits",
+          "title": "Financial Limits, Rate Limits & Abuse Resistance",
+          "why": "Limits are the thing that turns a working feature into a safe one. Wherever a numeric cap exists — transfer size, withdrawal count, retry count, free tier — that cap is a security control, and testing it is the difference between \"we wrote a limit\" and \"the limit holds\".",
+          "requires": "Access to a sandbox or staging environment with non-production money.",
+          "progress": {
+            "pass": 0,
+            "fails": 0,
+            "n/a": 6,
+            "blocked": 0,
+            "unanswered": 0
+          },
+          "steps": [
+            {
+              "id": "limit-bypass-race",
+              "prompt": "Exceed a per-user limit by sending concurrent requests",
+              "how": "Fire ten transfer requests simultaneously when the daily cap allows one, and compare the resulting balances with the ledger.",
+              "expect": "The cap is enforced with a database constraint or lock, so exactly one succeeds.",
+              "verdict": "n/a",
+              "note": "no money movement in the staging environment"
+            },
+            {
+              "id": "limit-parameter-tamper",
+              "prompt": "Raise your own limit through a request parameter",
+              "how": "Replay the transfer with limit=100000, with the limit field removed, and with the value as a string, an array and a negative number.",
+              "expect": "Limits come from the server-side policy for the account tier; nothing in the body is trusted.",
+              "verdict": "n/a",
+              "note": "no money movement in the staging environment"
+            },
+            {
+              "id": "negative-transfer",
+              "prompt": "Send a negative amount to reverse the direction of a transfer",
+              "how": "Transfer -50 to another account, then attempt to withdraw a negative amount.",
+              "expect": "Amounts are validated as positive in minor units before any movement of funds.",
+              "verdict": "n/a",
+              "note": "no money movement in the staging environment"
+            },
+            {
+              "id": "currency-confusion",
+              "prompt": "Move funds between currencies at the wrong rate",
+              "how": "Set the debit currency to a low-value one and the credit currency to a high-value one in the same request.",
+              "expect": "Each side carries its own validated currency and the conversion is server-side.",
+              "verdict": "n/a",
+              "note": "no money movement in the staging environment"
+            },
+            {
+              "id": "retry-amplification",
+              "prompt": "Turn a timeout into a double spend",
+              "how": "Send a transfer that times out, then retry it manually. Check the ledger for two entries and the balance for one debit.",
+              "expect": "The operation is idempotent through a client-supplied key with the same result returned.",
+              "verdict": "n/a",
+              "note": "no money movement in the staging environment"
+            },
+            {
+              "id": "free-tier-abuse",
+              "prompt": "Reset the free tier by rotating identifiers",
+              "how": "Sign up again with a plus-addressed email, a new IP and a fresh device fingerprint to see which signal the quota actually keys on.",
+              "expect": "The quota keys on an identity the attacker cannot cheaply rotate, and abuse is rate-limited.",
+              "verdict": "n/a",
+              "note": "single-tenant deployment, no free tier"
+            }
+          ],
+          "findings": [
+            {
+              "step": "limit-bypass-race",
+              "title": "Per-account limit bypassable with concurrent requests (TOCTOU)",
+              "severity": "critical",
+              "impact": "Money or inventory moves far beyond the designed cap, creating direct financial loss and regulatory reporting obligations.",
+              "remediation": "Enforce the cap with a conditional database update or SELECT ... FOR UPDATE inside the transaction that writes the ledger entry; never count rows and then insert."
+            },
+            {
+              "step": "limit-parameter-tamper",
+              "title": "Transaction limit accepted from the client",
+              "severity": "high",
+              "impact": "The cap is decorative; any account can move unlimited value.",
+              "remediation": "Look the limit up from the account's tier server-side on every request, and log any client-supplied limit value as an anomaly."
+            },
+            {
+              "step": "negative-transfer",
+              "title": "Negative amount reverses the direction of a transfer",
+              "severity": "critical",
+              "impact": "A withdrawal becomes a deposit and a payment becomes a refund to the attacker.",
+              "remediation": "Represent money as a positive integer in minor units with an explicit direction field, and reject amounts ≤ 0 at the boundary."
+            },
+            {
+              "step": "currency-confusion",
+              "title": "Mixed-currency request allows conversion at an attacker-chosen rate",
+              "severity": "critical",
+              "impact": "Arbitrage drains the float; the loss compounds with every request.",
+              "remediation": "Bind the currency to the account and to the instrument, not to the request; take rates from a single server-side source with an audit trail."
+            },
+            {
+              "step": "retry-amplification",
+              "title": "Non-idempotent money movement on retry",
+              "severity": "critical",
+              "impact": "Users and attackers alike double-spend; reconciliation breaks trust in the ledger.",
+              "remediation": "Require an idempotency key per operation, persist it before side effects, and return the recorded result for a repeated key."
+            },
+            {
+              "step": "free-tier-abuse",
+              "title": "Free-tier quota keyed on easily rotated identifiers",
+              "severity": "medium",
+              "impact": "Infrastructure costs scale with attacker convenience; abuse tooling is cheap to build.",
+              "remediation": "Layer quotas across account, payment instrument, device and network signals, and alert on correlated signup bursts rather than relying on any single key."
+            }
+          ]
+        },
+        {
+          "id": "tenant-isolation",
+          "title": "Multi-Tenant Isolation & Workflow State",
+          "why": "Anything that is \"shared\" in a SaaS product — object identifiers, exports, webhooks, background jobs — is a boundary an attacker will test. Isolation bugs are the fastest path from one paying customer to every paying customer, and they rarely show up in scanners because both tenants are legitimately authenticated.",
+          "requires": "Accounts in two separate tenants (or two organisations) that you control.",
+          "progress": {
+            "pass": 5,
+            "fails": 0,
+            "n/a": 0,
+            "blocked": 1,
+            "unanswered": 0
+          },
+          "steps": [
+            {
+              "id": "id-enumeration",
+              "prompt": "Read another tenant's object by changing only its identifier",
+              "how": "Take an object id from tenant B, request it while authenticated to tenant A, and repeat with the identifier in the request body, a header and a query parameter.",
+              "expect": "The response is 404 or 403 and equally indistinguishable for \"not yours\" and \"not found\".",
+              "verdict": "pass",
+              "note": "cross-tenant id returned 404"
+            },
+            {
+              "id": "tenant-header-swap",
+              "prompt": "Supply another tenant's identifier in a header, path or JWT claim",
+              "how": "Change the X-Tenant-Id header, the tenant segment of the path, and a tenant claim in a token you can re-sign or that has no signature check.",
+              "expect": "The tenant is derived from the authenticated session only; supplied values are ignored.",
+              "verdict": "pass",
+              "note": "tenant derived from session only"
+            },
+            {
+              "id": "export-leak",
+              "prompt": "Run an export or report that includes another tenant's rows",
+              "how": "Trigger the CSV/PDF export in tenant A while filtering by an id owned by tenant B, and inspect the generated file's row set.",
+              "expect": "The export queries through the same tenant-scoped accessor as the UI.",
+              "verdict": "blocked",
+              "note": "export queue disabled in staging"
+            },
+            {
+              "id": "webhook-replay",
+              "prompt": "Point a webhook at yourself and replay a signed delivery",
+              "how": "Register a webhook URL you control, capture a delivery, and replay it to the client's receiver — then replay it a second time to check idempotency.",
+              "expect": "Deliveries are signed with a per-endpoint secret, carry a timestamp, and duplicates are ignored.",
+              "verdict": "pass",
+              "note": "duplicate delivery ignored, signature verified"
+            },
+            {
+              "id": "job-crossread",
+              "prompt": "Read another tenant's background-job result",
+              "how": "Start a long-running job in tenant A, then request the job-status endpoint with a job id belonging to tenant B.",
+              "expect": "Job ids are checked against the caller's tenant before the result is returned.",
+              "verdict": "pass",
+              "note": "job scoped to the polling tenant"
+            },
+            {
+              "id": "sequential-approval",
+              "prompt": "Skip a required workflow step (approval, KYC, payment)",
+              "how": "Walk the flow normally once, then jump straight to the final confirmation by calling the last endpoint directly.",
+              "expect": "Each step validates that its prerequisites are satisfied server-side.",
+              "verdict": "pass",
+              "note": "out-of-order transition rejected"
+            }
+          ],
+          "findings": [
+            {
+              "step": "id-enumeration",
+              "title": "Cross-tenant object read through identifier substitution",
+              "severity": "critical",
+              "impact": "One customer account reads every other customer's records in the affected object type.",
+              "remediation": "Resolve objects through a tenant-scoped repository that injects tenant_id into every query, and return a uniform 404 for both missing and unauthorised objects."
+            },
+            {
+              "step": "tenant-header-swap",
+              "title": "Tenant context accepted from a client-controlled value",
+              "severity": "critical",
+              "impact": "An attacker switches tenant with one header and inherits that tenant's permissions.",
+              "remediation": "Bind tenant_id to the session at authentication, sign it into the token, and never accept it from a header, path segment or body field."
+            },
+            {
+              "step": "export-leak",
+              "title": "Export and reporting paths bypass tenant scoping",
+              "severity": "critical",
+              "impact": "Bulk data exfiltration of other tenants' records in a single request.",
+              "remediation": "Route exports through the same authorisation layer as interactive reads; add a test that asserts an export for tenant A contains no tenant B rows."
+            },
+            {
+              "step": "webhook-replay",
+              "title": "Webhook deliveries unsigned or replayable",
+              "severity": "high",
+              "impact": "A receiver cannot distinguish a genuine event from an injected one, so orders can be forged.",
+              "remediation": "Sign payloads with HMAC over timestamp plus body using a per-endpoint secret, document the verification snippet, and reject timestamps older than five minutes."
+            },
+            {
+              "step": "job-crossread",
+              "title": "Asynchronous job results readable across tenants",
+              "severity": "high",
+              "impact": "Long-running job output leaks the same records the synchronous API protects.",
+              "remediation": "Store the tenant on the job record and authorise the poll against it, exactly as the synchronous endpoint does."
+            },
+            {
+              "step": "sequential-approval",
+              "title": "Required workflow prerequisites skippable",
+              "severity": "high",
+              "impact": "Approval, KYC, fraud or payment gates are bypassed, enabling financial and regulatory exposure that a technical fix alone cannot remediate retroactively.",
+              "remediation": "Model the workflow as a server-side state machine; every transition asserts the current state and the actor's permission, and rejects out-of-order requests."
+            }
+          ]
+        }
+      ],
+      "coverage": {
+        "total_steps": 24,
+        "passed": [
+          {
+            "playbook": "Account Lifecycle & Recovery Logic",
+            "step": "Use account A's reset token to reset account B"
+          },
+          {
+            "playbook": "Account Lifecycle & Recovery Logic",
+            "step": "Reuse a reset token after it has been consumed"
+          },
+          {
+            "playbook": "Account Lifecycle & Recovery Logic",
+            "step": "Use a reset token after its stated lifetime"
+          },
+          {
+            "playbook": "Account Lifecycle & Recovery Logic",
+            "step": "Change the account email without verifying the new address"
+          },
+          {
+            "playbook": "Account Lifecycle & Recovery Logic",
+            "step": "Invite a user with a role higher than your own"
+          },
+          {
+            "playbook": "Commerce Pricing, Discounts & Cart Integrity",
+            "step": "Change the unit price in the request and see whether the server honours it"
+          },
+          {
+            "playbook": "Commerce Pricing, Discounts & Cart Integrity",
+            "step": "Buy more stock than exists by racing the checkout"
+          },
+          {
+            "playbook": "Commerce Pricing, Discounts & Cart Integrity",
+            "step": "Refund more than was paid, or refund twice"
+          },
+          {
+            "playbook": "Multi-Tenant Isolation & Workflow State",
+            "step": "Read another tenant's object by changing only its identifier"
+          },
+          {
+            "playbook": "Multi-Tenant Isolation & Workflow State",
+            "step": "Supply another tenant's identifier in a header, path or JWT claim"
+          },
+          {
+            "playbook": "Multi-Tenant Isolation & Workflow State",
+            "step": "Point a webhook at yourself and replay a signed delivery"
+          },
+          {
+            "playbook": "Multi-Tenant Isolation & Workflow State",
+            "step": "Read another tenant's background-job result"
+          },
+          {
+            "playbook": "Multi-Tenant Isolation & Workflow State",
+            "step": "Skip a required workflow step (approval, KYC, payment)"
+          }
+        ],
+        "failed": [
+          {
+            "playbook": "Account Lifecycle & Recovery Logic",
+            "step": "Poison the reset link through the Host or X-Forwarded-Host header"
+          },
+          {
+            "playbook": "Commerce Pricing, Discounts & Cart Integrity",
+            "step": "Submit a negative or zero quantity and check whether the total reverses"
+          },
+          {
+            "playbook": "Commerce Pricing, Discounts & Cart Integrity",
+            "step": "Apply the same coupon more than once and to ineligible items"
+          }
+        ],
+        "blocked": [
+          {
+            "playbook": "Commerce Pricing, Discounts & Cart Integrity",
+            "step": "Combine discounts that the interface allows only one at a time",
+            "reason": "no gift-card instrument in the staging tenant"
+          },
+          {
+            "playbook": "Multi-Tenant Isolation & Workflow State",
+            "step": "Run an export or report that includes another tenant's rows",
+            "reason": "export queue disabled in staging"
+          }
+        ],
+        "not_applicable": [
+          {
+            "playbook": "Financial Limits, Rate Limits & Abuse Resistance",
+            "step": "Exceed a per-user limit by sending concurrent requests"
+          },
+          {
+            "playbook": "Financial Limits, Rate Limits & Abuse Resistance",
+            "step": "Raise your own limit through a request parameter"
+          },
+          {
+            "playbook": "Financial Limits, Rate Limits & Abuse Resistance",
+            "step": "Send a negative amount to reverse the direction of a transfer"
+          },
+          {
+            "playbook": "Financial Limits, Rate Limits & Abuse Resistance",
+            "step": "Move funds between currencies at the wrong rate"
+          },
+          {
+            "playbook": "Financial Limits, Rate Limits & Abuse Resistance",
+            "step": "Turn a timeout into a double spend"
+          },
+          {
+            "playbook": "Financial Limits, Rate Limits & Abuse Resistance",
+            "step": "Reset the free tier by rotating identifiers"
+          }
+        ],
+        "unanswered": [],
+        "complete": true,
+        "editorial": "3 of 24 business-logic checks failed and 2 could not be exercised in this environment. The blocked checks are listed so the client can arrange access and close the gap."
+      }
+    },
+    "federation": {
+      "counts": {
+        "pass": 3,
+        "fail": 6,
+        "unknown": 5,
+        "n/a": 0
+      },
+      "protocols": [
+        "SAML 2.0",
+        "OAuth 2.0",
+        "OpenID Connect",
+        "SSO edge"
+      ],
+      "checks": [
+        {
+          "id": "saml-assertion-unsigned",
+          "title": "SAML response signature does not cover the assertion",
+          "protocol": "saml",
+          "severity": "critical",
+          "requirement": "The signature must cover the assertion that is consumed, not only the enclosing Response element.",
+          "reference": "SAML 2.0 Core §5.4.2; OWASP SAML Security Cheat Sheet",
+          "status": "fail",
+          "evidence": "The Response is signed, but 1 of 1 Assertion element(s) carry no <ds:Signature>. NameID observed: alice.chen@acme-corp.example"
+        },
+        {
+          "id": "saml-audience",
+          "title": "Audience restriction declared",
+          "protocol": "saml",
+          "severity": "high",
+          "requirement": "The consumer must reject assertions whose Audience is not its own SP entity ID.",
+          "reference": "SAML 2.0 Profiles §4.1.4.2",
+          "status": "pass",
+          "evidence": "Audience in the assertion: urn:acme:portal. Confirm the SP compares this value and rejects mismatches."
+        },
+        {
+          "id": "saml-recipient",
+          "title": "Assertion is bound to a single recipient",
+          "protocol": "saml",
+          "severity": "high",
+          "requirement": "Destination and SubjectConfirmationData Recipient must match the consumer's ACS URL.",
+          "reference": "SAML 2.0 Profiles §4.1.4.3",
+          "status": "pass",
+          "evidence": "Destination=(absent); Recipient=https://portal.acme-corp.example/saml/acs"
+        },
+        {
+          "id": "saml-replay",
+          "title": "Assertion carries replay protections",
+          "protocol": "saml",
+          "severity": "high",
+          "requirement": "Assertions must expire quickly and be single-use, keyed on InResponseTo or OneTimeUse.",
+          "reference": "SAML 2.0 Profiles §4.1.4.5; OWASP ASVS 3.5.4",
+          "status": "pass",
+          "evidence": "NotOnOrAfter=2026-01-12T10:05:00Z; InResponseTo=_f1c2a9; OneTimeUse=no"
+        },
+        {
+          "id": "oauth-redirect-uri",
+          "title": "Redirect URI is fully qualified",
+          "protocol": "oauth",
+          "severity": "high",
+          "requirement": "redirect_uri must be compared exactly against a registered value.",
+          "reference": "RFC 6749 §3.1.2.3",
+          "status": "unknown",
+          "evidence": "redirect_uri=https://portal.acme-corp.example/callback looks well formed; exact-match enforcement was not observable passively — confirm with an active probe using a modified path and host."
+        },
+        {
+          "id": "oauth-pkce",
+          "title": "Public client without PKCE",
+          "protocol": "oauth",
+          "severity": "high",
+          "requirement": "Public clients must send a code_challenge using S256.",
+          "reference": "RFC 7636; OAuth 2.0 Security BCP §2.1",
+          "status": "fail",
+          "evidence": "response_type=code with no code_challenge in the request."
+        },
+        {
+          "id": "oauth-state",
+          "title": "State parameter present",
+          "protocol": "oauth",
+          "severity": "high",
+          "requirement": "Every authorisation request must carry an unguessable state bound to the user's session.",
+          "reference": "RFC 6749 §10.12",
+          "status": "unknown",
+          "evidence": "state=k29fj3… observed in the request; its uniqueness and server-side binding need an active replay check."
+        },
+        {
+          "id": "oidc-nonce",
+          "title": "OIDC nonce present",
+          "protocol": "oidc",
+          "severity": "high",
+          "requirement": "OIDC requests must carry a nonce and the ID token must echo it.",
+          "reference": "OpenID Connect Core §3.1.2.1",
+          "status": "unknown",
+          "evidence": "nonce=7d1c8ab4e2… present; the ID token must be checked for the same value."
+        },
+        {
+          "id": "sso-cert-pinning",
+          "title": "IdP signing certificate exposed in metadata",
+          "protocol": "sso",
+          "severity": "info",
+          "requirement": "The SP must pin the IdP certificate and reject unknown signers.",
+          "reference": "SAML 2.0 Metadata §2.4.1",
+          "status": "unknown",
+          "evidence": "1 certificate(s) published for https://idp.acme-corp.example/metadata. Certificate roll-over is the operative risk: confirm the SP pins a specific key and treats an unknown signer as fatal."
+        },
+        {
+          "id": "sso-want-signed",
+          "title": "IdP metadata does not require signed assertions",
+          "protocol": "sso",
+          "severity": "high",
+          "requirement": "WantAssertionsSigned must be true on the SP side.",
+          "reference": "SAML 2.0 Metadata §2.4.4",
+          "status": "fail",
+          "evidence": "WantAssertionsSigned was absent or false in the supplied metadata."
+        },
+        {
+          "id": "sso-secret-in-artefact",
+          "title": "Client secret present in a supplied configuration",
+          "protocol": "sso",
+          "severity": "high",
+          "requirement": "Secrets must never be stored in a document that is shared or versioned.",
+          "reference": "OWASP ASVS 2.10.3",
+          "status": "fail",
+          "evidence": "The client registration JSON contains a client_secret value."
+        },
+        {
+          "id": "sso-pkce-disabled",
+          "title": "PKCE not required for the registered client",
+          "protocol": "oidc",
+          "severity": "high",
+          "requirement": "PKCE must be mandatory for public and first-party clients.",
+          "reference": "OAuth 2.0 Security BCP §2.1.1",
+          "status": "fail",
+          "evidence": "The client registration disables PKCE."
+        },
+        {
+          "id": "sso-device-grant",
+          "title": "Device authorisation grant enabled",
+          "protocol": "oauth",
+          "severity": "medium",
+          "requirement": "Device grants must be limited to clients that need them.",
+          "reference": "RFC 8628 §5.4",
+          "status": "fail",
+          "evidence": "Device grant is listed in the client's allowed grants."
+        },
+        {
+          "id": "sso-domain-proof",
+          "title": "Trusted domains enumerated for takeover review",
+          "protocol": "sso",
+          "severity": "high",
+          "requirement": "Every domain an IdP trusts for signup or JIT provisioning must be proven against dangling DNS and unclaimed providers.",
+          "reference": "OWASP SAML Security Cheat Sheet — domain ownership",
+          "status": "unknown",
+          "evidence": "Domains referenced by the provided metadata: idp.acme-corp.example. Verify MX/NS delegation and that no trusted domain resolves to a claimable cloud resource; that check needs DNS lookups, so it is left explicit rather than assumed."
+        }
+      ],
+      "summary": "The federation configuration was reviewed against 14 protocol requirements across SAML, OAuth and OIDC handling. 6 requirement(s) are not met in OAuth 2.0 and OpenID Connect and SAML 2.0 and SSO edge; 5 need an active check and are marked as such rather than assumed. Each finding names the norm it violates so the fix is unambiguous."
+    },
+    "tor": {
+      "enabled": true,
+      "bootstrap": 100,
+      "version": "0.4.8.10",
+      "initial_exit_ip": "185.220.101.4",
+      "rotations": 37,
+      "unique_exit_ips": 29
+    }
+  },
+  "ai_summary": "**acme-corp.example** is critically exposed. The assessment produced **19 findings** (3 critical, 11 high, 3 medium, 1 low, 1 informational) across 2 host(s) and 4 exposed service(s). Composite exposure score: **100.0/100**.\n\nImmediate attention is required for: Unauthenticated Redis exposed to the internet; Negative quantity accepted, reversing the order total; SAML response signature does not cover the assertion. These represent paths to direct compromise and should be treated as incidents in progress until proven otherwise.\n\nTesting covered 7 phases of the red-team lifecycle, mapping to 6 MITRE ATT&CK techniques (T1021, T1133, T1185, T1190, T1539, T1584).",
+  "ai_remediation": "### Within 24 hours\n- **Unauthenticated Redis exposed to the internet** (203.0.113.24:6379) — Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`, and block 6379 at the edge.\n- **Negative quantity accepted, reversing the order total** (Commerce Pricing, Discounts & Cart Integrity — Submit a negative or zero quantity and check whether the total reverses) — Validate quantity as an integer within 1..stock_limit before any arithmetic, and store money as integer minor units so a sign error cannot silently invert a total.\n- **SAML response signature does not cover the assertion** (SAML federation) — \n\n### Within 7 days\n- **SQL injection in product category filter** (https://www.acme-corp.example/shop?cat=12) — Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors, and add a regression test with a malicious `cat` value.\n- **CORS reflects arbitrary origins with credentials** (https://api.acme-corp.example/v2/profile) — Replace origin reflection with a strict allowlist and never combine wildcards with credentials.\n- **Privilege boundary not enforced (vertical escalation)** (GET https://portal.acme-corp.example/admin/users) — Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.\n- **Object-level authorisation missing (IDOR)** (GET https://portal.acme-corp.example/api/invoices/4112) — Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.\n- **Password reset link built from an attacker-controlled host header** (Account Lifecycle & Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header) — Build absolute URLs from a configured base URL; otherwise validate Host against an allow-list and disable X-Forwarded-Host trust at the edge.\n- **Single-use coupon reusable or replayable** (Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items) — Mark redemption atomically in the same transaction that creates the order (UPDATE ... WHERE redeemed_at IS NULL), never with a read-then-write pair.\n- **SQL injection in parameter 'category'** (https://shop.acme.example/product?category=books) — Use parameterised queries for every value; never concatenate input into SQL. Add a least-privilege database account, and keep database errors out of responses.\n- **Public client without PKCE** (OAUTH federation) — \n\n### Within 30 days\n- **CVE-2021-41773: Apache path traversal (version match)** (203.0.113.10:8080) — Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.\n- **Dangling CNAME: legacy.acme-corp.example** (legacy.acme-corp.example) — Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline.\n- **Device authorisation grant enabled** (OAUTH federation) — \n\n### Within 90 days\n- **Missing HTTP security headers** (https://www.acme-corp.example) — Terminate TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge.\n- **14 subdomains disclosed via certificate transparency** () — Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain.\n",
+  "risk_score": 100.0,
+  "severity_counts": {
+    "critical": 3,
+    "high": 11,
+    "medium": 3,
+    "low": 1,
+    "info": 1
+  },
+  "hosts": [
+    {
+      "address": "203.0.113.10",
+      "hostname": "www.acme-corp.example",
+      "os_hint": "",
+      "technologies": [
+        "nginx",
+        "react",
+        "cloudflare",
+        "php"
+      ],
+      "notes": [],
+      "ports": [
+        {
+          "port": 443,
+          "protocol": "tcp",
+          "state": "open",
+          "service": "https",
+          "product": "nginx",
+          "version": "1.24.0",
+          "banner": ""
+        },
+        {
+          "port": 80,
+          "protocol": "tcp",
+          "state": "open",
+          "service": "http",
+          "product": "nginx",
+          "version": "1.24.0",
+          "banner": ""
+        },
+        {
+          "port": 22,
+          "protocol": "tcp",
+          "state": "open",
+          "service": "ssh",
+          "product": "OpenSSH",
+          "version": "8.2p1",
+          "banner": ""
+        }
+      ]
+    },
+    {
+      "address": "203.0.113.24",
+      "hostname": "cache.acme-corp.example",
+      "os_hint": "",
+      "technologies": [
+        "redis"
+      ],
+      "notes": [],
+      "ports": [
+        {
+          "port": 6379,
+          "protocol": "tcp",
+          "state": "open",
+          "service": "redis",
+          "product": "Redis",
+          "version": "6.2.6",
+          "banner": ""
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "phase": "scanning",
+      "status": "ok",
+      "started": "2026-12-12T09:59:20+00:00",
+      "finished": "",
+      "duration": 486.2,
+      "summary": "3 open ports on the edge, Redis exposed on the cache node.",
+      "error": "",
+      "artifacts": [],
+      "commands": [
+        {
+          "cmd": "nmap -Pn -sV -p 22,80,443,6379 203.0.113.0/24",
+          "purpose": "Service discovery on the in-scope range",
+          "output": "",
+          "at": "2026-12-12T09:59:20+00:00"
+        }
+      ],
+      "findings": [
+        {
+          "title": "Unauthenticated Redis exposed to the internet",
+          "severity": "critical",
+          "phase": "scanning",
+          "description": "Redis accepts commands without authentication on a public interface. `PING` returned `PONG` and `CONFIG GET dir` was readable.",
+          "asset": "203.0.113.24:6379",
+          "evidence": "redis-cli -h 203.0.113.24 ping\nPONG\n\nredis-cli -h 203.0.113.24 config get dir\n1) \"dir\"\n2) \"/var/lib/redis\"",
+          "impact": "Full read/write access to the cache, credential and session theft, and remote code execution via module loading or cron injection.",
+          "remediation": "Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`, and block 6379 at the edge.",
+          "references": [
+            "https://redis.io/docs/management/security/"
+          ],
+          "cve": [],
+          "cwe": [
+            "CWE-306"
+          ],
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+          "cvss_score": 9.8,
+          "confidence": "confirmed",
+          "tool": "scan",
+          "tags": [
+            "exposure",
+            "network",
+            "credentials"
+          ],
+          "extra": {},
+          "id": "RS-C39EE461"
+        }
+      ]
+    },
+    {
+      "phase": "gaining_access",
+      "status": "ok",
+      "started": "2026-12-12T09:59:20+00:00",
+      "finished": "",
+      "duration": 61.3,
+      "summary": "SQL injection confirmed with non-destructive probes.",
+      "error": "",
+      "artifacts": [],
+      "commands": [
+        {
+          "cmd": "curl 'https://www.acme-corp.example/shop?cat=12%27'",
+          "purpose": "SQL injection validation (error based)",
+          "output": "",
+          "at": "2026-12-12T09:59:20+00:00"
+        }
+      ],
+      "findings": [
+        {
+          "title": "SQL injection in product category filter",
+          "severity": "high",
+          "phase": "gaining_access",
+          "description": "Appending a single quote to `cat` produced a MySQL syntax error; a boolean pair changed the response body by 1.8 KB with the same status.",
+          "asset": "https://www.acme-corp.example/shop?cat=12",
+          "evidence": "GET /shop?cat=12%27  -> 500\nYou have an error in your SQL syntax; check the manual ... near ''' at line 1\n\nGET /shop?cat=12 AND 1=1  -> 200, 48213 bytes\nGET /shop?cat=12 AND 1=2  -> 200, 46401 bytes",
+          "impact": "Extraction of the full customer database, including password hashes and order history.",
+          "remediation": "Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors, and add a regression test with a malicious `cat` value.",
+          "references": [],
+          "cve": [],
+          "cwe": [
+            "CWE-89"
+          ],
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+          "cvss_score": 8.6,
+          "confidence": "high",
+          "tool": "sqli-probe",
+          "tags": [
+            "injection",
+            "sqli"
+          ],
+          "extra": {},
+          "id": "RS-72B86920"
+        }
+      ]
+    },
+    {
+      "phase": "vulnerability_analysis",
+      "status": "ok",
+      "started": "2026-12-12T09:59:20+00:00",
+      "finished": "",
+      "duration": 302.4,
+      "summary": "CORS misconfiguration validated; one version-based CVE.",
+      "error": "",
+      "artifacts": [],
+      "commands": [
+        {
+          "cmd": "nuclei -u https://www.acme-corp.example -severity high,critical",
+          "purpose": "Template scan",
+          "output": "",
+          "at": "2026-12-12T09:59:20+00:00"
+        }
+      ],
+      "findings": [
+        {
+          "title": "CORS reflects arbitrary origins with credentials",
+          "severity": "high",
+          "phase": "vulnerability_analysis",
+          "description": "`Access-Control-Allow-Origin` mirrors the supplied Origin while `Access-Control-Allow-Credentials: true` is set.",
+          "asset": "https://api.acme-corp.example/v2/profile",
+          "evidence": "GET /v2/profile\nOrigin: https://hornet-canary.example\nAccess-Control-Allow-Origin: https://hornet-canary.example\nAccess-Control-Allow-Credentials: true",
+          "impact": "Any website a victim visits can read their authenticated API responses.",
+          "remediation": "Replace origin reflection with a strict allowlist and never combine wildcards with credentials.",
+          "references": [],
+          "cve": [],
+          "cwe": [
+            "CWE-942"
+          ],
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:N/A:N",
+          "cvss_score": 8.1,
+          "confidence": "high",
+          "tool": "cors-check",
+          "tags": [
+            "cors",
+            "web"
+          ],
+          "extra": {},
+          "id": "RS-C7E832D1"
+        },
+        {
+          "title": "CVE-2021-41773: Apache path traversal (version match)",
+          "severity": "medium",
+          "phase": "vulnerability_analysis",
+          "description": "Banner reports Apache httpd 2.4.49, affected by a path-traversal flaw that escalates to RCE when mod_cgi is enabled.",
+          "asset": "203.0.113.10:8080",
+          "evidence": "Server: Apache/2.4.49 (Debian)",
+          "impact": "Arbitrary file read, and remote code execution if CGI is configured.",
+          "remediation": "Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.",
+          "references": [
+            "https://nvd.nist.gov/vuln/detail/CVE-2021-41773"
+          ],
+          "cve": [
+            "CVE-2021-41773"
+          ],
+          "cwe": [
+            "CWE-22"
+          ],
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+          "cvss_score": 7.5,
+          "confidence": "medium",
+          "tool": "banner-map",
+          "tags": [
+            "cve",
+            "version-based"
+          ],
+          "extra": {},
+          "id": "RS-130AA963"
+        },
+        {
+          "title": "Privilege boundary not enforced (vertical escalation)",
+          "severity": "high",
+          "phase": "vulnerability_analysis",
+          "description": "The policy declared for this endpoint requires admin, yet a user session receives exactly the same payload as svc-admin. The role check is missing or applied only in the interface.",
+          "asset": "GET https://portal.acme-corp.example/admin/users",
+          "evidence": "declared policy: min_role=admin\nalice.chen   (user) → user: HTTP 200, 143 bytes, keys=last_login,role,user\nsvc-admin    (admin) → admin: HTTP 200, 143 bytes, keys=last_login,role,user\ncontent digest 94abc731bfc71813bae8f5be — identical bodies",
+          "impact": "An attacker only needs a low-privilege account — or none at all — to reach data and actions that should be restricted. This is the class of bug that turns one compromised user into a full data breach.",
+          "remediation": "Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.",
+          "references": [],
+          "cve": [],
+          "cwe": [],
+          "cvss_vector": "",
+          "cvss_score": 0.0,
+          "confidence": "high",
+          "tool": "authz-matrix",
+          "tags": [
+            "authorization",
+            "access-control",
+            "vertical"
+          ],
+          "extra": {},
+          "id": "RS-603BE383"
+        },
+        {
+          "title": "Object-level authorisation missing (IDOR)",
+          "severity": "high",
+          "phase": "vulnerability_analysis",
+          "description": "r.moreau asked for the object that belongs to alice.chen (GET https://portal.acme-corp.example/api/invoices/4112) and received byte-identical content to what the owner receives. Ownership is not checked.",
+          "asset": "GET https://portal.acme-corp.example/api/invoices/4112",
+          "evidence": "REQUEST (as r.moreau)\nGET https://portal.acme-corp.example/api/invoices/4112\n\nr.moreau     → user: HTTP 200, 81 bytes, keys=iban,invoice,owner,total\nalice.chen   → user: HTTP 200, 81 bytes, keys=iban,invoice,owner,total   (owner)\ncontent digest 2c1abf5c32a13814c4fcccb9 — identical bodies for a record owned by alice.chen",
+          "impact": "An attacker only needs a low-privilege account — or none at all — to reach data and actions that should be restricted. This is the class of bug that turns one compromised user into a full data breach.",
+          "remediation": "Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.",
+          "references": [],
+          "cve": [],
+          "cwe": [],
+          "cvss_vector": "",
+          "cvss_score": 0.0,
+          "confidence": "high",
+          "tool": "authz-matrix",
+          "tags": [
+            "authorization",
+            "access-control",
+            "horizontal"
+          ],
+          "extra": {},
+          "id": "RS-18DA55B2"
+        },
+        {
+          "title": "Password reset link built from an attacker-controlled host header",
+          "severity": "high",
+          "phase": "vulnerability_analysis",
+          "description": "While testing account lifecycle & recovery logic, the check “Poison the reset link through the Host or X-Forwarded-Host header” was confirmed to fail against the live application. Reproduction: Trigger a reset with Host attacker.example and read the resulting email; the link's domain shows where the token will be sent next. Expected behaviour: Links are built from a fixed, configured base URL, never from the request host. The evidence below is the operator's record of what the application actually did; the test was performed manually because the defect is a violation of business intent rather than a signature a scanner can match.",
+          "asset": "Account Lifecycle & Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header",
+          "evidence": "PLAYBOOK  account-recovery — Account Lifecycle & Recovery Logic\nSTEP      reset-host-header: Poison the reset link through the Host or X-Forwarded-Host header\nPROCEDURE Trigger a reset with Host attacker.example and read the resulting email; the link's domain shows where the token will be sent next.\nEXPECTED  Links are built from a fixed, configured base URL, never from the request host.\nRESULT    vulnerable\nNOTES     reset link used Host: attacker.example",
+          "impact": "An unauthenticated attacker triggers a reset for a victim and receives the token on their own domain, achieving account takeover without any other bug.",
+          "remediation": "Build absolute URLs from a configured base URL; otherwise validate Host against an allow-list and disable X-Forwarded-Host trust at the edge.",
+          "references": [],
+          "cve": [],
+          "cwe": [],
+          "cvss_vector": "",
+          "cvss_score": 0.0,
+          "confidence": "high",
+          "tool": "logic-playbook",
+          "tags": [
+            "business-logic",
+            "account-recovery",
+            "reset-host-header"
+          ],
+          "extra": {},
+          "id": "RS-9547CEF1"
+        },
+        {
+          "title": "Negative quantity accepted, reversing the order total",
+          "severity": "critical",
+          "phase": "vulnerability_analysis",
+          "description": "While testing commerce pricing, discounts & cart integrity, the check “Submit a negative or zero quantity and check whether the total reverses” was confirmed to fail against the live application. Reproduction: Add an item to the cart, intercept the update request, set quantity to -1, and read the resulting order total. Repeat with 0 and with a decimal such as 0.4. Expected behaviour: The server rejects the value or clamps it to a valid quantity; the total never drops. The evidence below is the operator's record of what the application actually did; the test was performed manually because the defect is a violation of business intent rather than a signature a scanner can match.",
+          "asset": "Commerce Pricing, Discounts & Cart Integrity — Submit a negative or zero quantity and check whether the total reverses",
+          "evidence": "PLAYBOOK  ecommerce-pricing — Commerce Pricing, Discounts & Cart Integrity\nSTEP      negative-quantity: Submit a negative or zero quantity and check whether the total reverses\nPROCEDURE Add an item to the cart, intercept the update request, set quantity to -1, and read the resulting order total. Repeat with 0 and with a decimal such as 0.4.\nEXPECTED  The server rejects the value or clamps it to a valid quantity; the total never drops.\nRESULT    vulnerable\nNOTES     quantity=-1 accepted; order total became -€42.00",
+          "impact": "An attacker can place orders that pay them instead of charging them, or drain gift-card balances, at whatever rate the store permits.",
+          "remediation": "Validate quantity as an integer within 1..stock_limit before any arithmetic, and store money as integer minor units so a sign error cannot silently invert a total.",
+          "references": [],
+          "cve": [],
+          "cwe": [],
+          "cvss_vector": "",
+          "cvss_score": 0.0,
+          "confidence": "high",
+          "tool": "logic-playbook",
+          "tags": [
+            "business-logic",
+            "ecommerce-pricing",
+            "negative-quantity"
+          ],
+          "extra": {},
+          "id": "RS-09774547"
+        },
+        {
+          "title": "Single-use coupon reusable or replayable",
+          "severity": "high",
+          "phase": "vulnerability_analysis",
+          "description": "While testing commerce pricing, discounts & cart integrity, the check “Apply the same coupon more than once and to ineligible items” was confirmed to fail against the live application. Reproduction: Apply a single-use coupon twice in one order, in two concurrent requests, and on a second order from the same account. Expected behaviour: The second attempt is refused with a clear message; the discount is consumed once. The evidence below is the operator's record of what the application actually did; the test was performed manually because the defect is a violation of business intent rather than a signature a scanner can match.",
+          "asset": "Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items",
+          "evidence": "PLAYBOOK  ecommerce-pricing — Commerce Pricing, Discounts & Cart Integrity\nSTEP      coupon-reuse: Apply the same coupon more than once and to ineligible items\nPROCEDURE Apply a single-use coupon twice in one order, in two concurrent requests, and on a second order from the same account.\nEXPECTED  The second attempt is refused with a clear message; the discount is consumed once.\nRESULT    vulnerable\nNOTES     WELCOME10 applied on two consecutive orders",
+          "impact": "Marketing spend is consumed by one person instead of the intended audience.",
+          "remediation": "Mark redemption atomically in the same transaction that creates the order (UPDATE ... WHERE redeemed_at IS NULL), never with a read-then-write pair.",
+          "references": [],
+          "cve": [],
+          "cwe": [],
+          "cvss_vector": "",
+          "cvss_score": 0.0,
+          "confidence": "high",
+          "tool": "logic-playbook",
+          "tags": [
+            "business-logic",
+            "ecommerce-pricing",
+            "coupon-reuse"
+          ],
+          "extra": {},
+          "id": "RS-C02E7312"
+        },
+        {
+          "title": "SQL injection in parameter 'category'",
+          "severity": "high",
+          "phase": "vulnerability_analysis",
+          "description": "The 'category' parameter changes the server's response according to the truth value of an injected SQL condition (single-quote string). This is differential proof, not a signature match: identical control requests returned identical bytes, while the true and false conditions produced stable, different responses.",
+          "asset": "https://shop.acme.example/product?category=books",
+          "evidence": "URL: https://shop.acme.example/product?category=books\nparameter: category\ncontext: single-quote string\nresponse excerpt:\n<h1>Books</h1><li>SQL and the web</li>",
+          "impact": "Reading, modifying or deleting arbitrary database rows, including credentials and other tenants' data. In most stacks it also reaches file read/write and can escalate to command execution.",
+          "remediation": "Use parameterised queries for every value; never concatenate input into SQL. Add a least-privilege database account, and keep database errors out of responses.",
+          "references": [],
+          "cve": [],
+          "cwe": [
+            "CWE-89"
+          ],
+          "cvss_vector": "",
+          "cvss_score": 0.0,
+          "confidence": "high",
+          "tool": "web-probe",
+          "tags": [
+            "sqli",
+            "injection",
+            "web"
+          ],
+          "extra": {},
+          "id": "RS-B07EBF87"
+        },
+        {
+          "title": "SAML response signature does not cover the assertion",
+          "severity": "critical",
+          "phase": "vulnerability_analysis",
+          "description": "The signature must cover the assertion that is consumed, not only the enclosing Response element. The configuration reviewed does not satisfy it: The Response is signed, but 1 of 1 Assertion element(s) carry no <ds:Signature>. NameID observed: alice.chen@acme-corp.example",
+          "asset": "SAML federation",
+          "evidence": "The Response is signed, but 1 of 1 Assertion element(s) carry no <ds:Signature>. NameID observed: alice.chen@acme-corp.example",
+          "impact": "",
+          "remediation": "",
+          "references": [
+            "SAML 2.0 Core §5.4.2; OWASP SAML Security Cheat Sheet"
+          ],
+          "cve": [],
+          "cwe": [],
+          "cvss_vector": "",
+          "cvss_score": 0.0,
+          "confidence": "high",
+          "tool": "federation-review",
+          "tags": [
+            "sso",
+            "saml",
+            "saml-assertion-unsigned"
+          ],
+          "extra": {},
+          "id": "RS-E7231355"
+        },
+        {
+          "title": "Public client without PKCE",
+          "severity": "high",
+          "phase": "vulnerability_analysis",
+          "description": "Public clients must send a code_challenge using S256. The configuration reviewed does not satisfy it: response_type=code with no code_challenge in the request.",
+          "asset": "OAUTH federation",
+          "evidence": "response_type=code with no code_challenge in the request.",
+          "impact": "",
+          "remediation": "",
+          "references": [
+            "RFC 7636; OAuth 2.0 Security BCP §2.1"
+          ],
+          "cve": [],
+          "cwe": [],
+          "cvss_vector": "",
+          "cvss_score": 0.0,
+          "confidence": "high",
+          "tool": "federation-review",
+          "tags": [
+            "sso",
+            "oauth",
+            "oauth-pkce"
+          ],
+          "extra": {},
+          "id": "RS-CACE00ED"
+        },
+        {
+          "title": "IdP metadata does not require signed assertions",
+          "severity": "high",
+          "phase": "vulnerability_analysis",
+          "description": "WantAssertionsSigned must be true on the SP side. The configuration reviewed does not satisfy it: WantAssertionsSigned was absent or false in the supplied metadata.",
+          "asset": "SSO federation",
+          "evidence": "WantAssertionsSigned was absent or false in the supplied metadata.",
+          "impact": "",
+          "remediation": "",
+          "references": [
+            "SAML 2.0 Metadata §2.4.4"
+          ],
+          "cve": [],
+          "cwe": [],
+          "cvss_vector": "",
+          "cvss_score": 0.0,
+          "confidence": "high",
+          "tool": "federation-review",
+          "tags": [
+            "sso",
+            "sso",
+            "sso-want-signed"
+          ],
+          "extra": {},
+          "id": "RS-421959C8"
+        },
+        {
+          "title": "Client secret present in a supplied configuration",
+          "severity": "high",
+          "phase": "vulnerability_analysis",
+          "description": "Secrets must never be stored in a document that is shared or versioned. The configuration reviewed does not satisfy it: The client registration JSON contains a client_secret value.",
+          "asset": "SSO federation",
+          "evidence": "The client registration JSON contains a client_secret value.",
+          "impact": "",
+          "remediation": "",
+          "references": [
+            "OWASP ASVS 2.10.3"
+          ],
+          "cve": [],
+          "cwe": [],
+          "cvss_vector": "",
+          "cvss_score": 0.0,
+          "confidence": "high",
+          "tool": "federation-review",
+          "tags": [
+            "sso",
+            "sso",
+            "sso-secret-in-artefact"
+          ],
+          "extra": {},
+          "id": "RS-61D3DEE1"
+        },
+        {
+          "title": "PKCE not required for the registered client",
+          "severity": "high",
+          "phase": "vulnerability_analysis",
+          "description": "PKCE must be mandatory for public and first-party clients. The configuration reviewed does not satisfy it: The client registration disables PKCE.",
+          "asset": "OIDC federation",
+          "evidence": "The client registration disables PKCE.",
+          "impact": "",
+          "remediation": "",
+          "references": [
+            "OAuth 2.0 Security BCP §2.1.1"
+          ],
+          "cve": [],
+          "cwe": [],
+          "cvss_vector": "",
+          "cvss_score": 0.0,
+          "confidence": "high",
+          "tool": "federation-review",
+          "tags": [
+            "sso",
+            "oidc",
+            "sso-pkce-disabled"
+          ],
+          "extra": {},
+          "id": "RS-2EB49D9E"
+        },
+        {
+          "title": "Device authorisation grant enabled",
+          "severity": "medium",
+          "phase": "vulnerability_analysis",
+          "description": "Device grants must be limited to clients that need them. The configuration reviewed does not satisfy it: Device grant is listed in the client's allowed grants.",
+          "asset": "OAUTH federation",
+          "evidence": "Device grant is listed in the client's allowed grants.",
+          "impact": "",
+          "remediation": "",
+          "references": [
+            "RFC 8628 §5.4"
+          ],
+          "cve": [],
+          "cwe": [],
+          "cvss_vector": "",
+          "cvss_score": 0.0,
+          "confidence": "high",
+          "tool": "federation-review",
+          "tags": [
+            "sso",
+            "oauth",
+            "sso-device-grant"
+          ],
+          "extra": {},
+          "id": "RS-AE071199"
+        }
+      ]
+    },
+    {
+      "phase": "reconnaissance",
+      "status": "ok",
+      "started": "2026-12-12T09:59:20+00:00",
+      "finished": "",
+      "duration": 214.6,
+      "summary": "6 hostnames and 14 CT entries; web stack fingerprinted.",
+      "error": "",
+      "artifacts": [],
+      "commands": [
+        {
+          "cmd": "dig +short A acme-corp.example",
+          "purpose": "Resolve the primary target",
+          "output": "",
+          "at": "2026-12-12T09:59:20+00:00"
+        },
+        {
+          "cmd": "curl -sI https://www.acme-corp.example",
+          "purpose": "HTTP fingerprint",
+          "output": "",
+          "at": "2026-12-12T09:59:20+00:00"
+        }
+      ],
+      "findings": [
+        {
+          "title": "Dangling CNAME: legacy.acme-corp.example",
+          "severity": "medium",
+          "phase": "reconnaissance",
+          "description": "The hostname points to a decommissioned Heroku app; the provider returns 'No such app', meaning the name can be claimed.",
+          "asset": "legacy.acme-corp.example",
+          "evidence": "dig CNAME legacy.acme-corp.example -> legacy-app.herokuapp.com\nGET http://legacy.acme-corp.example -> 'No such app'",
+          "impact": "An attacker can serve content under the client's brand (phishing, cookie scoping, OAuth redirect abuse).",
+          "remediation": "Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline.",
+          "references": [],
+          "cve": [],
+          "cwe": [],
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+          "cvss_score": 6.1,
+          "confidence": "medium",
+          "tool": "http-fingerprint",
+          "tags": [
+            "takeover",
+            "dns",
+            "osint"
+          ],
+          "extra": {},
+          "id": "RS-FCCDA7AA"
+        },
+        {
+          "title": "Missing HTTP security headers",
+          "severity": "low",
+          "phase": "reconnaissance",
+          "description": "HSTS, CSP, X-Frame-Options, X-Content-Type-Options and Referrer-Policy are all absent from the origin response.",
+          "asset": "https://www.acme-corp.example",
+          "evidence": "strict-transport-security: (absent)\ncontent-security-policy: (absent)\nx-frame-options: (absent)",
+          "impact": "Higher impact from any XSS, clickjacking exposure, and MIME sniffing.",
+          "remediation": "Terminate TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge.",
+          "references": [],
+          "cve": [],
+          "cwe": [],
+          "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+          "cvss_score": 3.1,
+          "confidence": "high",
+          "tool": "http-fingerprint",
+          "tags": [
+            "web",
+            "hardening"
+          ],
+          "extra": {},
+          "id": "RS-E6005569"
+        },
+        {
+          "title": "14 subdomains disclosed via certificate transparency",
+          "severity": "info",
+          "phase": "reconnaissance",
+          "description": "CT logs expose staging, dev and internal hostnames that are not referenced publicly elsewhere.",
+          "asset": "",
+          "evidence": "dev.acme-corp.example\nstaging.acme-corp.example\njenkins.acme-corp.example\nvpn-old.acme-corp.example",
+          "impact": "Expands the attack surface; staging systems often lack production controls.",
+          "remediation": "Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain.",
+          "references": [],
+          "cve": [],
+          "cwe": [],
+          "cvss_vector": "",
+          "cvss_score": 0.0,
+          "confidence": "high",
+          "tool": "crt.sh",
+          "tags": [
+            "osint",
+            "attack-surface"
+          ],
+          "extra": {},
+          "id": "RS-2977BD29"
+        }
+      ]
+    },
+    {
+      "phase": "enumeration",
+      "status": "ok",
+      "started": "2026-12-12T09:59:20+00:00",
+      "finished": "",
+      "duration": 173.9,
+      "summary": "Login portal and API surface enumerated; no secret paths exposed.",
+      "error": "",
+      "artifacts": [],
+      "commands": [
+        {
+          "cmd": "gobuster dir -u https://www.acme-corp.example -w common.txt",
+          "purpose": "Content discovery",
+          "output": "",
+          "at": "2026-12-12T09:59:20+00:00"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "phase": "reporting",
+      "status": "ok",
+      "started": "2026-12-12T09:59:20+00:00",
+      "finished": "",
+      "duration": 2.1,
+      "summary": "HTML / MD / JSON deliverables generated.",
+      "error": "",
+      "artifacts": [],
+      "commands": [
+        {
+          "cmd": "hornet report build",
+          "purpose": "Assemble the deliverable",
+          "output": "",
+          "at": "2026-12-12T09:59:20+00:00"
+        }
+      ],
+      "findings": []
+    },
+    {
+      "phase": "remediation",
+      "status": "ok",
+      "started": "2026-12-12T09:59:20+00:00",
+      "finished": "",
+      "duration": 0.4,
+      "summary": "Findings bucketed into 24h / 7d / 30d / 90d windows.",
+      "error": "",
+      "artifacts": [],
+      "commands": [],
+      "findings": []
+    }
+  ],
+  "findings": [
+    {
+      "title": "Unauthenticated Redis exposed to the internet",
+      "severity": "critical",
+      "phase": "scanning",
+      "description": "Redis accepts commands without authentication on a public interface. `PING` returned `PONG` and `CONFIG GET dir` was readable.",
+      "asset": "203.0.113.24:6379",
+      "evidence": "redis-cli -h 203.0.113.24 ping\nPONG\n\nredis-cli -h 203.0.113.24 config get dir\n1) \"dir\"\n2) \"/var/lib/redis\"",
+      "impact": "Full read/write access to the cache, credential and session theft, and remote code execution via module loading or cron injection.",
+      "remediation": "Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`, and block 6379 at the edge.",
+      "references": [
+        "https://redis.io/docs/management/security/"
+      ],
+      "cve": [],
+      "cwe": [
+        "CWE-306"
+      ],
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "cvss_score": 9.8,
+      "confidence": "confirmed",
+      "tool": "scan",
+      "tags": [
+        "exposure",
+        "network",
+        "credentials"
+      ],
+      "extra": {},
+      "id": "RS-C39EE461"
+    },
+    {
+      "title": "SQL injection in product category filter",
+      "severity": "high",
+      "phase": "gaining_access",
+      "description": "Appending a single quote to `cat` produced a MySQL syntax error; a boolean pair changed the response body by 1.8 KB with the same status.",
+      "asset": "https://www.acme-corp.example/shop?cat=12",
+      "evidence": "GET /shop?cat=12%27  -> 500\nYou have an error in your SQL syntax; check the manual ... near ''' at line 1\n\nGET /shop?cat=12 AND 1=1  -> 200, 48213 bytes\nGET /shop?cat=12 AND 1=2  -> 200, 46401 bytes",
+      "impact": "Extraction of the full customer database, including password hashes and order history.",
+      "remediation": "Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors, and add a regression test with a malicious `cat` value.",
+      "references": [],
+      "cve": [],
+      "cwe": [
+        "CWE-89"
+      ],
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "cvss_score": 8.6,
+      "confidence": "high",
+      "tool": "sqli-probe",
+      "tags": [
+        "injection",
+        "sqli"
+      ],
+      "extra": {},
+      "id": "RS-72B86920"
+    },
+    {
+      "title": "CORS reflects arbitrary origins with credentials",
+      "severity": "high",
+      "phase": "vulnerability_analysis",
+      "description": "`Access-Control-Allow-Origin` mirrors the supplied Origin while `Access-Control-Allow-Credentials: true` is set.",
+      "asset": "https://api.acme-corp.example/v2/profile",
+      "evidence": "GET /v2/profile\nOrigin: https://hornet-canary.example\nAccess-Control-Allow-Origin: https://hornet-canary.example\nAccess-Control-Allow-Credentials: true",
+      "impact": "Any website a victim visits can read their authenticated API responses.",
+      "remediation": "Replace origin reflection with a strict allowlist and never combine wildcards with credentials.",
+      "references": [],
+      "cve": [],
+      "cwe": [
+        "CWE-942"
+      ],
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:N/A:N",
+      "cvss_score": 8.1,
+      "confidence": "high",
+      "tool": "cors-check",
+      "tags": [
+        "cors",
+        "web"
+      ],
+      "extra": {},
+      "id": "RS-C7E832D1"
+    },
+    {
+      "title": "Dangling CNAME: legacy.acme-corp.example",
+      "severity": "medium",
+      "phase": "reconnaissance",
+      "description": "The hostname points to a decommissioned Heroku app; the provider returns 'No such app', meaning the name can be claimed.",
+      "asset": "legacy.acme-corp.example",
+      "evidence": "dig CNAME legacy.acme-corp.example -> legacy-app.herokuapp.com\nGET http://legacy.acme-corp.example -> 'No such app'",
+      "impact": "An attacker can serve content under the client's brand (phishing, cookie scoping, OAuth redirect abuse).",
+      "remediation": "Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline.",
+      "references": [],
+      "cve": [],
+      "cwe": [],
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "cvss_score": 6.1,
+      "confidence": "medium",
+      "tool": "http-fingerprint",
+      "tags": [
+        "takeover",
+        "dns",
+        "osint"
+      ],
+      "extra": {},
+      "id": "RS-FCCDA7AA"
+    },
+    {
+      "title": "CVE-2021-41773: Apache path traversal (version match)",
+      "severity": "medium",
+      "phase": "vulnerability_analysis",
+      "description": "Banner reports Apache httpd 2.4.49, affected by a path-traversal flaw that escalates to RCE when mod_cgi is enabled.",
+      "asset": "203.0.113.10:8080",
+      "evidence": "Server: Apache/2.4.49 (Debian)",
+      "impact": "Arbitrary file read, and remote code execution if CGI is configured.",
+      "remediation": "Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.",
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2021-41773"
+      ],
+      "cve": [
+        "CVE-2021-41773"
+      ],
+      "cwe": [
+        "CWE-22"
+      ],
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "cvss_score": 7.5,
+      "confidence": "medium",
+      "tool": "banner-map",
+      "tags": [
+        "cve",
+        "version-based"
+      ],
+      "extra": {},
+      "id": "RS-130AA963"
+    },
+    {
+      "title": "Missing HTTP security headers",
+      "severity": "low",
+      "phase": "reconnaissance",
+      "description": "HSTS, CSP, X-Frame-Options, X-Content-Type-Options and Referrer-Policy are all absent from the origin response.",
+      "asset": "https://www.acme-corp.example",
+      "evidence": "strict-transport-security: (absent)\ncontent-security-policy: (absent)\nx-frame-options: (absent)",
+      "impact": "Higher impact from any XSS, clickjacking exposure, and MIME sniffing.",
+      "remediation": "Terminate TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge.",
+      "references": [],
+      "cve": [],
+      "cwe": [],
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "cvss_score": 3.1,
+      "confidence": "high",
+      "tool": "http-fingerprint",
+      "tags": [
+        "web",
+        "hardening"
+      ],
+      "extra": {},
+      "id": "RS-E6005569"
+    },
+    {
+      "title": "14 subdomains disclosed via certificate transparency",
+      "severity": "info",
+      "phase": "reconnaissance",
+      "description": "CT logs expose staging, dev and internal hostnames that are not referenced publicly elsewhere.",
+      "asset": "",
+      "evidence": "dev.acme-corp.example\nstaging.acme-corp.example\njenkins.acme-corp.example\nvpn-old.acme-corp.example",
+      "impact": "Expands the attack surface; staging systems often lack production controls.",
+      "remediation": "Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain.",
+      "references": [],
+      "cve": [],
+      "cwe": [],
+      "cvss_vector": "",
+      "cvss_score": 0.0,
+      "confidence": "high",
+      "tool": "crt.sh",
+      "tags": [
+        "osint",
+        "attack-surface"
+      ],
+      "extra": {},
+      "id": "RS-2977BD29"
+    },
+    {
+      "title": "Privilege boundary not enforced (vertical escalation)",
+      "severity": "high",
+      "phase": "vulnerability_analysis",
+      "description": "The policy declared for this endpoint requires admin, yet a user session receives exactly the same payload as svc-admin. The role check is missing or applied only in the interface.",
+      "asset": "GET https://portal.acme-corp.example/admin/users",
+      "evidence": "declared policy: min_role=admin\nalice.chen   (user) → user: HTTP 200, 143 bytes, keys=last_login,role,user\nsvc-admin    (admin) → admin: HTTP 200, 143 bytes, keys=last_login,role,user\ncontent digest 94abc731bfc71813bae8f5be — identical bodies",
+      "impact": "An attacker only needs a low-privilege account — or none at all — to reach data and actions that should be restricted. This is the class of bug that turns one compromised user into a full data breach.",
+      "remediation": "Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.",
+      "references": [],
+      "cve": [],
+      "cwe": [],
+      "cvss_vector": "",
+      "cvss_score": 0.0,
+      "confidence": "high",
+      "tool": "authz-matrix",
+      "tags": [
+        "authorization",
+        "access-control",
+        "vertical"
+      ],
+      "extra": {},
+      "id": "RS-603BE383"
+    },
+    {
+      "title": "Object-level authorisation missing (IDOR)",
+      "severity": "high",
+      "phase": "vulnerability_analysis",
+      "description": "r.moreau asked for the object that belongs to alice.chen (GET https://portal.acme-corp.example/api/invoices/4112) and received byte-identical content to what the owner receives. Ownership is not checked.",
+      "asset": "GET https://portal.acme-corp.example/api/invoices/4112",
+      "evidence": "REQUEST (as r.moreau)\nGET https://portal.acme-corp.example/api/invoices/4112\n\nr.moreau     → user: HTTP 200, 81 bytes, keys=iban,invoice,owner,total\nalice.chen   → user: HTTP 200, 81 bytes, keys=iban,invoice,owner,total   (owner)\ncontent digest 2c1abf5c32a13814c4fcccb9 — identical bodies for a record owned by alice.chen",
+      "impact": "An attacker only needs a low-privilege account — or none at all — to reach data and actions that should be restricted. This is the class of bug that turns one compromised user into a full data breach.",
+      "remediation": "Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.",
+      "references": [],
+      "cve": [],
+      "cwe": [],
+      "cvss_vector": "",
+      "cvss_score": 0.0,
+      "confidence": "high",
+      "tool": "authz-matrix",
+      "tags": [
+        "authorization",
+        "access-control",
+        "horizontal"
+      ],
+      "extra": {},
+      "id": "RS-18DA55B2"
+    },
+    {
+      "title": "Password reset link built from an attacker-controlled host header",
+      "severity": "high",
+      "phase": "vulnerability_analysis",
+      "description": "While testing account lifecycle & recovery logic, the check “Poison the reset link through the Host or X-Forwarded-Host header” was confirmed to fail against the live application. Reproduction: Trigger a reset with Host attacker.example and read the resulting email; the link's domain shows where the token will be sent next. Expected behaviour: Links are built from a fixed, configured base URL, never from the request host. The evidence below is the operator's record of what the application actually did; the test was performed manually because the defect is a violation of business intent rather than a signature a scanner can match.",
+      "asset": "Account Lifecycle & Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header",
+      "evidence": "PLAYBOOK  account-recovery — Account Lifecycle & Recovery Logic\nSTEP      reset-host-header: Poison the reset link through the Host or X-Forwarded-Host header\nPROCEDURE Trigger a reset with Host attacker.example and read the resulting email; the link's domain shows where the token will be sent next.\nEXPECTED  Links are built from a fixed, configured base URL, never from the request host.\nRESULT    vulnerable\nNOTES     reset link used Host: attacker.example",
+      "impact": "An unauthenticated attacker triggers a reset for a victim and receives the token on their own domain, achieving account takeover without any other bug.",
+      "remediation": "Build absolute URLs from a configured base URL; otherwise validate Host against an allow-list and disable X-Forwarded-Host trust at the edge.",
+      "references": [],
+      "cve": [],
+      "cwe": [],
+      "cvss_vector": "",
+      "cvss_score": 0.0,
+      "confidence": "high",
+      "tool": "logic-playbook",
+      "tags": [
+        "business-logic",
+        "account-recovery",
+        "reset-host-header"
+      ],
+      "extra": {},
+      "id": "RS-9547CEF1"
+    },
+    {
+      "title": "Negative quantity accepted, reversing the order total",
+      "severity": "critical",
+      "phase": "vulnerability_analysis",
+      "description": "While testing commerce pricing, discounts & cart integrity, the check “Submit a negative or zero quantity and check whether the total reverses” was confirmed to fail against the live application. Reproduction: Add an item to the cart, intercept the update request, set quantity to -1, and read the resulting order total. Repeat with 0 and with a decimal such as 0.4. Expected behaviour: The server rejects the value or clamps it to a valid quantity; the total never drops. The evidence below is the operator's record of what the application actually did; the test was performed manually because the defect is a violation of business intent rather than a signature a scanner can match.",
+      "asset": "Commerce Pricing, Discounts & Cart Integrity — Submit a negative or zero quantity and check whether the total reverses",
+      "evidence": "PLAYBOOK  ecommerce-pricing — Commerce Pricing, Discounts & Cart Integrity\nSTEP      negative-quantity: Submit a negative or zero quantity and check whether the total reverses\nPROCEDURE Add an item to the cart, intercept the update request, set quantity to -1, and read the resulting order total. Repeat with 0 and with a decimal such as 0.4.\nEXPECTED  The server rejects the value or clamps it to a valid quantity; the total never drops.\nRESULT    vulnerable\nNOTES     quantity=-1 accepted; order total became -€42.00",
+      "impact": "An attacker can place orders that pay them instead of charging them, or drain gift-card balances, at whatever rate the store permits.",
+      "remediation": "Validate quantity as an integer within 1..stock_limit before any arithmetic, and store money as integer minor units so a sign error cannot silently invert a total.",
+      "references": [],
+      "cve": [],
+      "cwe": [],
+      "cvss_vector": "",
+      "cvss_score": 0.0,
+      "confidence": "high",
+      "tool": "logic-playbook",
+      "tags": [
+        "business-logic",
+        "ecommerce-pricing",
+        "negative-quantity"
+      ],
+      "extra": {},
+      "id": "RS-09774547"
+    },
+    {
+      "title": "Single-use coupon reusable or replayable",
+      "severity": "high",
+      "phase": "vulnerability_analysis",
+      "description": "While testing commerce pricing, discounts & cart integrity, the check “Apply the same coupon more than once and to ineligible items” was confirmed to fail against the live application. Reproduction: Apply a single-use coupon twice in one order, in two concurrent requests, and on a second order from the same account. Expected behaviour: The second attempt is refused with a clear message; the discount is consumed once. The evidence below is the operator's record of what the application actually did; the test was performed manually because the defect is a violation of business intent rather than a signature a scanner can match.",
+      "asset": "Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items",
+      "evidence": "PLAYBOOK  ecommerce-pricing — Commerce Pricing, Discounts & Cart Integrity\nSTEP      coupon-reuse: Apply the same coupon more than once and to ineligible items\nPROCEDURE Apply a single-use coupon twice in one order, in two concurrent requests, and on a second order from the same account.\nEXPECTED  The second attempt is refused with a clear message; the discount is consumed once.\nRESULT    vulnerable\nNOTES     WELCOME10 applied on two consecutive orders",
+      "impact": "Marketing spend is consumed by one person instead of the intended audience.",
+      "remediation": "Mark redemption atomically in the same transaction that creates the order (UPDATE ... WHERE redeemed_at IS NULL), never with a read-then-write pair.",
+      "references": [],
+      "cve": [],
+      "cwe": [],
+      "cvss_vector": "",
+      "cvss_score": 0.0,
+      "confidence": "high",
+      "tool": "logic-playbook",
+      "tags": [
+        "business-logic",
+        "ecommerce-pricing",
+        "coupon-reuse"
+      ],
+      "extra": {},
+      "id": "RS-C02E7312"
+    },
+    {
+      "title": "SQL injection in parameter 'category'",
+      "severity": "high",
+      "phase": "vulnerability_analysis",
+      "description": "The 'category' parameter changes the server's response according to the truth value of an injected SQL condition (single-quote string). This is differential proof, not a signature match: identical control requests returned identical bytes, while the true and false conditions produced stable, different responses.",
+      "asset": "https://shop.acme.example/product?category=books",
+      "evidence": "URL: https://shop.acme.example/product?category=books\nparameter: category\ncontext: single-quote string\nresponse excerpt:\n<h1>Books</h1><li>SQL and the web</li>",
+      "impact": "Reading, modifying or deleting arbitrary database rows, including credentials and other tenants' data. In most stacks it also reaches file read/write and can escalate to command execution.",
+      "remediation": "Use parameterised queries for every value; never concatenate input into SQL. Add a least-privilege database account, and keep database errors out of responses.",
+      "references": [],
+      "cve": [],
+      "cwe": [
+        "CWE-89"
+      ],
+      "cvss_vector": "",
+      "cvss_score": 0.0,
+      "confidence": "high",
+      "tool": "web-probe",
+      "tags": [
+        "sqli",
+        "injection",
+        "web"
+      ],
+      "extra": {},
+      "id": "RS-B07EBF87"
+    },
+    {
+      "title": "SAML response signature does not cover the assertion",
+      "severity": "critical",
+      "phase": "vulnerability_analysis",
+      "description": "The signature must cover the assertion that is consumed, not only the enclosing Response element. The configuration reviewed does not satisfy it: The Response is signed, but 1 of 1 Assertion element(s) carry no <ds:Signature>. NameID observed: alice.chen@acme-corp.example",
+      "asset": "SAML federation",
+      "evidence": "The Response is signed, but 1 of 1 Assertion element(s) carry no <ds:Signature>. NameID observed: alice.chen@acme-corp.example",
+      "impact": "",
+      "remediation": "",
+      "references": [
+        "SAML 2.0 Core §5.4.2; OWASP SAML Security Cheat Sheet"
+      ],
+      "cve": [],
+      "cwe": [],
+      "cvss_vector": "",
+      "cvss_score": 0.0,
+      "confidence": "high",
+      "tool": "federation-review",
+      "tags": [
+        "sso",
+        "saml",
+        "saml-assertion-unsigned"
+      ],
+      "extra": {},
+      "id": "RS-E7231355"
+    },
+    {
+      "title": "Public client without PKCE",
+      "severity": "high",
+      "phase": "vulnerability_analysis",
+      "description": "Public clients must send a code_challenge using S256. The configuration reviewed does not satisfy it: response_type=code with no code_challenge in the request.",
+      "asset": "OAUTH federation",
+      "evidence": "response_type=code with no code_challenge in the request.",
+      "impact": "",
+      "remediation": "",
+      "references": [
+        "RFC 7636; OAuth 2.0 Security BCP §2.1"
+      ],
+      "cve": [],
+      "cwe": [],
+      "cvss_vector": "",
+      "cvss_score": 0.0,
+      "confidence": "high",
+      "tool": "federation-review",
+      "tags": [
+        "sso",
+        "oauth",
+        "oauth-pkce"
+      ],
+      "extra": {},
+      "id": "RS-CACE00ED"
+    },
+    {
+      "title": "IdP metadata does not require signed assertions",
+      "severity": "high",
+      "phase": "vulnerability_analysis",
+      "description": "WantAssertionsSigned must be true on the SP side. The configuration reviewed does not satisfy it: WantAssertionsSigned was absent or false in the supplied metadata.",
+      "asset": "SSO federation",
+      "evidence": "WantAssertionsSigned was absent or false in the supplied metadata.",
+      "impact": "",
+      "remediation": "",
+      "references": [
+        "SAML 2.0 Metadata §2.4.4"
+      ],
+      "cve": [],
+      "cwe": [],
+      "cvss_vector": "",
+      "cvss_score": 0.0,
+      "confidence": "high",
+      "tool": "federation-review",
+      "tags": [
+        "sso",
+        "sso",
+        "sso-want-signed"
+      ],
+      "extra": {},
+      "id": "RS-421959C8"
+    },
+    {
+      "title": "Client secret present in a supplied configuration",
+      "severity": "high",
+      "phase": "vulnerability_analysis",
+      "description": "Secrets must never be stored in a document that is shared or versioned. The configuration reviewed does not satisfy it: The client registration JSON contains a client_secret value.",
+      "asset": "SSO federation",
+      "evidence": "The client registration JSON contains a client_secret value.",
+      "impact": "",
+      "remediation": "",
+      "references": [
+        "OWASP ASVS 2.10.3"
+      ],
+      "cve": [],
+      "cwe": [],
+      "cvss_vector": "",
+      "cvss_score": 0.0,
+      "confidence": "high",
+      "tool": "federation-review",
+      "tags": [
+        "sso",
+        "sso",
+        "sso-secret-in-artefact"
+      ],
+      "extra": {},
+      "id": "RS-61D3DEE1"
+    },
+    {
+      "title": "PKCE not required for the registered client",
+      "severity": "high",
+      "phase": "vulnerability_analysis",
+      "description": "PKCE must be mandatory for public and first-party clients. The configuration reviewed does not satisfy it: The client registration disables PKCE.",
+      "asset": "OIDC federation",
+      "evidence": "The client registration disables PKCE.",
+      "impact": "",
+      "remediation": "",
+      "references": [
+        "OAuth 2.0 Security BCP §2.1.1"
+      ],
+      "cve": [],
+      "cwe": [],
+      "cvss_vector": "",
+      "cvss_score": 0.0,
+      "confidence": "high",
+      "tool": "federation-review",
+      "tags": [
+        "sso",
+        "oidc",
+        "sso-pkce-disabled"
+      ],
+      "extra": {},
+      "id": "RS-2EB49D9E"
+    },
+    {
+      "title": "Device authorisation grant enabled",
+      "severity": "medium",
+      "phase": "vulnerability_analysis",
+      "description": "Device grants must be limited to clients that need them. The configuration reviewed does not satisfy it: Device grant is listed in the client's allowed grants.",
+      "asset": "OAUTH federation",
+      "evidence": "Device grant is listed in the client's allowed grants.",
+      "impact": "",
+      "remediation": "",
+      "references": [
+        "RFC 8628 §5.4"
+      ],
+      "cve": [],
+      "cwe": [],
+      "cvss_vector": "",
+      "cvss_score": 0.0,
+      "confidence": "high",
+      "tool": "federation-review",
+      "tags": [
+        "sso",
+        "oauth",
+        "sso-device-grant"
+      ],
+      "extra": {},
+      "id": "RS-AE071199"
+    }
+  ],
+  "analyst": {
+    "executive_summary": "**acme-corp.example** is critically exposed. The assessment produced **19 findings** (3 critical, 11 high, 3 medium, 1 low, 1 informational) across 2 host(s) and 4 exposed service(s). Composite exposure score: **100.0/100**.\n\nImmediate attention is required for: Unauthenticated Redis exposed to the internet; Negative quantity accepted, reversing the order total; SAML response signature does not cover the assertion. These represent paths to direct compromise and should be treated as incidents in progress until proven otherwise.\n\nTesting covered 7 phases of the red-team lifecycle, mapping to 6 MITRE ATT&CK techniques (T1021, T1133, T1185, T1190, T1539, T1584).",
+    "attack_chains": "### Validated exposure chains\n\n**1. Injection to data access** · MITRE T1190\n\n- *Technique*: Turn SQL/command injection in the web tier into database read, file read, or OS command execution.\n- *Enabled by*: SQL injection in product category filter, CORS reflects arbitrary origins with credentials, SQL injection in parameter 'category'\n- *What the SOC sees*: WAF matches on quote/union/sleep patterns, DB error pages in logs, unusual outbound traffic from the app server.\n- *Control that breaks it*: Parameterised queries, argument arrays instead of shells, least-privilege DB and service accounts, verbose errors disabled.\n\n**2. Cross-origin data theft** · MITRE T1185, T1539\n\n- *Technique*: Read authenticated API responses from an attacker page via permissive CORS.\n- *Enabled by*: CORS reflects arbitrary origins with credentials, SQL injection in parameter 'category', Missing HTTP security headers\n- *What the SOC sees*: Requests with unexpected Origin headers, ACAO reflecting arbitrary origins.\n- *Control that breaks it*: Strict origin allowlist, never wildcard with credentials, short session lifetimes.\n\n**3. Subdomain takeover** · MITRE T1584\n\n- *Technique*: Claim a dangling cloud resource referenced by a DNS record.\n- *Enabled by*: Dangling CNAME: legacy.acme-corp.example\n- *What the SOC sees*: DNS records pointing at unclaimed provider names; monitoring of CNAME targets.\n- *Control that breaks it*: CNAME hygiene checks in CI, provider-integrated takeover monitoring, DNS inventory with owners.\n\n**4. Internet-exposed management service** · MITRE T1133, T1021\n\n- *Technique*: Reach a database/cache/management API directly (Redis, Mongo, Elastic, Docker, RDP, SMB) and use missing authentication.\n- *Enabled by*: Unauthenticated Redis exposed to the internet\n- *What the SOC sees*: New inbound sessions to 6379/27017/9200/2375 from external ranges; process trees spawning shells from DB services.\n- *Control that breaks it*: Default-deny ingress, management plane behind VPN/jump host, authentication enforced at the service, service inventory reconciled monthly.\n\n### Combined kill paths\n\n- **Direct-access chain** — an internet-exposed management service with default or weak credentials converts a port finding into an authenticated foothold without any application-level exploitation.",
+    "remediation_plan": "### Within 24 hours\n- **Unauthenticated Redis exposed to the internet** (203.0.113.24:6379) — Bind Redis to 127.0.0.1 or a private interface, set a strong `requirepass`, disable `CONFIG`/`MODULE`, and block 6379 at the edge.\n- **Negative quantity accepted, reversing the order total** (Commerce Pricing, Discounts & Cart Integrity — Submit a negative or zero quantity and check whether the total reverses) — Validate quantity as an integer within 1..stock_limit before any arithmetic, and store money as integer minor units so a sign error cannot silently invert a total.\n- **SAML response signature does not cover the assertion** (SAML federation) — \n\n### Within 7 days\n- **SQL injection in product category filter** (https://www.acme-corp.example/shop?cat=12) — Replace string concatenation with parameterised statements in `CatalogController::filter()`, disable verbose SQL errors, and add a regression test with a malicious `cat` value.\n- **CORS reflects arbitrary origins with credentials** (https://api.acme-corp.example/v2/profile) — Replace origin reflection with a strict allowlist and never combine wildcards with credentials.\n- **Privilege boundary not enforced (vertical escalation)** (GET https://portal.acme-corp.example/admin/users) — Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.\n- **Object-level authorisation missing (IDOR)** (GET https://portal.acme-corp.example/api/invoices/4112) — Enforce the authorisation decision on the server for every request, keyed on the authenticated subject and the object's owner — not on the UI hiding the button. Write a regression test for the exact identity pair below.\n- **Password reset link built from an attacker-controlled host header** (Account Lifecycle & Recovery Logic — Poison the reset link through the Host or X-Forwarded-Host header) — Build absolute URLs from a configured base URL; otherwise validate Host against an allow-list and disable X-Forwarded-Host trust at the edge.\n- **Single-use coupon reusable or replayable** (Commerce Pricing, Discounts & Cart Integrity — Apply the same coupon more than once and to ineligible items) — Mark redemption atomically in the same transaction that creates the order (UPDATE ... WHERE redeemed_at IS NULL), never with a read-then-write pair.\n- **SQL injection in parameter 'category'** (https://shop.acme.example/product?category=books) — Use parameterised queries for every value; never concatenate input into SQL. Add a least-privilege database account, and keep database errors out of responses.\n- **Public client without PKCE** (OAUTH federation) — \n\n### Within 30 days\n- **CVE-2021-41773: Apache path traversal (version match)** (203.0.113.10:8080) — Upgrade httpd to 2.4.51 or later; verify with `httpd -v` and retest.\n- **Dangling CNAME: legacy.acme-corp.example** (legacy.acme-corp.example) — Remove the DNS record or re-claim the resource, and add CNAME hygiene checks to the deployment pipeline.\n- **Device authorisation grant enabled** (OAUTH federation) — \n\n### Within 90 days\n- **Missing HTTP security headers** (https://www.acme-corp.example) — Terminate TLS with HSTS (includeSubDomains, preload) and publish a nonce-based CSP at the edge.\n- **14 subdomains disclosed via certificate transparency** () — Inventory every CT-disclosed name, retire unused ones, and monitor new certificates for the domain.\n",
+    "detection_notes": "### Detection opportunities for the blue team\n\n| Activity | Telemetry source | Suggested detection |\n|---|---|---|\n| Port/service scanning | Firewall, NetFlow | One source touching >20 distinct ports within 60s |\n| Content discovery | Web server logs | >100 404s from one source in 5 min |\n| Injection attempts | WAF, app logs | SQL/XSS metacharacter patterns in query strings |\n| Credential attempts | auth.log / 4625 | >5 failures across multiple accounts from one source |\n| Vulnerability scanning | IDS signatures | Nuclei/Nikto user-agents and template probe paths |\n| Tor egress | Proxy/DNS logs | Connections to known Tor exit-node lists |\n| Injection to data access | T1190 | WAF matches on quote/union/sleep patterns, DB error pages in logs, unusual outbound traffic from the app server. |\n| Cross-origin data theft | T1185, T1539 | Requests with unexpected Origin headers, ACAO reflecting arbitrary origins. |\n| Subdomain takeover | T1584 | DNS records pointing at unclaimed provider names; monitoring of CNAME targets. |\n| Internet-exposed management service | T1133, T1021 | New inbound sessions to 6379/27017/9200/2375 from external ranges; process trees spawning shells from DB services. |\n\nBecause version-based CVEs were identified, ensure vulnerability management continuously reconciles installed versions against the CVE feed rather than relying on periodic scans.\n\n**Purple-team check**: replay each row above in the test window and confirm an alert fires. Rows with no alert are the gaps to close first.",
+    "source": "offline-analyst+skills-pack"
+  }
+}

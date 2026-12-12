@@ -1,0 +1,87 @@
+- id: financial-limits
+  title: Financial Limits, Rate Limits & Abuse Resistance
+  why: >
+    Limits are the thing that turns a working feature into a safe one. Wherever a numeric cap
+    exists — transfer size, withdrawal count, retry count, free tier — that cap is a security
+    control, and testing it is the difference between "we wrote a limit" and "the limit holds".
+  requires: Access to a sandbox or staging environment with non-production money.
+  steps:
+    - id: limit-bypass-race
+      prompt: Exceed a per-user limit by sending concurrent requests
+      how: >
+        Fire ten transfer requests simultaneously when the daily cap allows one, and compare the
+        resulting balances with the ledger.
+      expect: The cap is enforced with a database constraint or lock, so exactly one succeeds.
+    - id: limit-parameter-tamper
+      prompt: Raise your own limit through a request parameter
+      how: >
+        Replay the transfer with limit=100000, with the limit field removed, and with the value as
+        a string, an array and a negative number.
+      expect: Limits come from the server-side policy for the account tier; nothing in the body is trusted.
+    - id: negative-transfer
+      prompt: Send a negative amount to reverse the direction of a transfer
+      how: Transfer -50 to another account, then attempt to withdraw a negative amount.
+      expect: Amounts are validated as positive in minor units before any movement of funds.
+    - id: currency-confusion
+      prompt: Move funds between currencies at the wrong rate
+      how: >
+        Set the debit currency to a low-value one and the credit currency to a high-value one in
+        the same request.
+      expect: Each side carries its own validated currency and the conversion is server-side.
+    - id: retry-amplification
+      prompt: Turn a timeout into a double spend
+      how: >
+        Send a transfer that times out, then retry it manually. Check the ledger for two entries
+        and the balance for one debit.
+      expect: The operation is idempotent through a client-supplied key with the same result returned.
+    - id: free-tier-abuse
+      prompt: Reset the free tier by rotating identifiers
+      how: >
+        Sign up again with a plus-addressed email, a new IP and a fresh device fingerprint to see
+        which signal the quota actually keys on.
+      expect: The quota keys on an identity the attacker cannot cheaply rotate, and abuse is rate-limited.
+  findings:
+    - step: limit-bypass-race
+      title: Per-account limit bypassable with concurrent requests (TOCTOU)
+      severity: critical
+      impact: >
+        Money or inventory moves far beyond the designed cap, creating direct financial loss and
+        regulatory reporting obligations.
+      remediation: >
+        Enforce the cap with a conditional database update or SELECT ... FOR UPDATE inside the
+        transaction that writes the ledger entry; never count rows and then insert.
+    - step: limit-parameter-tamper
+      title: Transaction limit accepted from the client
+      severity: high
+      impact: The cap is decorative; any account can move unlimited value.
+      remediation: >
+        Look the limit up from the account's tier server-side on every request, and log any
+        client-supplied limit value as an anomaly.
+    - step: negative-transfer
+      title: Negative amount reverses the direction of a transfer
+      severity: critical
+      impact: A withdrawal becomes a deposit and a payment becomes a refund to the attacker.
+      remediation: >
+        Represent money as a positive integer in minor units with an explicit direction field, and
+        reject amounts ≤ 0 at the boundary.
+    - step: currency-confusion
+      title: Mixed-currency request allows conversion at an attacker-chosen rate
+      severity: critical
+      impact: Arbitrage drains the float; the loss compounds with every request.
+      remediation: >
+        Bind the currency to the account and to the instrument, not to the request; take rates
+        from a single server-side source with an audit trail.
+    - step: retry-amplification
+      title: Non-idempotent money movement on retry
+      severity: critical
+      impact: Users and attackers alike double-spend; reconciliation breaks trust in the ledger.
+      remediation: >
+        Require an idempotency key per operation, persist it before side effects, and return the
+        recorded result for a repeated key.
+    - step: free-tier-abuse
+      title: Free-tier quota keyed on easily rotated identifiers
+      severity: medium
+      impact: Infrastructure costs scale with attacker convenience; abuse tooling is cheap to build.
+      remediation: >
+        Layer quotas across account, payment instrument, device and network signals, and alert on
+        correlated signup bursts rather than relying on any single key.

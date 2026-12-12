@@ -1,0 +1,40 @@
+# Docker Compose deployment for Hornet.
+#
+#   docker compose -f deploy/docker-compose.yml up -d
+#
+# The dashboard is published on 127.0.0.1 only: reach it over an SSH tunnel or through a
+# reverse proxy that terminates TLS and enforces authentication. Never publish 8787 on
+# 0.0.0.0 — the dashboard shows every finding and every piece of evidence you hold.
+services:
+  hornet:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: hornet:2
+    container_name: hornet-dashboard
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      # Optional shared secret; also settable in /data/etc/hornet.yaml
+      HORNET_DASHBOARD_TOKEN: "${HORNET_DASHBOARD_TOKEN:-}"
+      # Point the analyst at a model on the host (Ollama on Linux with --network=host,
+      # or a container on the same compose network).
+      HORNET_AI_BASE_URL: "${HORNET_AI_BASE_URL:-}"
+    volumes:
+      - hornet-data:/data
+      # Engagement workspaces kept outside the container so a rebuild never touches evidence
+      - ./workspaces:/data/workspaces
+      - ./backups:/data/backups
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1g
+    pids_limit: 256
+
+volumes:
+  hornet-data:

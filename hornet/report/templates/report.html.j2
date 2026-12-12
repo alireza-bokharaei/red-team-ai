@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ config.client or target }} — Red Team Assessment Report</title>
+<style>
+  :root {
+    --bg: #0b0f16;
+    --panel: #121824;
+    --panel-2: #171f2e;
+    --line: #232c3d;
+    --ink: #e6edf3;
+    --ink-dim: #93a1b5;
+    --ink-faint: #64748b;
+    --accent: #4c9aff;
+    --critical: #b3123f;
+    --high: #e8590c;
+    --medium: #d6a400;
+    --low: #2f7ed8;
+    --info: #6b7785;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--ink); font-family: var(--sans);
+    font-size: 15px; line-height: 1.65; -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .page { max-width: 1080px; margin: 0 auto; padding: 0 40px; }
+
+  /* ---------- cover ---------- */
+  .cover {
+    min-height: 92vh; display: flex; flex-direction: column; justify-content: center;
+    position: relative; overflow: hidden; border-bottom: 1px solid var(--line);
+    background:
+      radial-gradient(1100px 600px at 78% 12%, rgba(76,154,255,.16), transparent 60%),
+      radial-gradient(900px 500px at 10% 88%, rgba(179,18,63,.14), transparent 60%);
+  }
+  .cover-top { display: flex; justify-content: space-between; align-items: flex-start;
+    padding-top: 48px; font-family: var(--mono); font-size: 12px; letter-spacing: .18em;
+    text-transform: uppercase; color: var(--ink-faint); }
+  .brand { display: flex; align-items: center; gap: 12px; color: var(--ink); }
+  .brand-mark { width: 34px; height: 34px; }
+  .classification {
+    border: 1px solid rgba(179,18,63,.55); color: #ff8fa8; padding: 6px 12px;
+    border-radius: 3px; background: rgba(179,18,63,.10); font-size: 11px;
+  }
+  .cover-main { margin-top: 96px; }
+  .eyebrow { font-family: var(--mono); font-size: 12.5px; letter-spacing: .26em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 22px; }
+  h1.title { font-size: clamp(38px, 6vw, 64px); line-height: 1.04; margin: 0 0 18px;
+    font-weight: 700; letter-spacing: -.025em; }
+  h1.title .thin { color: var(--ink-dim); font-weight: 300; display: block; font-size: .52em;
+    letter-spacing: -.01em; margin-top: 14px; }
+  .cover-target { font-family: var(--mono); font-size: 19px; color: var(--ink);
+    padding: 14px 20px; border-left: 3px solid var(--accent); background: rgba(76,154,255,.06);
+    display: inline-block; margin: 26px 0 44px; word-break: break-all; }
+
+  .cover-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+    background: var(--line); border: 1px solid var(--line); margin-bottom: 56px; }
+  .cover-metric { background: var(--panel); padding: 22px 20px; }
+  .cover-metric .k { font-family: var(--mono); font-size: 10.5px; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--ink-faint); margin-bottom: 10px; }
+  .cover-metric .v { font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
+  .cover-metric .v small { font-size: 13px; color: var(--ink-dim); font-weight: 400; }
+
+  .cover-foot { display: flex; justify-content: space-between; align-items: flex-end;
+    border-top: 1px solid var(--line); padding-top: 22px; padding-bottom: 40px;
+    font-family: var(--mono); font-size: 11.5px; color: var(--ink-faint); gap: 24px; }
+  .cover-foot .sig { text-align: right; color: var(--ink-dim); }
+  .cover-foot b { color: var(--ink); font-weight: 600; }
+
+  /* ---------- layout ---------- */
+  section.block { padding: 72px 0 0; }
+  .sec-head { display: flex; align-items: baseline; gap: 18px; margin-bottom: 30px;
+    border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+  .sec-num { font-family: var(--mono); font-size: 12px; color: var(--accent);
+    letter-spacing: .18em; }
+  .sec-head h2 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
+  .sec-head .sub { margin-left: auto; font-family: var(--mono); font-size: 11.5px;
+    color: var(--ink-faint); text-align: right; }
+  p { color: var(--ink-dim); }
+  p strong, li strong { color: var(--ink); }
+
+  /* ---------- risk dashboard ---------- */
+  .dash { display: grid; grid-template-columns: 300px 1fr; gap: 28px; align-items: stretch; }
+  .gauge-card, .dist-card { background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 28px; }
+  .gauge-wrap { position: relative; display: flex; justify-content: center; }
+  .gauge-center { position: absolute; top: 54%; left: 0; right: 0; text-align: center;
+    transform: translateY(-50%); }
+  .gauge-score { font-size: 46px; font-weight: 700; letter-spacing: -.04em; line-height: 1; }
+  .gauge-label { font-family: var(--mono); font-size: 10px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--ink-faint); margin-top: 8px; }
+  .gauge-verdict { margin-top: 18px; text-align: center; font-size: 12px; font-weight: 600;
+    letter-spacing: .1em; text-transform: uppercase; }
+
+  .bars { display: flex; flex-direction: column; gap: 16px; }
+  .bar-row { display: grid; grid-template-columns: 92px 1fr 54px; gap: 14px;
+    align-items: center; }
+  .bar-label { font-family: var(--mono); font-size: 11px; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--ink-dim); }
+  .bar-track { height: 9px; background: var(--panel-2); border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 6px; }
+  .bar-count { font-family: var(--mono); font-size: 13px; text-align: right;
+    color: var(--ink); font-weight: 600; }
+
+  /* ---------- stats ---------- */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px;
+    overflow: hidden; margin-top: 28px; }
+  .stat { background: var(--panel); padding: 20px 22px; }
+  .stat .k { font-family: var(--mono); font-size: 10px; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--ink-faint); margin-bottom: 8px; }
+  .stat .v { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+
+  /* ---------- prose blocks ---------- */
+  .prose { color: var(--ink-dim); }
+  .prose h3 { color: var(--ink); font-size: 17px; margin: 28px 0 10px; letter-spacing: -.01em; }
+  .prose h4 { color: var(--ink); font-size: 14.5px; margin: 22px 0 8px; }
+  .prose ul, .prose ol { padding-left: 22px; }
+  .prose li { margin-bottom: 7px; }
+  .prose code { font-family: var(--mono); font-size: 12.5px; background: var(--panel-2);
+    padding: 2px 6px; border-radius: 4px; color: #a5d6ff; }
+  .prose table { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 13.5px; }
+  .prose th { text-align: left; font-family: var(--mono); font-size: 10.5px;
+    text-transform: uppercase; letter-spacing: .12em; color: var(--ink-faint);
+    border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  .prose td { border-bottom: 1px solid var(--line); padding: 10px; color: var(--ink-dim);
+    vertical-align: top; }
+
+  /* ---------- phases ---------- */
+  .phase-list { display: flex; flex-direction: column; gap: 1px; background: var(--line);
+    border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .phase-row { display: grid; grid-template-columns: 54px 1fr 100px 90px 100px;
+    gap: 16px; align-items: center; background: var(--panel); padding: 16px 20px; }
+  .phase-row .n { font-family: var(--mono); font-size: 13px; color: var(--ink-faint); }
+  .phase-row .t { font-weight: 600; color: var(--ink); font-size: 14px; }
+  .phase-row .d { display: block; font-weight: 400; color: var(--ink-faint);
+    font-size: 12px; margin-top: 2px; }
+  .phase-row .meta { font-family: var(--mono); font-size: 11.5px; color: var(--ink-dim); }
+  .pill { display: inline-block; font-family: var(--mono); font-size: 10px; letter-spacing: .1em;
+    text-transform: uppercase; padding: 3px 9px; border-radius: 20px; }
+  .pill.ok { background: rgba(63,185,80,.14); color: #56d364; }
+  .pill.partial { background: rgba(214,164,0,.14); color: #e3b341; }
+  .pill.skipped { background: rgba(107,119,133,.16); color: #93a1b5; }
+  .pill.failed { background: rgba(179,18,63,.16); color: #ff8fa8; }
+  .pill.pending { background: rgba(76,154,255,.12); color: #79b8ff; }
+
+  /* ---------- findings ---------- */
+  .finding { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    margin-bottom: 18px; overflow: hidden; page-break-inside: avoid; }
+  .finding-head { display: flex; gap: 16px; align-items: flex-start; padding: 20px 24px;
+    border-bottom: 1px solid var(--line); }
+  .sev-badge { font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .12em;
+    text-transform: uppercase; padding: 5px 10px; border-radius: 4px; white-space: nowrap;
+    color: #0b0f16; margin-top: 2px; }
+  .finding-title { flex: 1; }
+  .finding-title h3 { margin: 0 0 6px; font-size: 17px; font-weight: 600;
+    letter-spacing: -.01em; color: var(--ink); }
+  .finding-meta { font-family: var(--mono); font-size: 11px; color: var(--ink-faint);
+    display: flex; flex-wrap: wrap; gap: 14px; }
+  .finding-meta span { white-space: nowrap; }
+  .cvss { font-family: var(--mono); text-align: right; min-width: 74px; }
+  .cvss .num { font-size: 24px; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+  .cvss .lbl { font-size: 9px; letter-spacing: .14em; color: var(--ink-faint);
+    text-transform: uppercase; }
+  .finding-body { padding: 20px 24px 24px; display: grid; gap: 18px; }
+  .lede { font-size: 14.5px; color: var(--ink-dim); line-height: 1.65; margin-bottom: 22px;
+    max-width: 68ch; }
+  .chain { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid #b3123f;
+    border-radius: 10px; padding: 20px 24px; margin-bottom: 18px; }
+  .chain-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .chain-head h3 { margin: 0; font-size: 17px; font-weight: 600; }
+  .chain-narrative { color: var(--ink-dim); font-size: 14px; line-height: 1.6; margin: 0 0 14px; }
+  .chain-steps { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 9px; }
+  .chain-steps li { font-size: 13.5px; }
+  .chain-step-title { color: var(--ink); text-decoration: none; font-weight: 500; }
+  .chain-step-title:hover { text-decoration: underline; }
+  .chain-role { display: block; color: var(--ink-faint); font-size: 12px; margin-top: 2px; }
+  .chain-asset { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); }
+  .chain-impact, .chain-fix, .chain-assumes { font-size: 13px; line-height: 1.55;
+    color: var(--ink-dim); margin-top: 6px; }
+  .chain-fix { border-left: 2px solid #3fb950; padding-left: 10px; }
+  .chain-assumes { font-style: italic; color: var(--ink-faint); }
+  .sub-head { font-size: 15px; margin: 26px 0 14px; color: var(--ink); }
+  .bridge-panel { background: rgba(63,185,80,.06); border: 1px solid rgba(63,185,80,.25);
+    border-radius: 10px; padding: 16px 20px; margin-top: 8px; }
+  .bridge-k { font-family: var(--mono); font-size: 10px; letter-spacing: .12em;
+    text-transform: uppercase; color: #3fb950; margin-bottom: 8px; }
+  .bridge-panel ul { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--ink-dim); }
+  .heat { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 10px; margin: 22px 0 16px; }
+  .heat-cell { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 14px; }
+  .heat-cell.band-strong { border-left: 3px solid #b3123f; }
+  .heat-cell.band-moderate { border-left: 3px solid #d6a400; }
+  .heat-cell.band-thin { border-left: 3px solid #2f7ed8; }
+  .heat-cell.band-blind { border-left: 3px solid #2a3444; }
+  .heat-cell.band-na { border-left: 3px solid #2a3444; opacity: .55; }
+  .heat-title { font-size: 12.5px; font-weight: 600; margin-bottom: 8px; }
+  .heat-bar { height: 4px; background: #1d2534; border-radius: 2px; overflow: hidden; }
+  .heat-bar span { display: block; height: 100%; background: linear-gradient(90deg,#2f7ed8,#b3123f); }
+  .heat-meta { display: flex; justify-content: space-between; align-items: baseline;
+    margin-top: 7px; }
+  .heat-score { font-family: var(--mono); font-size: 13px; color: var(--ink); }
+  .heat-status { font-family: var(--mono); font-size: 9.5px; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--ink-faint); }
+  .heat-techs { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .heat-techs code { font-family: var(--mono); font-size: 9.5px; color: var(--ink-faint);
+    background: rgba(255,255,255,.04); padding: 1px 5px; border-radius: 3px; }
+  .axis { display: flex; flex-wrap: wrap; gap: 18px; font-size: 11.5px;
+    color: var(--ink-faint); margin-bottom: 16px; }
+  .axis-item { display: flex; align-items: center; gap: 6px; }
+  .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .sw.band-strong { background: #b3123f; } .sw.band-moderate { background: #d6a400; }
+  .sw.band-thin { background: #2f7ed8; } .sw.band-blind { background: #2a3444; }
+  .sw.band-na { background: #2a3444; opacity: .5; }
+  .gap-note { background: rgba(214,164,0,.05); border: 1px solid rgba(214,164,0,.22);
+    border-radius: 8px; padding: 14px 18px; font-size: 13.5px; color: var(--ink-dim);
+    line-height: 1.6; }
+  .headline { margin-top: 28px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 20px 24px; }
+  .headline-k { font-family: var(--mono); font-size: 10px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--ink-faint); margin-bottom: 12px; }
+  .headline-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .headline-list li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .headline-t { color: var(--ink); text-decoration: none; font-weight: 500; font-size: 15px; }
+  .headline-t:hover { text-decoration: underline; }
+  .headline-a { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); }
+  .metrics { margin-top: 22px; display: flex; gap: 26px; flex-wrap: wrap;
+    font-size: 12px; color: var(--ink-faint); }
+  .hint { font-size: 12px; color: var(--ink-faint); margin-top: 4px; }
+  .sev-badge.sm { font-size: 9px; padding: 3px 7px; }
+  .verdict { background: rgba(255,255,255,.03); border-radius: 6px; padding: 12px 16px; }
+  .verdict .k { font-family: var(--mono); font-size: 10px; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--ink-faint); margin-bottom: 5px; }
+  .verdict .v { font-size: 14px; color: var(--ink); }
+  .steps { margin: 6px 0 0; padding-left: 20px; color: var(--ink-dim); font-size: 13.5px; }
+  .steps li { margin-bottom: 6px; line-height: 1.55; }
+  .steps.small { font-size: 13px; }
+  .fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 18px; }
+  .field .k { font-family: var(--mono); font-size: 9.5px; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--ink-faint); margin-bottom: 6px; }
+  .field .v { color: var(--ink-dim); font-size: 13.8px; }
+  .field .v ul { margin: 0; padding-left: 18px; }
+  pre.evidence { margin: 0; background: #0a0e15; border: 1px solid var(--line);
+    border-left: 3px solid var(--accent); border-radius: 6px; padding: 14px 16px;
+    font-family: var(--mono); font-size: 12px; color: #c9d6e4; overflow-x: auto;
+    white-space: pre-wrap; word-break: break-word; max-height: 320px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 7px; }
+  .tag { font-family: var(--mono); font-size: 10px; letter-spacing: .06em; color: var(--ink-dim);
+    background: var(--panel-2); border: 1px solid var(--line); padding: 3px 9px;
+    border-radius: 20px; }
+  .cve-tag { color: #ffa657; border-color: rgba(255,166,87,.35); background: rgba(255,166,87,.08); }
+
+  /* ---------- matrix ---------- */
+  table.matrix { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.matrix th { font-family: var(--mono); font-size: 10px; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--ink-faint); text-align: left; padding: 10px;
+    border-bottom: 1px solid var(--line); background: var(--panel-2); }
+  table.matrix td { padding: 11px 10px; border-bottom: 1px solid var(--line);
+    color: var(--ink-dim); vertical-align: top; }
+  table.matrix tr:last-child td { border-bottom: none; }
+  table.matrix td.id { font-family: var(--mono); font-size: 11.5px; color: var(--ink-faint); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; }
+
+  /* ---------- appendix ---------- */
+  details.evidence-item { border: 1px solid var(--line); border-radius: 8px;
+    margin-bottom: 10px; background: var(--panel); }
+  details.evidence-item summary { cursor: pointer; padding: 13px 18px; font-size: 13px;
+    color: var(--ink-dim); list-style: none; display: flex; gap: 12px; align-items: center; }
+  details.evidence-item summary::-webkit-details-marker { display: none; }
+  details.evidence-item summary::before { content: "▸"; color: var(--accent); font-size: 11px; }
+  details.evidence-item[open] summary::before { content: "▾"; }
+  details.evidence-item .inner { padding: 0 18px 16px; }
+  details.evidence-item code { font-family: var(--mono); font-size: 12px; color: #a5d6ff; }
+
+  footer { margin-top: 80px; padding: 34px 0 60px; border-top: 1px solid var(--line);
+    font-family: var(--mono); font-size: 11px; color: var(--ink-faint);
+    display: flex; justify-content: space-between; gap: 20px; }
+
+  /* ---------- print ---------- */
+  @media print {
+    :root { --bg: #ffffff; --panel: #ffffff; --panel-2: #f6f8fa; --line: #d8dee4;
+            --ink: #0b0f16; --ink-dim: #3d4753; --ink-faint: #6b7785; }
+    body { font-size: 11.5pt; }
+    .cover { min-height: auto; padding: 40px 0; page-break-after: always; }
+    section.block { page-break-inside: avoid; padding-top: 36px; }
+    .finding { page-break-inside: avoid; }
+    pre.evidence { max-height: none; }
+    .page { padding: 0; max-width: 100%; }
+  }
+  /* ---- wave 5: authorisation matrix, logic coverage, federation ---- */
+  .grid-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 18px; }
+  .grid-table th, .grid-table td { padding: 6px 9px; border-bottom: 1px solid var(--line);
+    text-align: left; vertical-align: top; }
+  .grid-table th { font-family: var(--mono); font-size: 9.5px; letter-spacing: .09em;
+    text-transform: uppercase; color: var(--ink-faint); font-weight: 500; }
+  .grid-table td.mono { font-family: var(--mono); font-size: 10.5px; color: var(--ink-dim); }
+  .cell-ok { color: #5f9e6a; } .cell-deny { color: var(--ink-faint); }
+  .cell-open { color: #e8590c; font-weight: 600; }
+  .pill { display: inline-block; font-family: var(--mono); font-size: 9px; letter-spacing: .07em;
+    padding: 2px 6px; border-radius: 3px; border: 1px solid var(--line); text-transform: uppercase; }
+  .pill-pass { color: #5f9e6a; border-color: rgba(95,158,106,.4); }
+  .pill-fail { color: #e8590c; border-color: rgba(232,89,12,.45); }
+  .pill-unknown { color: #d6a400; border-color: rgba(214,164,0,.4); }
+  .pill-na { color: var(--ink-faint); }
+  .checklist { margin: 16px 0 0; padding: 0; list-style: none; }
+  .checklist li { padding: 9px 0 9px 26px; border-bottom: 1px solid var(--line);
+    position: relative; font-size: 12.5px; line-height: 1.5; }
+  .checklist li::before { position: absolute; left: 0; top: 9px; font-family: var(--mono);
+    font-size: 11px; }
+  .checklist li.did::before { content: "\2714"; color: #5f9e6a; }
+  .checklist li.failed::before { content: "\2715"; color: #b3123f; font-weight: 700; }
+  .checklist li.blocked::before { content: "\2014"; color: #d6a400; }
+  .checklist li.na::before { content: "\00b7"; color: var(--ink-faint); }
+  .checklist .why-line { display: block; color: var(--ink-faint); font-size: 11px; margin-top: 3px; }
+  .coverage-strip { display: flex; flex-wrap: wrap; gap: 26px; margin: 18px 0 4px; }
+  .coverage-stat .num { font-family: var(--mono); font-size: 22px; color: var(--ink); }
+  .coverage-stat .lbl { font-family: var(--mono); font-size: 9px; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--ink-faint); }
+
+</style>
+</head>
+<body>
+
+<!-- ======================= COVER ======================= -->
+<div class="cover">
+  <div class="page">
+    <div class="cover-top">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M24 3 43 11v14c0 11.6-8 17.8-19 20C13 42.8 5 36.6 5 25V11L24 3Z"
+                stroke="#4c9aff" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M17 17 28 24 17 31V17Z" fill="#b3123f"/>
+          <circle cx="33" cy="24" r="2.4" fill="#4c9aff"/>
+        </svg>
+        <span>HORNET</span>
+      </div>
+      <div class="classification">{{ config.classification }}</div>
+    </div>
+
+    <div class="cover-main">
+      <div class="eyebrow">{{ config.company }} · Offensive Security Assessment</div>
+      <h1 class="title">
+        Red Team<br>Assessment Report
+        <span class="thin">{{ config.client or target }}</span>
+      </h1>
+      <div class="cover-target">{{ target }}</div>
+
+      <div class="cover-grid">
+        <div class="cover-metric">
+          <div class="k">Risk Score</div>
+          <div class="v" style="color: {{ risk_color }}">{{ risk_score }}<small>/100</small></div>
+        </div>
+        <div class="cover-metric">
+          <div class="k">Findings</div>
+          <div class="v">{{ findings|length }}<small> total</small></div>
+        </div>
+        <div class="cover-metric">
+          <div class="k">Critical / High</div>
+          <div class="v">{{ counts.critical + counts.high }}<small> urgent</small></div>
+        </div>
+        <div class="cover-metric">
+          <div class="k">Hosts In Scope</div>
+          <div class="v">{{ hosts|length }}<small> tested</small></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cover-foot">
+      <div>
+        <div>ENGAGEMENT <b>{{ campaign.name }}</b></div>
+        <div>PROFILE <b>{{ campaign.profile }}</b> · DURATION <b>{{ duration }}</b></div>
+        <div>AUTHORIZATION <b>{{ campaign.authorization_ref or 'reference not recorded' }}</b></div>
+      </div>
+      <div class="sig">
+        <div>OPERATOR <b>{{ campaign.operator }}</b></div>
+        <div>GENERATED <b>{{ generated }}</b></div>
+        <div>REPORT ID <b>RS-{{ campaign.id|upper }}</b></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="page">
+
+  <!-- ======================= 01 EXECUTIVE SUMMARY ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">01</span>
+      <h2>Executive Summary</h2>
+      <span class="sub">Business risk<br>non-technical view</span>
+    </div>
+
+    <div class="dash">
+      <div class="gauge-card">
+        <div class="gauge-wrap">
+          <svg width="220" height="140" viewBox="0 0 220 140">
+            <defs>
+              <linearGradient id="gaugeGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#3fb950"/>
+                <stop offset="45%" stop-color="#e3b341"/>
+                <stop offset="75%" stop-color="#e8590c"/>
+                <stop offset="100%" stop-color="#e01e5a"/>
+              </linearGradient>
+            </defs>
+            <path d="M20 120 A90 90 0 0 1 200 120" fill="none" stroke="#1d2534"
+                  stroke-width="18" stroke-linecap="round"/>
+            <path d="M20 120 A90 90 0 0 1 200 120" fill="none" stroke="url(#gaugeGrad)"
+                  stroke-width="18" stroke-linecap="round"
+                  stroke-dasharray="283" stroke-dashoffset="{{ 283 - (283 * risk_score / 100) }}"/>
+          </svg>
+          <div class="gauge-center">
+            <div class="gauge-score" style="color: {{ risk_color }}">{{ risk_score }}</div>
+            <div class="gauge-label">exposure index</div>
+          </div>
+        </div>
+        <div class="gauge-verdict" style="color: {{ risk_color }}">{{ risk_label }}</div>
+      </div>
+
+      <div class="dist-card">
+        <div class="bars">
+          {% for sev, color in [('critical','#b3123f'), ('high','#e8590c'), ('medium','#d6a400'), ('low','#2f7ed8'), ('info','#6b7785')] %}
+          <div class="bar-row">
+            <div class="bar-label">{{ sev }}</div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width: {{ severity_pct[sev] }}%; background: {{ color }};"></div>
+            </div>
+            <div class="bar-count">{{ counts[sev] }}</div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="k">Hosts</div><div class="v">{{ hosts|length }}</div></div>
+          <div class="stat"><div class="k">Open Ports</div><div class="v">{{ campaign.open_port_count }}</div></div>
+          <div class="stat"><div class="k">Phases</div><div class="v">{{ phases|length }}</div></div>
+          <div class="stat"><div class="k">Tool Sources</div><div class="v">{{ tool_count }}</div></div>
+        </div>
+      </div>
+    </div>
+
+    {% if top_findings %}
+    <div class="headline">
+      <div class="headline-k">If you read nothing else</div>
+      <ol class="headline-list">
+        {% for f in top_findings %}
+        {% set n = narratives[f.id] %}
+        <li>
+          <span class="sev-badge" style="background: {{ f.severity.color }}">{{ f.severity.value }}</span>
+          <a href="#{{ f.id }}" class="headline-t">{{ n.plain_title }}</a>
+          <span class="headline-a">{{ f.asset }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+    {% endif %}
+
+    <div class="prose" style="margin-top: 28px;">
+      {{ executive_summary | markdown | safe }}
+    </div>
+
+    <div class="metrics">
+      <span>Reading level: <strong>{{ readability_label }}</strong> (Flesch {{ readability.ease }})</span>
+      <span>{{ technical_story }}</span>
+    </div>
+  </section>
+
+  <!-- ======================= 02 SCOPE & METHODOLOGY ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">02</span>
+      <h2>Scope &amp; Methodology</h2>
+      <span class="sub">Rules of engagement<br>ten-phase lifecycle</span>
+    </div>
+
+    <div class="fgrid">
+      <div class="field">
+        <div class="k">Primary Target</div>
+        <div class="v"><code style="font-family: var(--mono)">{{ target }}</code></div>
+      </div>
+      <div class="field">
+        <div class="k">Resolved Addresses</div>
+        <div class="v">{{ resolved|join(', ') if resolved else 'n/a' }}</div>
+      </div>
+      <div class="field">
+        <div class="k">Authorization Reference</div>
+        <div class="v">{{ campaign.authorization_ref or 'Not recorded — verify before acting on this report.' }}</div>
+      </div>
+      <div class="field">
+        <div class="k">Testing Window</div>
+        <div class="v">{{ campaign.started }} → {{ campaign.finished or 'in progress' }} ({{ duration }})</div>
+      </div>
+      {% if tor_meta %}
+      <div class="field">
+        <div class="k">Anonymisation</div>
+        <div class="v">
+          Tor enabled · {{ tor_meta.unique_exit_ips or 0 }} exit IP(s) observed ·
+          {{ tor_meta.rotations or 0 }} circuit rotation(s)
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <div style="margin-top: 30px;">
+      <div class="phase-list">
+        {% for phase in phases %}
+        <div class="phase-row">
+          <div class="n">{{ phase.number }}</div>
+          <div class="t">{{ phase.title }}<span class="d">{{ phase.subtitle }}</span></div>
+          <div class="meta">{{ phase.findings }} finding(s)</div>
+          <div class="meta">{{ '%.1f'|format(phase.duration) }}s</div>
+          <div><span class="pill {{ phase.status }}">{{ phase.status }}</span></div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= 03 FINDINGS MATRIX ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">03</span>
+      <h2>Findings Overview</h2>
+      <span class="sub">{{ findings|length }} item(s)<br>sorted by risk</span>
+    </div>
+    <table class="matrix">
+      <thead>
+        <tr>
+          <th style="width:78px">ID</th>
+          <th style="width:88px">Severity</th>
+          <th style="width:62px">CVSS</th>
+          <th>Title</th>
+          <th style="width:190px">Asset</th>
+          <th style="width:110px">Confidence</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in findings %}
+        <tr>
+          <td class="id">{{ f.id }}</td>
+          <td><span class="dot" style="background: {{ f.severity.color }}"></span>{{ f.severity.value|upper }}</td>
+          <td class="id">{{ ('%.1f'|format(f.cvss_score)) if f.cvss_score else '—' }}</td>
+          <td><a href="#{{ f.id }}" style="color:inherit;text-decoration:none;">{{ narratives[f.id].plain_title }}</a>{% if f.cve %} <span class="tag cve-tag">{{ f.cve[0] }}</span>{% endif %}</td>
+          <td class="id">{{ f.asset }}</td>
+          <td class="id">{{ f.confidence }}</td>
+        </tr>
+        {% endfor %}
+        {% if not findings %}
+        <tr><td colspan="6" style="text-align:center; padding: 30px; color: var(--ink-faint);">
+          Nothing to fix. Every check in this profile passed against {{ target }} on the date
+          shown. That is a good result, and worth recording: it gives the next assessment a
+          baseline to compare against.
+        </td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ======================= 04 ATTACK CHAINS ======================= -->
+  {% if chains or single_paths %}
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">04</span>
+      <h2>Attack Chains</h2>
+      <span class="sub">how findings combine<br>into real impact</span>
+    </div>
+
+    <p class="lede">
+      Individually, most of the findings in this report are survivable. What matters is how
+      they combine. Below are the paths we can build from evidence we actually recorded —
+      each step names the finding that supplies it, and every assumption is stated.
+    </p>
+
+    {% for chain in chains %}
+    <div class="chain">
+      <div class="chain-head">
+        <span class="sev-badge" style="background: {{ chain.severity | severity_color }}">{{ chain.severity }}</span>
+        <h3>{{ chain.name }}</h3>
+      </div>
+      <p class="chain-narrative">{{ chain.narrative }}</p>
+      <ol class="chain-steps">
+        {% for step in chain.steps %}
+        <li>
+          <a href="#{{ step.id }}" class="chain-step-title">{{ step.title }}</a>
+          <span class="chain-role">{{ step.role }} — gives {{ step.gives }}</span>
+          {% if step.asset %}<code class="chain-asset">{{ step.asset }}</code>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      <div class="chain-impact"><strong>If this completes:</strong> {{ chain.impact }}</div>
+      {% if chain.requires %}
+      <div class="chain-assumes">
+        <strong>Assumes</strong> (stated, not proven):
+        {% for item in chain.requires %}{{ item }}{% if not loop.last %} · {% endif %}{% endfor %}
+      </div>
+      {% endif %}
+      <div class="chain-fix"><strong>Break it here:</strong> {{ chain.fix_root }}</div>
+    </div>
+    {% endfor %}
+
+    {% if single_paths %}
+    <h3 class="sub-head">Complete paths contained in a single finding</h3>
+    {% for chain in single_paths %}
+    <div class="chain">
+      <div class="chain-head">
+        <span class="sev-badge" style="background: {{ chain.severity | severity_color }}">{{ chain.severity }}</span>
+        <h3>{{ chain.name }}</h3>
+      </div>
+      <p class="chain-narrative">{{ chain.narrative }}</p>
+      <ol class="chain-steps">
+        {% for step in chain.steps %}
+        <li>
+          <a href="#{{ step.id }}" class="chain-step-title">{{ step.title }}</a>
+          <span class="chain-role">{{ step.role }}</span>
+          {% if step.asset %}<code class="chain-asset">{{ step.asset }}</code>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      <div class="chain-impact"><strong>If this completes:</strong> {{ chain.impact }}</div>
+      <div class="chain-fix"><strong>Break it here:</strong> {{ chain.fix_root }}</div>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {% if chain_summary.bridges %}
+    <div class="bridge-panel">
+      <div class="bridge-k">Fix one thing, break several paths</div>
+      <ul>
+        {% for title, keys in chain_summary.bridges.items() %}
+        <li><strong>{{ title }}</strong> appears in {{ keys | length }} of the paths above.</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <!-- ======================= 05 TECHNICAL FINDINGS ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05</span>
+      <h2>Technical Findings</h2>
+      <span class="sub">evidence &amp;<br>remediation detail</span>
+    </div>
+
+    {% for f in findings %}
+    {% set n = narratives[f.id] %}
+    <div class="finding">
+      <div class="finding-head" id="{{ f.id }}">
+        <span class="sev-badge" style="background: {{ f.severity.color }}">{{ f.severity.value }}</span>
+        <div class="finding-title">
+          <h3>{{ n.plain_title }}</h3><div class="finding-meta">
+            <span>{{ f.id }}</span>
+            <span>{{ f.asset }}</span>
+            <span>{{ f.phase.value | humanize_phase }}</span>
+            {% if f.tool %}<span>tool: {{ f.tool }}</span>{% endif %}
+            <span>confidence: {{ f.confidence }}</span>
+            {% for c in f.cve %}<span class="cve-tag tag">{{ c }}</span>{% endfor %}
+            {% for c in f.cwe %}<span class="tag">{{ c }}</span>{% endfor %}
+          </div>
+        </div>
+        {% if f.cvss_score %}
+        <div class="cvss">
+          <div class="num" style="color: {{ f.severity.color }}">{{ '%.1f'|format(f.cvss_score) }}</div>
+          <div class="lbl">cvss</div>
+        </div>
+        {% endif %}
+      </div>
+      <div class="finding-body">
+        <div class="verdict" style="border-left: 3px solid {{ f.severity.color }};">
+          <div class="k">What this means</div>
+          <div class="v">{{ n.verdict }}</div>
+        </div>
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">What we found</div>
+            <div class="v">{{ n.what_it_is }}</div>
+          </div>
+          <div class="field">
+            <div class="k">What an attacker gains</div>
+            <div class="v">{{ n.blast_radius }}</div>
+          </div>
+        </div>
+
+        {% if n.fix_steps %}
+        <div class="field">
+          <div class="k">How to fix it</div>
+          <ol class="steps">
+            {% for step in n.fix_steps %}<li>{{ step }}</li>{% endfor %}
+          </ol>
+        </div>
+        {% endif %}
+
+        <div class="fgrid">
+          <div class="field">
+            <div class="k">How to prove it is fixed</div>
+            <ol class="steps small">
+              {% for step in n.retest_steps %}<li>{{ step }}</li>{% endfor %}
+            </ol>
+          </div>
+          <div class="field">
+            <div class="k">What monitoring should show</div>
+            <div class="v">{{ n.detection }}</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="k">How we confirmed it</div>
+          <div class="v">{{ n.how_we_found_it }}</div>
+        </div>
+
+        {% if f.evidence and config.include_evidence %}
+        <div class="field">
+          <div class="k">Evidence{% if config.include_commands %} — exactly what we sent{% endif %}</div>
+          <pre class="evidence">{{ f.evidence }}</pre>
+        </div>
+        {% endif %}
+
+        {% if f.cvss_vector %}
+        <div class="field">
+          <div class="k">CVSS vector</div>
+          <div class="v"><code style="font-family: var(--mono); font-size: 12px;">{{ f.cvss_vector }}</code></div>
+        </div>
+        {% endif %}
+
+        {% if f.references %}
+        <div class="field">
+          <div class="k">Further reading</div>
+          <div class="v">
+            {% for ref in f.references %}
+            <div><a href="{{ ref }}" target="_blank" rel="noopener">{{ ref }}</a></div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        {% if f.tags %}
+        <div class="tags">
+          {% for tag in f.tags %}<span class="tag">{{ tag }}</span>{% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+
+  <!-- ======================= 05b ATT&CK COVERAGE ======================= -->
+  {% if attack and attack.tactics %}
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05b</span>
+      <h2>ATT&amp;CK Coverage</h2>
+      <span class="sub">what was tested<br>and what was not</span>
+    </div>
+
+    <p class="lede">{{ attack.headline }}</p>
+
+    <div class="heat">
+      {% for row in attack.tactics %}
+      <div class="heat-cell band-{{ row.band }}" title="{{ row.note }}">
+        <div class="heat-title">{{ row.title }}</div>
+        <div class="heat-bar"><span style="width: {{ row.score }}%"></span></div>
+        <div class="heat-meta">
+          <span class="heat-score">{{ row.score }}</span>
+          <span class="heat-status">{{ row.status }}</span>
+        </div>
+        {% if row.techniques %}
+        <div class="heat-techs">{% for t in row.techniques %}<code>{{ t }}</code>{% endfor %}</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="axis">
+      <span class="axis-item"><i class="sw band-strong"></i> exercised, findings recorded</span>
+      <span class="axis-item"><i class="sw band-moderate"></i> exercised and held</span>
+      <span class="axis-item"><i class="sw band-thin"></i> touched only</span>
+      <span class="axis-item"><i class="sw band-blind"></i> not tested</span>
+      <span class="axis-item"><i class="sw band-na"></i> out of scope</span>
+    </div>
+
+    <div class="gap-note">
+      <strong>How to read this.</strong> {{ attack.gap_note }}
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- ======================= 05c AUTHORISATION MATRIX ======================= -->
+  {% if authz and authz.rows %}
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05c</span>
+      <h2>Authorisation Matrix</h2>
+      <span class="sub">same request<br>every identity</span>
+    </div>
+
+    <p class="lede">{{ authz_story }}</p>
+
+    <table class="grid-table">
+      <thead>
+        <tr>
+          <th>endpoint</th>
+          {% for identity in authz.identities %}<th>{{ identity }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in authz.rows %}
+        <tr>
+          <td class="mono">{{ row.method }} {{ row.endpoint }}</td>
+          {% for cell in row.cells %}
+          <td class="{{ cell.css }}">{{ cell.label }}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if authz.divergences %}
+    <div class="gap-note">
+      <strong>What the matrix proves.</strong> A cell only counts as a finding when a lower
+      identity received byte-identical content to the account that legitimately owns the object.
+      Status codes and page shapes are deliberately not used as evidence, because a public page
+      and a protected one routinely look the same.
+    </div>
+    <ul class="checklist">
+      {% for divergence in authz.divergences %}
+      <li class="failed">
+        <span class="mono">{{ divergence.method }} {{ divergence.endpoint }}</span> —
+        {{ divergence.title }} <span class="pill pill-fail">{{ divergence.severity }}</span>
+        <span class="why-line">{{ divergence.identities }} · {{ divergence.detail }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if authz.notes %}
+    <div class="gap-note">
+      <strong>Limits of this test.</strong>
+      {% for note in authz.notes %}{{ note }}{% if not loop.last %} {% endif %}{% endfor %}
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <!-- ======================= 05d BUSINESS LOGIC ======================= -->
+  {% if logic and logic.playbooks %}
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05d</span>
+      <h2>Business-Logic Testing</h2>
+      <span class="sub">manual checks<br>against intent</span>
+    </div>
+
+    <p class="lede">{{ logic_story }}</p>
+
+    <div class="coverage-strip">
+      <div class="coverage-stat"><div class="num">{{ logic.coverage.total_steps or 0 }}</div>
+        <div class="lbl">checks attempted</div></div>
+      <div class="coverage-stat"><div class="num">{{ logic.coverage.failed|length }}</div>
+        <div class="lbl">failed</div></div>
+      <div class="coverage-stat"><div class="num">{{ logic.coverage.passed|length }}</div>
+        <div class="lbl">held</div></div>
+      <div class="coverage-stat"><div class="num">{{ logic.coverage.blocked|length }}</div>
+        <div class="lbl">could not test</div></div>
+    </div>
+
+    {% for book in logic.playbooks %}
+    <h3 style="margin-top:26px;font-size:14px;">{{ book.title }}</h3>
+    <ul class="checklist">
+      {% for step in book.steps %}
+      <li class="{{ step.css }}">
+        {{ step.prompt }}
+        <span class="why-line">{{ step.label }}{% if step.note %} — {{ step.note }}{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endfor %}
+
+    {% if logic.coverage.blocked %}
+    <div class="gap-note">
+      <strong>What was not tested, and why.</strong> The checks marked with a dash could not be
+      exercised in this environment. They are listed deliberately: a report that silently omits
+      them would overstate the coverage of the engagement.
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <!-- ======================= 05e FEDERATION REVIEW ======================= -->
+  {% if federation and federation.checks %}
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05e</span>
+      <h2>Federation Review</h2>
+      <span class="sub">SAML · OAuth 2.0<br>OpenID Connect</span>
+    </div>
+
+    <p class="lede">{{ federation_story }}</p>
+
+    <table class="grid-table">
+      <thead>
+        <tr><th>control</th><th>protocol</th><th>result</th><th>what was observed</th></tr>
+      </thead>
+      <tbody>
+        {% for check in federation.checks %}
+        <tr>
+          <td>{{ check.title }}<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">{{ check.reference }}</span></td>
+          <td class="mono">{{ check.protocol }}</td>
+          <td><span class="pill {{ check.pill }}">{{ check.label }}</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">{{ check.evidence }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="gap-note">
+      <strong>How to read the verdicts.</strong> <em>Pass</em> means the artefact satisfied the
+      requirement. <em>Fails</em> means it did not, and the finding above carries the impact and
+      the fix. <em>Verify</em> means the check cannot be settled from configuration alone — it is
+      listed rather than assumed, so nobody mistakes absence of evidence for a clean result.
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- ======================= 05f TOKENS & WEB PROBES ======================= -->
+  {% if tokens and tokens.checks %}
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05f</span>
+      <h2>Session &amp; Token Review</h2>
+      <span class="sub">what a token proves<br>and what it allows</span>
+    </div>
+
+    <p class="lede">{{ token_story }}</p>
+
+    {% if tokens.algorithm %}
+    <div class="coverage-strip">
+      <div class="coverage-stat"><div class="num">{{ tokens.algorithm }}</div>
+        <div class="lbl">signing algorithm</div></div>
+      <div class="coverage-stat"><div class="num">{{ tokens.claims|length }}</div>
+        <div class="lbl">claims</div></div>
+      <div class="coverage-stat"><div class="num">{{ "yes" if tokens.secret_recovered else "no" }}</div>
+        <div class="lbl">secret recovered</div></div>
+    </div>
+    {% endif %}
+
+    <table class="grid-table">
+      <thead><tr><th>control</th><th>result</th><th>what was observed</th></tr></thead>
+      <tbody>
+        {% for check in tokens.checks %}
+        <tr>
+          <td>{{ check.title }}</td>
+          <td><span class="pill {{ check.pill }}">{{ check.label }}</span></td>
+          <td style="color:var(--ink-dim);font-size:11px;">{{ check.evidence }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if tokens.forged %}
+    <div class="gap-note">
+      <strong>Demonstrated consequence.</strong> With the recovered secret the tool re-signed the
+      token with a modified
+      {% for item in tokens.forged %}<code>{{ item.claim }}</code>: <code>{{ item.original }}</code>
+      → <code>{{ item.forged }}</code>{% endfor %}. The forged token validates under the same
+      secret, which is what turns "weak secret" from an opinion into a finding.
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if web_probes and web_probes.counts %}
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05g</span>
+      <h2>Active Web Probes</h2>
+      <span class="sub">differential proof<br>not signature matching</span>
+    </div>
+
+    <p class="lede">{{ web_probes.summary }}</p>
+
+    <div class="coverage-strip">
+      <div class="coverage-stat"><div class="num">{{ web_probes.confirmed|length }}</div>
+        <div class="lbl">confirmed</div></div>
+      <div class="coverage-stat"><div class="num">{{ web_probes.suspected|length }}</div>
+        <div class="lbl">suspected</div></div>
+      <div class="coverage-stat"><div class="num">{{ web_probes.clean|length }}</div>
+        <div class="lbl">rejected payloads</div></div>
+      <div class="coverage-stat"><div class="num">{{ web_probes.skipped|length }}</div>
+        <div class="lbl">not tested</div></div>
+    </div>
+
+    {% if web_probes.confirmed or web_probes.suspected %}
+    <table class="grid-table">
+      <thead><tr><th>probe</th><th>result</th><th>target</th><th>detail</th></tr></thead>
+      <tbody>
+        {% for item in web_probes.confirmed + web_probes.suspected %}
+        <tr>
+          <td>{{ item.probe }}</td>
+          <td><span class="pill {{ 'pill-fail' if item.status == 'confirmed' else 'pill-unknown' }}">{{ item.status }}</span></td>
+          <td class="mono" style="font-size:10px;">{{ item.url }}</td>
+          <td style="color:var(--ink-dim);font-size:11px;">{{ item.note }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+
+    <div class="gap-note">
+      <strong>Why these counts look like this.</strong> A probe is only marked
+      <em>confirmed</em> when a control request and a payload request differ reproducibly, and
+      the difference survives a re-request. A 500 error alone is <em>suspected</em>, and a
+      reflected payload that the application encodes is <em>rejected</em> — reported as a clean
+      result rather than inflated into a finding.
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- ======================= 05h DELIVERY TREND ======================= -->
+  {% if regression and regression.headline %}
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05h</span>
+      <h2>Delivery Trend</h2>
+      <span class="sub">since the last run<br>on {{ regression.previous[:10] }}</span>
+    </div>
+
+    <p class="lede">{{ regression.headline }}</p>
+
+    {% if regression.trend %}
+    <div class="coverage-strip">
+      <div class="coverage-stat"><div class="num">{{ regression.trend.before }}</div>
+        <div class="lbl">risk score, previous</div></div>
+      <div class="coverage-stat"><div class="num">{{ regression.trend.after }}</div>
+        <div class="lbl">risk score, now</div></div>
+      <div class="coverage-stat"><div class="num">{{ regression.trend.verdict }}</div>
+        <div class="lbl">direction</div></div>
+    </div>
+    {% endif %}
+
+    {% if regression.changes %}
+    <table class="grid-table">
+      <thead><tr><th>change</th><th>before</th><th>after</th><th>finding</th></tr></thead>
+      <tbody>
+        {% for change in regression.changes %}
+        <tr>
+          <td><span class="pill {{ change.pill }}">{{ change.label or change.kind }}</span></td>
+          <td class="mono">{{ change.before or "—" }}</td>
+          <td class="mono">{{ change.after or "—" }}</td>
+          <td>{{ change.title }}<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">{{ change.asset }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+
+    <div class="gap-note">
+      <strong>How to read "no longer present".</strong> A finding that disappears from a run has
+      either been fixed or become unreachable. Those are different outcomes, and the retest
+      section separates them: a connection refused or a DNS failure is never counted as a fix.
+    </div>
+  </section>
+  {% endif %}
+
+  {% if reachability and reachability.attempts %}
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05i</span>
+      <h2>Reachability Proof</h2>
+      <span class="sub">labelled canaries<br>observed at the listener</span>
+    </div>
+
+    <p class="lede">{{ reachability.summary }}</p>
+
+    <table class="grid-table">
+      <thead><tr><th>state</th><th>kind</th><th>evidence</th></tr></thead>
+      <tbody>
+        {% for attempt in reachability.attempts %}
+        <tr>
+          <td><span class="pill {{ attempt.pill }}">{{ attempt.status }}</span></td>
+          <td class="mono">{{ attempt.kind }}</td>
+          <td style="color:var(--ink-dim);font-size:11px;">{{ attempt.evidence }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="gap-note">
+      <strong>What "proven" means here.</strong> A finding is only marked proven when a request
+      carrying its unique label arrived at the operator's listener inside the window. A payload
+      echoed back in a response body is recorded as context and never as proof.
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- ======================= 06 REMEDIATION ROADMAP ======================= -->
+  {% if remediation_plan or fix_plan %}
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">06</span>
+      <h2>Remediation Roadmap</h2>
+      <span class="sub">prioritised by<br>risk &amp; effort</span>
+    </div>
+    {% if fix_plan %}
+    <table class="matrix">
+      <thead>
+        <tr>
+          <th style="width:40px">#</th>
+          <th style="width:70px">Severity</th>
+          <th>What to fix</th>
+          <th style="width:150px">Where</th>
+          <th style="width:120px">Effort</th>
+          <th style="width:170px">Likely owner</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in fix_plan %}
+        <tr>
+          <td class="id">{{ item.order }}</td>
+          <td><span class="sev-badge sm" style="background: {{ item.severity | severity_color }}">{{ item.severity }}</span></td>
+          <td>{{ item.title }}{% if item.first_step %}<div class="hint">Start with: {{ item.first_step }}</div>{% endif %}</td>
+          <td class="id">{{ item.asset or '—' }}</td>
+          <td>{{ item.effort }}</td>
+          <td>{{ item.owner_hint }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    {% if remediation_plan %}
+    <div class="prose" style="margin-top: 26px;">{{ remediation_plan | markdown | safe }}</div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <!-- ======================= 07 DETECTION ======================= -->
+  {% if detection_notes %}
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">07</span>
+      <h2>Detection &amp; Blue Team Guidance</h2>
+      <span class="sub">purple-team<br>handover</span>
+    </div>
+    <div class="prose">{{ detection_notes | markdown | safe }}</div>
+  </section>
+  {% endif %}
+
+  <!-- ======================= 07b DEPTH OF ACCESS ======================= -->
+  {% if validation %}
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">07b</span>
+      <h2>Depth of Access Validation</h2>
+      <span class="sub">controlled channel<br>detection evidence</span>
+    </div>
+    <div class="fgrid" style="margin-bottom: 18px;">
+      <div class="field"><div class="k">Channel</div>
+        <div class="v">{{ validation.label or 'RS-VALIDATION' }} · TTL {{ validation.ttl_minutes or '—' }}m ·
+        {{ 'TLS' if validation.tls else 'plaintext' }}</div></div>
+      <div class="field"><div class="k">Sessions</div>
+        <div class="v">{{ validation.sessions|length if validation.sessions else 0 }} observed,
+        {{ validation.killed or 0 }} terminated by the kill switch</div></div>
+      <div class="field"><div class="k">Shell access</div>
+        <div class="v">{{ 'enabled per session' if validation.allow_shell else 'disabled' }}</div></div>
+      <div class="field"><div class="k">Artefact label</div>
+        <div class="v"><code style="font-family: var(--mono)">{{ validation.label or 'RS-VALIDATION' }}</code>
+        — every artefact carries this string so the SOC can search for it.</div></div>
+    </div>
+    {% if validation.sessions %}
+    <table class="matrix">
+      <thead><tr><th>Session</th><th>Host</th><th>User</th><th>First seen</th>
+      <th>Events</th><th>Outcome</th></tr></thead>
+      <tbody>
+      {% for s in validation.sessions %}
+        <tr><td class="id">{{ s.label }}</td><td class="id">{{ s.host or '—' }}</td>
+        <td class="id">{{ s.user or '—' }}</td><td class="id">{{ s.first_seen or '—' }}</td>
+        <td class="id">{{ s.events }}</td>
+        <td>{% if s.alive %}<span class="pill ok">active</span>
+            {% else %}<span class="pill skipped">closed</span>{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    {% if validation.cleanup_verified is defined and not validation.cleanup_verified %}
+    <p style="margin-top: 14px; color: #ff8fa8;">
+      ▲ Cleanup was not verified. Run the generated <code>cleanup.sh</code> on every target and
+      attach its output before closing the engagement.
+    </p>
+    {% endif %}
+    <p style="margin-top: 14px; font-size: 13px; color: var(--ink-dim);">
+      Purpose: prove how deep an intrusion could reach and whether the defenders observe it. Every
+      artefact was labelled, time-boxed and self-removing; no stealth or anti-forensic capability
+      was used. Detection latency — the time between first beacon and the first SOC alert — is the
+      metric to report on.
+    </p>
+  </section>
+  {% endif %}
+
+  <!-- ======================= 07c RETEST ======================= -->
+  {% if retest and retest.rows %}
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">07c</span>
+      <h2>Retest Results</h2>
+      <span class="sub">what changed<br>since the assessment</span>
+    </div>
+    <p class="lede">{{ retest.headline }}</p>
+    <table class="matrix">
+      <thead>
+        <tr><th style="width:110px">Finding</th><th style="width:110px">Before</th>
+        <th style="width:110px">Now</th><th style="width:150px">Outcome</th><th>Evidence</th></tr>
+      </thead>
+      <tbody>
+      {% for row in retest.rows %}
+        <tr>
+          <td class="id">{{ row.finding_id }}</td>
+          <td>{% if row.before is none %}—{% elif row.before %}vulnerable{% else %}clean{% endif %}</td>
+          <td>{% if row.after is none %}—{% elif row.after %}vulnerable{% else %}clean{% endif %}</td>
+          <td>
+            {% if row.outcome == 'fixed' %}<span class="pill ok">fixed</span>
+            {% elif row.outcome == 'still vulnerable' %}<span class="pill failed">still vulnerable</span>
+            {% elif row.outcome == 'regressed' %}<span class="pill failed">regressed</span>
+            {% else %}<span class="pill skipped">{{ row.outcome }}</span>{% endif %}
+          </td>
+          <td>{{ row.detail }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p style="margin-top:14px;font-size:13px;color:var(--ink-dim);">
+      Checks are read-only and repeatable: the same command produced the "before" and "now"
+      column. Anything listed as <em>not testable</em> was not reachable at retest time and is
+      reported as unknown rather than fixed.
+    </p>
+  </section>
+  {% endif %}
+
+  <!-- ======================= 08 APPENDIX ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">08</span>
+      <h2>Appendix</h2>
+      <span class="sub">host inventory<br>command log</span>
+    </div>
+
+    {% if hosts %}
+    <h3 style="font-size: 15px; margin-bottom: 12px;">Host Inventory</h3>
+    <table class="matrix" style="margin-bottom: 34px;">
+      <thead><tr><th>Address</th><th>Hostname</th><th>Open Services</th><th>Technologies</th></tr></thead>
+      <tbody>
+        {% for h in hosts %}
+        <tr>
+          <td class="id">{{ h.address }}</td>
+          <td class="id">{{ h.hostname or '—' }}</td>
+          <td>{% for p in h.open_ports %}<span class="tag" style="margin: 2px;">{{ p.label }}</span>{% endfor %}{% if not h.open_ports %}—{% endif %}</td>
+          <td>{{ h.technologies|join(', ') if h.technologies else '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+
+    {% if config.include_commands and evidence %}
+    <h3 style="font-size: 15px; margin-bottom: 12px;">Command Log</h3>
+    {% for item in evidence %}
+    <details class="evidence-item">
+      <summary>
+        <span class="pill pending">{{ item.phase | replace('_',' ') }}</span>
+        <code>{{ item.cmd }}</code>
+      </summary>
+      <div class="inner">
+        {% if item.purpose %}<p style="margin: 0 0 10px; font-size: 12.5px;">{{ item.purpose }}</p>{% endif %}
+        {% if item.output %}<pre class="evidence">{{ item.output }}</pre>{% endif %}
+      </div>
+    </details>
+    {% endfor %}
+    {% endif %}
+
+    <div style="margin-top: 34px; padding: 22px; border: 1px solid var(--line);
+                border-radius: 8px; background: var(--panel);">
+      <div class="k" style="font-family: var(--mono); font-size: 10px; letter-spacing: .16em;
+           text-transform: uppercase; color: var(--ink-faint); margin-bottom: 10px;">
+        Handling &amp; Distribution
+      </div>
+      <p style="margin: 0; font-size: 13.5px;">
+        This report contains sensitive security information and is classified
+        <strong>{{ config.classification }}</strong>. It was produced under an authorised
+        engagement (reference: {{ campaign.authorization_ref or 'not recorded' }}). Distribute only
+        to named recipients. Retain per your contractual data-retention window, then destroy
+        securely. Findings were validated with non-destructive techniques; no production data was
+        exfiltrated.
+      </p>
+      <p style="margin: 12px 0 0; font-size: 12.5px; color: var(--ink-faint);">
+        Analysis source: {{ analyst_source }} · Framework: Hornet 2.0 · Report ID:
+        RS-{{ campaign.id|upper }}
+      </p>
+    </div>
+  </section>
+
+  <footer>
+    <div>{{ config.company }} · {{ config.classification }}</div>
+    <div>{{ target }} · {{ generated }}</div>
+  </footer>
+</div>
+
+</body>
+</html>
