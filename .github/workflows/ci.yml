@@ -169,12 +169,13 @@ jobs:
                 body += `### ${job.name}\n(log unavailable: ${e.message})\n\n`;
               }
             }
-            const prs = await github.rest.pulls.list({
-              owner: context.repo.owner, repo: context.repo.repo, head: `${context.repo.owner}:${context.ref.replace('refs/heads/', '')}`, state: 'open',
-            });
-            if (prs.data.length) {
+            core.info(body);
+            try {
               await github.rest.issues.createComment({
                 owner: context.repo.owner, repo: context.repo.repo,
-                issue_number: prs.data[0].number, body,
+                issue_number: 1, body,
               });
+              core.info('comment posted');
+            } catch (e) {
+              core.setFailed(`could not comment: ${e.message}`);
             }
