@@ -43,13 +43,23 @@ jobs:
       - name: Install the package (the user-facing path)
         run: |
           set -o pipefail
-          python -m pip install --upgrade pip > /tmp/install.log 2>&1 &&           python -m pip install -e ".[dev]" >> /tmp/install.log 2>&1 || {
+          python -m pip install --upgrade pip > /tmp/install.log 2>&1 &&           python -m pip install -e ".[dev]" >> /tmp/install.log 2>&1
+          status=$?
+          if [ $status -ne 0 ]; then
             echo "## install failed" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
-            tail -40 /tmp/install.log >> "$GITHUB_STEP_SUMMARY"
+            tail -60 /tmp/install.log >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          }
+            exit $status
+          fi
+
+      - name: Upload install log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: install-log-${{ matrix.python-version }}
+          path: /tmp/install.log
+          if-no-files-found: ignore
 
       - name: Lint (fatal errors and undefined names only)
         run: ruff check --select F,E9 hornet tests examples
