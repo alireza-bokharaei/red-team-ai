@@ -1,0 +1,290 @@
+# Red Team Assessment Report — {{ config.client or target }}
+
+**Classification:** {{ config.classification }}
+**Report ID:** RS-{{ campaign.id | upper }}
+**Target:** `{{ target }}`
+**Operator:** {{ campaign.operator }}
+**Authorization reference:** {{ campaign.authorization_ref or "—" }}
+**Generated:** {{ generated }}
+**Duration:** {{ duration }}
+
+---
+
+## 1. Executive Summary
+
+**Exposure index: {{ risk_score }}/100 — {{ risk_label }}**
+**Reading level:** {{ readability_label }} (Flesch reading ease {{ readability.ease }})
+
+| Severity | Count |
+|---|---|
+| Critical | {{ counts.critical }} |
+| High | {{ counts.high }} |
+| Medium | {{ counts.medium }} |
+| Low | {{ counts.low }} |
+| Info | {{ counts.info }} |
+
+{{ executive_summary }}
+
+---
+
+## 2. Scope & Methodology
+
+| Item | Value |
+|---|---|
+| Primary target | `{{ target }}` |
+| Resolved addresses | {{ resolved | join(", ") if resolved else "n/a" }} |
+| Hosts tested | {{ hosts | length }} |
+| Open ports | {{ campaign.open_port_count }} |
+| Phases executed | {{ phases | length }} |
+{% if tor_meta %}
+| Anonymisation | Tor · {{ tor_meta.unique_exit_ips or 0 }} exit IPs · {{ tor_meta.rotations or 0 }} rotations |
+{% endif %}
+
+### Phase coverage
+
+| # | Phase | Status | Findings | Duration |
+|---|---|---|---|---|
+{% for phase in phases -%}
+| {{ phase.number }} | {{ phase.title }} | {{ phase.status }} | {{ phase.findings }} | {{ "%.1f" | format(phase.duration) }}s |
+{% endfor %}
+
+---
+
+## 3. Findings Overview
+
+| ID | Severity | CVSS | Title | Asset |
+|---|---|---|---|---|
+{% for f in findings -%}
+| {{ f.id }} | {{ f.severity.value | upper }} | {{ "%.1f" | format(f.cvss_score) if f.cvss_score else "—" }} | {{ narratives[f.id].plain_title }} | `{{ f.asset }}` |
+{% endfor %}
+
+{% if attack_chains %}
+---
+
+## 4. Attack Chains
+
+{{ attack_chains }}
+{% endif %}
+
+---
+
+## 5. Technical Findings
+
+{% for f in findings %}
+{% set n = narratives[f.id] %}
+### {{ loop.index }}. {{ n.plain_title }}
+
+> {{ n.verdict }}
+
+- **ID:** {{ f.id }}
+- **Severity:** {{ f.severity.value | upper }}{% if f.cvss_score %} (CVSS {{ "%.1f" | format(f.cvss_score) }}){% endif %}
+- **Asset:** `{{ f.asset }}`
+- **Phase:** {{ f.phase.value }}
+- **Confidence:** {{ f.confidence }}
+{% if f.cve %}- **CVE:** {{ f.cve | join(", ") }}{% endif %}
+{% if f.cwe %}- **CWE:** {{ f.cwe | join(", ") }}{% endif %}
+{% if f.tool %}- **Tool:** {{ f.tool }}{% endif %}
+
+**What we found.** {{ n.what_it_is }}
+
+**What an attacker gains.** {{ n.blast_radius }}
+
+**How we confirmed it.** {{ n.how_we_found_it }}
+
+{% if n.fix_steps %}
+**How to fix it.**
+{% for step in n.fix_steps %}{{ loop.index }}. {{ step }}
+{% endfor %}
+{% endif %}
+**How to prove it is fixed.**
+{% for step in n.retest_steps %}{{ loop.index }}. {{ step }}
+{% endfor %}
+
+**What monitoring should show.** {{ n.detection }}
+
+{% if f.cvss_vector %}**Vector.** `{{ f.cvss_vector }}`
+{% endif %}
+{% if f.evidence and config.include_evidence %}
+**Evidence.**
+```
+{{ f.evidence }}
+```
+{% endif %}
+{% if f.references %}**References:** {% for r in f.references %}[{{ loop.index }}]({{ r }}) {% endfor %}
+{% endif %}
+
+{% endfor %}
+
+{% if attack and attack.tactics %}
+---
+
+## 5b. ATT&CK Coverage
+
+{{ attack.headline }}
+
+| tactic | covered | status |
+|---|---|---|
+{% for row in attack.tactics %}| {{ row.title }} | {{ row.score }} | {{ row.status }} |
+{% endfor %}
+{{ attack.gap_note }}
+{% endif %}
+{% if authz and authz.rows %}
+---
+
+## 5c. Authorisation Matrix
+
+{{ authz_story }}
+
+| endpoint |{% for identity in authz.identities %} {{ identity }} |{% endfor %}
+|---|{% for identity in authz.identities %}---|{% endfor %}
+{% for row in authz.rows %}| `{{ row.method }} {{ row.endpoint }}` |{% for cell in row.cells %} {{ cell.label }} |{% endfor %}
+{% endfor %}
+{% for divergence in authz.divergences %}
+- **{{ divergence.title }}** ({{ divergence.severity }}) — `{{ divergence.method }} {{ divergence.endpoint }}`, {{ divergence.identities }}. {{ divergence.detail }}
+{% endfor %}
+{% for note in authz.notes %}
+> {{ note }}
+{% endfor %}
+{% endif %}
+{% if logic and logic.playbooks %}
+---
+
+## 5d. Business-Logic Testing
+
+{{ logic_story }}
+
+{% for book in logic.playbooks %}
+### {{ book.title }}
+
+{% for step in book.steps %}- {{ "✔" if step.css == "did" else "✕" if step.css == "failed" else "—" if step.css == "blocked" else "·" }} {{ step.prompt }}{% if step.note %} — *{{ step.note }}*{% endif %}
+{% endfor %}
+
+{% endfor %}
+{% endif %}
+{% if federation and federation.checks %}
+---
+
+## 5e. Federation Review
+
+{{ federation_story }}
+
+| control | protocol | result | observed |
+|---|---|---|---|
+{% for check in federation.checks %}| {{ check.title }} | {{ check.protocol }} | {{ check.label }} | {{ check.evidence }} |
+{% endfor %}
+{% endif %}
+
+{% if tokens and tokens.checks %}
+---
+
+## 5f. Session & Token Review
+
+{{ token_story }}
+
+| control | result | observed |
+|---|---|---|
+{% for check in tokens.checks %}| {{ check.title }} | {{ check.label }} | {{ check.evidence }} |
+{% endfor %}
+{% if tokens.forged %}
+{% for item in tokens.forged %}
+**Demonstrated consequence:** the token was re-signed with the recovered secret and the
+`{{ item.claim }}` claim changed from `{{ item.original }}` to `{{ item.forged }}`; the forged
+token validates identically.
+{% endfor %}
+{% endif %}
+{% endif %}
+{% if web_probes and web_probes.counts %}
+---
+
+## 5g. Active Web Probes
+
+{{ web_probes.summary }}
+
+| probe | result | target | detail |
+|---|---|---|---|
+{% for item in web_probes.confirmed + web_probes.suspected %}| {{ item.probe }} | {{ item.status }} | `{{ item.url }}` | {{ item.note }} |
+{% endfor %}
+{% for item in web_probes.clean %}| {{ item.probe }} | clean | `{{ item.url }}` | {{ item.note }} |
+{% endfor %}
+{% endif %}
+
+{% if regression and regression.headline %}
+---
+
+## 5h. Delivery Trend
+
+{{ regression.headline }}
+
+{% if regression.trend %}
+Risk score moved from {{ regression.trend.before }} to {{ regression.trend.after }} ({{ regression.trend.verdict }}).
+{% endif %}
+
+{% if regression.changes %}
+| change | before | after | finding |
+|---|---|---|---|
+{% for change in regression.changes %}| {{ change.label or change.kind }} | {{ change.before or "—" }} | {{ change.after or "—" }} | {{ change.title }} |
+{% endfor %}
+{% endif %}
+{% endif %}
+{% if reachability and reachability.attempts %}
+---
+
+## 5i. Reachability Proof
+
+{{ reachability.summary }}
+
+| state | kind | evidence |
+|---|---|---|
+{% for attempt in reachability.attempts %}| {{ attempt.status }} | {{ attempt.kind }} | {{ attempt.evidence }} |
+{% endfor %}
+{% endif %}
+
+{% if fix_plan %}
+---
+
+## 6. Remediation Roadmap
+
+Ordered by risk, then by how much work the fix is. "Effort" is a real estimate, not a number
+invented to fill a column.
+
+| # | Severity | What to fix | Where | Effort | Likely owner |
+|---|---|---|---|---|---|
+{% for item in fix_plan -%}
+| {{ item.order }} | {{ item.severity | upper }} | {{ item.title }} | `{{ item.asset or "—" }}` | {{ item.effort }} | {{ item.owner_hint }} |
+{% endfor %}
+
+{% if remediation_plan %}
+{{ remediation_plan }}
+{% endif %}
+{% endif %}
+
+{% if detection_notes %}
+---
+
+## 7. Detection & Blue Team Guidance
+
+{{ detection_notes }}
+{% endif %}
+
+---
+
+## 8. Appendix — Host Inventory
+
+{% for h in hosts %}
+### `{{ h.address }}`{% if h.hostname %} — {{ h.hostname }}{% endif %}
+
+| Port | Service | Product | Version |
+|---|---|---|---|
+{% for p in h.open_ports -%}
+| {{ p.port }}/{{ p.protocol }} | {{ p.service or "unknown" }} | {{ p.product or "—" }} | {{ p.version or "—" }} |
+{% endfor %}
+{% if h.technologies %}
+Technologies: {{ h.technologies | join(", ") }}
+{% endif %}
+
+{% endfor %}
+
+---
+
+*Generated by Hornet 2.0 · {{ config.company }} · {{ config.classification }}*
+*Analysis source: {{ analyst_source }}*
