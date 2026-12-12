@@ -1,5 +1,5 @@
 {
-  "id": "5da6d531bc48",
+  "id": "bfdef4f72918",
   "name": "acme-corp-external",
   "target": {
     "value": "acme-corp.example",
@@ -76,6 +76,89 @@
         }
       ]
     },
+    "regression": {
+      "label": "month-2",
+      "taken": "2026-12-12T09:59:20+00:00",
+      "counts": {
+        "critical": 1,
+        "high": 2,
+        "medium": 2,
+        "low": 1,
+        "info": 1
+      },
+      "previous": "2026-12-12T09:59:20+00:00",
+      "headline": "Compared with the run on 2026-12-12, 1 finding is no longer reproducible; 1 finding dropped in severity.",
+      "tally": {
+        "unchanged": 6,
+        "improved": 1,
+        "fixed": 1
+      },
+      "trend": {
+        "before": 36,
+        "after": 25,
+        "delta": -11,
+        "verdict": "improving"
+      },
+      "changes": [
+        {
+          "kind": "improved",
+          "title": "Missing HTTP security headers",
+          "asset": "https://www.acme-corp.example",
+          "before": "medium",
+          "after": "low",
+          "note": "severity changed since the last run",
+          "label": "less severe",
+          "pill": "pill-pass"
+        },
+        {
+          "kind": "fixed",
+          "title": "Exposed Redis instance on 6379",
+          "asset": "203.0.113.10:6379",
+          "before": "critical",
+          "after": "",
+          "note": "no longer present: either fixed or no longer reachable",
+          "label": "not reproducible",
+          "pill": "pill-pass"
+        }
+      ]
+    },
+    "reachability": {
+      "listening": true,
+      "public_base": "https://canary.hornet.example",
+      "counts": {
+        "pending": 0,
+        "proven": 1,
+        "inconclusive": 1,
+        "failed": 0
+      },
+      "summary": "1 finding(s) were proven reachable; 1 canary(s) did not fire and are recorded as unproven rather than assumed.",
+      "attempts": [
+        {
+          "finding_id": "RS-77C1A9E0",
+          "kind": "ssrf",
+          "label": "hornet-ssrf-9c41f0d2a7be",
+          "url": "https://canary.hornet.example/canary/ssrf?label=hornet-ssrf-9c41f0d2a7be",
+          "parameter": "image_url",
+          "status": "proven",
+          "evidence": "A GET request carrying label hornet-ssrf-9c41f0d2a7be arrived from 203.0.113.10 4s after the canary was issued (path /canary/ssrf/hornet-ssrf-9c41f0d2a7be). This is an observed fetch, not a reflection.",
+          "callbacks": [],
+          "window_seconds": 0,
+          "pill": "pill-fail"
+        },
+        {
+          "finding_id": "RS-130AA963",
+          "kind": "xxe",
+          "label": "hornet-xxe-4b7e01cc55a2",
+          "url": "https://canary.hornet.example/canary/xxe?label=hornet-xxe-4b7e01cc55a2",
+          "parameter": "xml",
+          "status": "inconclusive",
+          "evidence": "No labelled request arrived within 300s. The parser may resolve entities without fetching, or egress from that segment may be blocked.",
+          "callbacks": [],
+          "window_seconds": 0,
+          "pill": "pill-unknown"
+        }
+      ]
+    },
     "tokens": {
       "counts": {
         "pass": 0,
@@ -96,10 +179,10 @@
           "role": "user",
           "tenant": "acme",
           "email": "alice.chen@acme.example",
-          "iat": 1797068552,
-          "exp": 1797673352
+          "iat": 1797069560,
+          "exp": 1797674360
         },
-        "redacted": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InBv….cYlUmX…"
+        "redacted": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InBv….BzLoOl…"
       },
       "checks": [
         {
@@ -180,7 +263,7 @@
           "claim": "role",
           "original": "user",
           "forged": "admin",
-          "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InBvcnRhbC1rZXktMSJ9.eyJzdWIiOiJhbGljZS5jaGVuIiwicm9sZSI6ImFkbWluIiwidGVuYW50IjoiYWNtZSIsImVtYWlsIjoiYWxpY2UuY2hlbkBhY21lLmV4YW1wbGUiLCJpYXQiOjE3OTcwNjg1NTIsImV4cCI6MTc5NzY3MzM1Mn0.Tow1mQbNFR0W2ZA9W62jakHWImpRF6BdI4stmqFW6Qs"
+          "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InBvcnRhbC1rZXktMSJ9.eyJzdWIiOiJhbGljZS5jaGVuIiwicm9sZSI6ImFkbWluIiwidGVuYW50IjoiYWNtZSIsImVtYWlsIjoiYWxpY2UuY2hlbkBhY21lLmV4YW1wbGUiLCJpYXQiOjE3OTcwNjk1NjAsImV4cCI6MTc5NzY3NDM2MH0.TlMEoOMs2CCKtGy6eGwkbuJGNU-NV-f5z7MpjTuu70o"
         }
       ],
       "secret_recovered": true
@@ -1289,7 +1372,7 @@
     {
       "phase": "scanning",
       "status": "ok",
-      "started": "2026-12-12T09:42:32+00:00",
+      "started": "2026-12-12T09:59:20+00:00",
       "finished": "",
       "duration": 486.2,
       "summary": "3 open ports on the edge, Redis exposed on the cache node.",
@@ -1300,7 +1383,7 @@
           "cmd": "nmap -Pn -sV -p 22,80,443,6379 203.0.113.0/24",
           "purpose": "Service discovery on the in-scope range",
           "output": "",
-          "at": "2026-12-12T09:42:32+00:00"
+          "at": "2026-12-12T09:59:20+00:00"
         }
       ],
       "findings": [
@@ -1337,7 +1420,7 @@
     {
       "phase": "gaining_access",
       "status": "ok",
-      "started": "2026-12-12T09:42:32+00:00",
+      "started": "2026-12-12T09:59:20+00:00",
       "finished": "",
       "duration": 61.3,
       "summary": "SQL injection confirmed with non-destructive probes.",
@@ -1348,7 +1431,7 @@
           "cmd": "curl 'https://www.acme-corp.example/shop?cat=12%27'",
           "purpose": "SQL injection validation (error based)",
           "output": "",
-          "at": "2026-12-12T09:42:32+00:00"
+          "at": "2026-12-12T09:59:20+00:00"
         }
       ],
       "findings": [
@@ -1382,7 +1465,7 @@
     {
       "phase": "vulnerability_analysis",
       "status": "ok",
-      "started": "2026-12-12T09:42:32+00:00",
+      "started": "2026-12-12T09:59:20+00:00",
       "finished": "",
       "duration": 302.4,
       "summary": "CORS misconfiguration validated; one version-based CVE.",
@@ -1393,7 +1476,7 @@
           "cmd": "nuclei -u https://www.acme-corp.example -severity high,critical",
           "purpose": "Template scan",
           "output": "",
-          "at": "2026-12-12T09:42:32+00:00"
+          "at": "2026-12-12T09:59:20+00:00"
         }
       ],
       "findings": [
@@ -1758,7 +1841,7 @@
     {
       "phase": "reconnaissance",
       "status": "ok",
-      "started": "2026-12-12T09:42:32+00:00",
+      "started": "2026-12-12T09:59:20+00:00",
       "finished": "",
       "duration": 214.6,
       "summary": "6 hostnames and 14 CT entries; web stack fingerprinted.",
@@ -1769,13 +1852,13 @@
           "cmd": "dig +short A acme-corp.example",
           "purpose": "Resolve the primary target",
           "output": "",
-          "at": "2026-12-12T09:42:32+00:00"
+          "at": "2026-12-12T09:59:20+00:00"
         },
         {
           "cmd": "curl -sI https://www.acme-corp.example",
           "purpose": "HTTP fingerprint",
           "output": "",
-          "at": "2026-12-12T09:42:32+00:00"
+          "at": "2026-12-12T09:59:20+00:00"
         }
       ],
       "findings": [
@@ -1854,7 +1937,7 @@
     {
       "phase": "enumeration",
       "status": "ok",
-      "started": "2026-12-12T09:42:32+00:00",
+      "started": "2026-12-12T09:59:20+00:00",
       "finished": "",
       "duration": 173.9,
       "summary": "Login portal and API surface enumerated; no secret paths exposed.",
@@ -1865,7 +1948,7 @@
           "cmd": "gobuster dir -u https://www.acme-corp.example -w common.txt",
           "purpose": "Content discovery",
           "output": "",
-          "at": "2026-12-12T09:42:32+00:00"
+          "at": "2026-12-12T09:59:20+00:00"
         }
       ],
       "findings": []
@@ -1873,7 +1956,7 @@
     {
       "phase": "reporting",
       "status": "ok",
-      "started": "2026-12-12T09:42:32+00:00",
+      "started": "2026-12-12T09:59:20+00:00",
       "finished": "",
       "duration": 2.1,
       "summary": "HTML / MD / JSON deliverables generated.",
@@ -1884,7 +1967,7 @@
           "cmd": "hornet report build",
           "purpose": "Assemble the deliverable",
           "output": "",
-          "at": "2026-12-12T09:42:32+00:00"
+          "at": "2026-12-12T09:59:20+00:00"
         }
       ],
       "findings": []
@@ -1892,7 +1975,7 @@
     {
       "phase": "remediation",
       "status": "ok",
-      "started": "2026-12-12T09:42:32+00:00",
+      "started": "2026-12-12T09:59:20+00:00",
       "finished": "",
       "duration": 0.4,
       "summary": "Findings bucketed into 24h / 7d / 30d / 90d windows.",

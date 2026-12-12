@@ -727,6 +727,15 @@ PROTOCOL_LABELS = {"saml": "SAML 2.0", "oauth": "OAuth 2.0", "oidc": "OpenID Con
 def review(artefacts: Artefacts, *, allow_unsigned: bool = False) -> FederationReport:
     """Run every applicable family of checks and summarise the result."""
     report = FederationReport()
+    if preflight(artefacts):
+        # Nothing parseable: report the absence honestly rather than reviewing an empty string.
+        report.add(Check(
+            id="federation-input", title="Supplied artefacts could not be parsed",
+            protocol="sso", severity="info",
+            requirement="A review needs at least one well-formed artefact.",
+            status="n/a",
+            evidence="; ".join(preflight(artefacts))))
+        return report
     if not artefacts.is_empty():
         for check in review_saml(artefacts, allow_unsigned=allow_unsigned):
             report.add(check)
@@ -772,6 +781,29 @@ def merge_into(campaign, report: FederationReport) -> int:
         added += 1
     campaign.metadata["federation"] = report.to_dict()
     return added
+
+
+def preflight(artefacts: Artefacts) -> List[str]:
+    """Reject inputs that cannot support a review, before any verdict is drawn.
+
+    The failure this prevents is embarrassing rather than dangerous: a pasted blob that is not a
+    URL produces a confident "no state parameter" finding. A review that cannot parse its input
+    must say so instead of reviewing nothing and reporting defects.
+    """
+    from urllib.parse import urlparse
+
+    problems: List[str] = []
+    if artefacts.authorize_url:
+        parsed = urlparse(artefacts.authorize_url.strip())
+        if not parsed.scheme or " " in artefacts.authorize_url.strip():
+            problems.append("--authorize-url is not a URL (expected https://idp.example/authorize?…)")
+    if artefacts.saml_response and not decode_saml(artefacts.saml_response):
+        problems.append("--saml-response does not decode to SAML XML (plain, base64 or deflate)")
+    if artefacts.saml_request and not decode_saml(artefacts.saml_request):
+        problems.append("--saml-request does not decode to SAML XML")
+    if artefacts.token_response and not artefacts.token_response.lstrip().startswith("{"):
+        problems.append("--token-response is not JSON")
+    return problems
 
 
 def load_artefacts(sources: Dict[str, str]) -> Artefacts:

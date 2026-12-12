@@ -220,6 +220,39 @@ secret weak because it *looks* short. It tries the dictionary, and only when a c
 reproduces the signature does the finding exist — then it re-signs the token with a changed claim
 so the report can show the consequence instead of asserting it.
 
+## Reachability, delivery trend and scaffolding (v2.8)
+
+```
+finding ──► reachability.open(finding, kind) ──► canary URL ──► delivered to the target
+                     │                                              │
+                     │                                              ▼
+              listener (ValidationServer)  ◄──── request arrives with the label ────┐
+                     │                                                              │
+                     └──► proven (callback) / inconclusive (nothing) / failed  ◄────┘
+
+campaign ──► regress.Snapshot.of() ──► history/<stamp>-<label>.json
+                    │                            │
+                    └── previous(workspace) ─────┘──► compare() ──► new | regressed |
+                                                     worsened | improved | fixed     │
+                                                                                     ▼
+                                                        §5h delivery trend + risk delta
+```
+
+Four rules, each one a bug that was found by running the thing rather than reading it:
+
+1. **A reflection is not a callback.** The first version counted a label echoed in the response
+   body as proof of SSRF. An echo proves the application printed the string; only a request that
+   arrives at the listener proves it tried to fetch it. The echo is kept as *context*.
+2. **Your own tunnel is not the target.** A published canary can be hit by the operator opening
+   their own URL. Those callbacks are recorded and explicitly excluded from proof.
+3. **The previous run is the newest snapshot that is strictly older.** Recording a snapshot and
+   then asking for "the previous one" returns the snapshot just written, which compares a run
+   with itself and always reports "nothing changed". Ordering is by a recorded sequence number,
+   not by the human timestamp — two runs in the same second are normal in tests and in CI.
+4. **A scaffolder may not emit anything the loader rejects.** Both writers validate through the
+   real loader and delete their output on failure; every inserted scalar is quoted, because a
+   title like `Business-logic flaw: expiry-reset` otherwise parses as a YAML mapping.
+
 ## Key invariants
 
 | Invariant | Where enforced | Why |

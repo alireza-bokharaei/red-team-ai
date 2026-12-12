@@ -234,6 +234,8 @@ def build_campaign() -> Campaign:
     # Wave 5: authorisation matrix, business-logic coverage and federation review. These are
     # built by the real engines from realistic artefacts, so the demo report shows exactly what
     # an engagement produces — no hand-written HTML.
+    campaign.metadata["regression"] = _demo_regression(campaign)
+    campaign.metadata["reachability"] = _demo_reachability()
     campaign.metadata["tokens"] = _demo_tokens()
     campaign.metadata["web_probes"] = _demo_probes()
     campaign.metadata["authz"] = _demo_authz()
@@ -257,10 +259,10 @@ def build_campaign() -> Campaign:
             endpoint=d["endpoint"], method=d["method"], kind=d["kind"],
             severity=d["severity"], title=d["title"], detail=d["detail"],
             evidence=d["evidence"],
-            privileged=authz_engine.Probe(endpoint=d["endpoint"],
-                                          identity=d["privileged_identity"],
-                                          role=d["privileged_role"]),
-            bystander=authz_engine.Probe(endpoint=d["endpoint"],
+            requester=authz_engine.Probe(endpoint=d["endpoint"],
+                                         identity=d["privileged_identity"],
+                                         role=d["privileged_role"]),
+            reference=authz_engine.Probe(endpoint=d["endpoint"],
                                          identity=d["bystander_identity"],
                                          role=d["bystander_role"]),
         )
@@ -458,6 +460,66 @@ def _demo_federation() -> dict:
     report = federation.review(artefacts)
     payload = report.to_dict()
     payload["summary"] = federation.report_summary(payload)
+    return payload
+
+
+def _demo_regression(campaign: Campaign) -> dict:
+    """A delivery trend built by the real engine: two runs, with every kind of change present.
+
+    The baseline is derived from this campaign so the diff is a realistic month-to-month picture
+    rather than synthetic noise: one finding was worse last month, one has since been fixed, two
+    are new, and the rest are unchanged.
+    """
+    import tempfile
+    import time
+    from pathlib import Path
+
+    from hornet import regress
+    from hornet.models import Finding
+
+    workspace = Path(tempfile.mkdtemp())
+    baseline = Campaign(name="baseline", target=Target(value=campaign.target.value))
+    skipped = {"Object-level authorisation missing (IDOR)",
+               "Privilege boundary not enforced (vertical escalation)"}
+    for finding in campaign.findings:
+        if finding.title in skipped:
+            continue
+        clone = Finding(title=finding.title, severity=finding.severity,
+                        asset=finding.asset, tool=finding.tool)
+        if clone.title == "Missing HTTP security headers":
+            clone.severity = "medium"          # since improved to low
+        baseline.add_finding(clone)
+    baseline.add_finding(Finding(title="Exposed Redis instance on 6379", severity="critical",
+                                 asset="203.0.113.10:6379", tool="nmap"))
+    regress.record(baseline, workspace, "month-1")
+    time.sleep(0.05)
+    return regress.record(campaign, workspace, "month-2")
+
+
+def _demo_reachability() -> dict:
+    """A proven SSRF canary and one that could not be reached — the honest pair."""
+    from hornet.intel import reachability
+
+    report = reachability.ReachabilityReport(listening=True,
+                                             public_base="https://canary.hornet.example")
+    proven = reachability.Attempt(
+        finding_id="RS-77C1A9E0", kind="ssrf", label="hornet-ssrf-9c41f0d2a7be",
+        url="https://canary.hornet.example/canary/ssrf?label=hornet-ssrf-9c41f0d2a7be",
+        parameter="image_url", status="proven",
+        evidence=("A GET request carrying label hornet-ssrf-9c41f0d2a7be arrived from "
+                  "203.0.113.10 4s after the canary was issued "
+                  "(path /canary/ssrf/hornet-ssrf-9c41f0d2a7be). This is an observed fetch, "
+                  "not a reflection."))
+    blocked = reachability.Attempt(
+        finding_id="RS-130AA963", kind="xxe", label="hornet-xxe-4b7e01cc55a2",
+        url="https://canary.hornet.example/canary/xxe?label=hornet-xxe-4b7e01cc55a2",
+        parameter="xml", status="inconclusive",
+        evidence="No labelled request arrived within 300s. The parser may resolve entities "
+                 "without fetching, or egress from that segment may be blocked.")
+    report.add(proven)
+    report.add(blocked)
+    payload = report.to_dict()
+    payload["summary"] = reachability.summarise(report)
     return payload
 
 

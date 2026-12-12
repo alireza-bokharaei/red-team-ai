@@ -265,6 +265,7 @@ class Orchestrator:
             self.workspace.save_campaign(ctx.campaign)
             self.workspace.audit("campaign_end", duration=round(time.time() - started, 1),
                                  findings=len(ctx.campaign.findings))
+            self._record_history(self.workspace, ctx.campaign)
         return ctx.campaign
 
     def _run_code_review(self, ctx) -> None:
@@ -309,6 +310,9 @@ class Orchestrator:
 
         if not agents:
             ctx.campaign.finished = utcnow()
+            if self.workspace:
+                self.workspace.save_campaign(ctx.campaign)
+                self._record_history(self.workspace, ctx.campaign)
             return ctx.campaign
 
         swarm = Swarm(
@@ -348,6 +352,7 @@ class Orchestrator:
             self.workspace.audit("campaign_end", parallel=True,
                                  duration=round(time.time() - started, 1),
                                  findings=len(ctx.campaign.findings))
+            self._record_history(self.workspace, ctx.campaign)
         if not self.console.quiet:
             from .swarm import Swarm as _Swarm
 
@@ -376,7 +381,29 @@ class Orchestrator:
             agent.run()
         ctx.campaign.finished = utcnow()
         ws.save_campaign(ctx.campaign)
+        self._record_history(ws, ctx.campaign)
         return ctx.campaign
+
+    # ------------------------------------------------------------------ #
+    def _record_history(self, ws, campaign) -> None:
+        """Snapshot every completed run so the next one can be compared against it.
+
+        This is deliberately automatic: an operator running an assessment for the third month in
+        a row should not have to remember to ask for the history, and a report that cannot say
+        what changed since last month is half a deliverable.
+        """
+        if getattr(self.config.runtime, "dry_run", False):
+            return
+        try:
+            from . import regress
+
+            payload = regress.record(campaign, ws.path, label=f"run-{campaign.id}")
+            ws.save_campaign(campaign)
+        except Exception as exc:                     # history must never fail an engagement
+            self.console.detail(f"history not recorded: {exc}")
+            return
+        if payload.get("headline"):
+            self.console.detail(payload["headline"])
 
     # ------------------------------------------------------------------ #
     def _banner(self, plan: List[Phase]) -> None:

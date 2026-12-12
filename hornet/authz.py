@@ -105,9 +105,17 @@ DENY_MARKERS = (
 
 #: Identifiers that look like an object reference, for horizontal substitution.
 _ID_PATTERNS = (
-    re.compile(r"(?P<base>/(?:[a-z0-9_-]+/){0,4})(?P<id>\d{2,})(?P<tail>(?:/|$|\?))", re.I),
-    re.compile(r"(?P<base>=)(?P<id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})",
-               re.I),
+    # Path segment: /api/orders/1 or /api/orders/1001. One digit is enough — a great many
+    # applications number their first records from 1, and requiring two digits silently skipped
+    # the most obvious IDOR test. The identifier must follow a "/", so a port (:8080) or a
+    # version (v2) is never mistaken for one.
+    re.compile(r"(?P<base>/(?:[\w-]+/){0,4})(?P<id>\d+)(?P<tail>(?:/|$|\?|#))"),
+    # Query parameter: ?id=1, ?order_id=42, ?uid=7.
+    re.compile(r"(?<=[?&])(?P<base>[\w.-]+=)(?P<id>\d+)(?P<tail>(?:&|$|#))"),
+    re.compile(r"(?P<base>/(?:[\w-]+/){0,4})(?P<id>[0-9a-f]{8}-[0-9a-f]{4}-"
+               r"[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?P<tail>(?:/|$|\?|#))", re.I),
+    re.compile(r"(?<=[?&])(?P<base>[\w.-]+=)(?P<id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-"
+               r"[0-9a-f]{4}-[0-9a-f]{12})(?P<tail>(?:&|$|#))", re.I),
 )
 
 
@@ -287,8 +295,8 @@ class Divergence:
 
     endpoint: str
     method: str
-    privileged: Probe            # the identity that should NOT have access…
-    bystander: Probe             # …compared with this one
+    requester: Probe             # the identity that should NOT have been served…
+    reference: Probe             # …compared with the one the policy intends to serve
     kind: str                    # horizontal | vertical | anonymous-access | inconsistent
     severity: str
     title: str
@@ -299,10 +307,10 @@ class Divergence:
         return {
             "endpoint": self.endpoint, "method": self.method, "kind": self.kind,
             "severity": self.severity, "title": self.title, "detail": self.detail,
-            "privileged_identity": self.privileged.identity,
-            "privileged_role": self.privileged.role,
-            "bystander_identity": self.bystander.identity,
-            "bystander_role": self.bystander.role,
+            "privileged_identity": self.requester.identity,
+            "privileged_role": self.requester.role,
+            "bystander_identity": self.reference.identity,
+            "bystander_role": self.reference.role,
             "evidence": self.evidence,
         }
 
@@ -454,7 +462,7 @@ def compare_endpoint(endpoint: str, method: str, probes: Sequence[Probe],
             if witness is None:
                 continue
             divergences.append(Divergence(
-                endpoint=endpoint, method=method, privileged=probe, bystander=witness,
+                endpoint=endpoint, method=method, requester=probe, reference=witness,
                 kind="anonymous-access", severity="critical",
                 title="Endpoint serves a user's object without authentication",
                 detail=(
@@ -485,7 +493,7 @@ def compare_endpoint(endpoint: str, method: str, probes: Sequence[Probe],
                 if owner is None:
                     continue
                 divergences.append(Divergence(
-                    endpoint=endpoint, method=method, privileged=probe, bystander=owner,
+                    endpoint=endpoint, method=method, requester=probe, reference=owner,
                     kind="horizontal", severity="high",
                     title="Object-level authorisation missing (IDOR)",
                     detail=(
@@ -512,7 +520,7 @@ def compare_endpoint(endpoint: str, method: str, probes: Sequence[Probe],
                 continue
             if reference and _same_object(probe, reference):
                 divergences.append(Divergence(
-                    endpoint=endpoint, method=method, privileged=probe, bystander=reference,
+                    endpoint=endpoint, method=method, requester=probe, reference=reference,
                     kind="vertical", severity="high",
                     title="Privilege boundary not enforced (vertical escalation)",
                     detail=(
@@ -536,7 +544,7 @@ def compare_endpoint(endpoint: str, method: str, probes: Sequence[Probe],
                 continue
             if _same_object(probe, admins[0]):
                 divergences.append(Divergence(
-                    endpoint=endpoint, method=method, privileged=probe, bystander=admins[0],
+                    endpoint=endpoint, method=method, requester=probe, reference=admins[0],
                     kind="vertical", severity="medium",
                     title="Privileged path appears reachable by a lower role",
                     detail=(

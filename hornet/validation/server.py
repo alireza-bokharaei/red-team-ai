@@ -111,6 +111,7 @@ class ValidationServer:
         self._server: Optional[ThreadingHTTPServer] = None
         self._thread: Optional[threading.Thread] = None
         self._stop = threading.Event()
+        self.on_get = None          # optional GET hook (used by the reachability canaries)
         if self.log_path:
             self.log_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -243,6 +244,11 @@ class ValidationServer:
                     self._respond({"service": "hornet-validation",
                                    "sessions": len(server.sessions)})
                     return
+                hook = getattr(server, "on_get", None)
+                if hook is not None:
+                    # A canary fetch is a GET; record it before answering.
+                    hook(self, self.path)
+                    return
                 self._respond({"error": "use POST"}, 405)
 
         return Handler
@@ -250,6 +256,9 @@ class ValidationServer:
     def start(self) -> "ValidationServer":
         handler = self._make_handler()
         self._server = ThreadingHTTPServer((self.host, self.port), handler)
+        # port=0 asks the OS for a free port; publish the one actually bound so callers
+        # (canaries, tests, dashboards) never report a port nothing is listening on.
+        self.port = int(self._server.server_address[1])
         self._server.daemon_threads = True
         if self.tls_enabled:
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

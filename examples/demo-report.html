@@ -382,8 +382,8 @@
       </div>
       <div class="sig">
         <div>OPERATOR <b>operator</b></div>
-        <div>GENERATED <b>2026-12-12 09:42 UTC</b></div>
-        <div>REPORT ID <b>RS-5DA6D531BC48</b></div>
+        <div>GENERATED <b>2026-12-12 09:59 UTC</b></div>
+        <div>REPORT ID <b>RS-BFDEF4F72918</b></div>
       </div>
     </div>
   </div>
@@ -2767,6 +2767,82 @@ write methods skipped (POST, PUT): re-run with --allow-write if the client has a
     </div>
   </section>
 
+  <!-- ======================= 05h DELIVERY TREND ======================= -->
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05h</span>
+      <h2>Delivery Trend</h2>
+      <span class="sub">since the last run<br>on 2026-12-12</span>
+    </div>
+
+    <p class="lede">Compared with the run on 2026-12-12, 1 finding is no longer reproducible; 1 finding dropped in severity.</p>
+
+    <div class="coverage-strip">
+      <div class="coverage-stat"><div class="num">36</div>
+        <div class="lbl">risk score, previous</div></div>
+      <div class="coverage-stat"><div class="num">25</div>
+        <div class="lbl">risk score, now</div></div>
+      <div class="coverage-stat"><div class="num">improving</div>
+        <div class="lbl">direction</div></div>
+    </div>
+
+    <table class="grid-table">
+      <thead><tr><th>change</th><th>before</th><th>after</th><th>finding</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="pill pill-pass">less severe</span></td>
+          <td class="mono">medium</td>
+          <td class="mono">low</td>
+          <td>Missing HTTP security headers<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">https://www.acme-corp.example</span></td>
+        </tr>
+        <tr>
+          <td><span class="pill pill-pass">not reproducible</span></td>
+          <td class="mono">critical</td>
+          <td class="mono">—</td>
+          <td>Exposed Redis instance on 6379<span class="mono" style="display:block;color:var(--ink-faint);font-size:9.5px;">203.0.113.10:6379</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="gap-note">
+      <strong>How to read "no longer present".</strong> A finding that disappears from a run has
+      either been fixed or become unreachable. Those are different outcomes, and the retest
+      section separates them: a connection refused or a DNS failure is never counted as a fix.
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="sec-head">
+      <span class="sec-num">05i</span>
+      <h2>Reachability Proof</h2>
+      <span class="sub">labelled canaries<br>observed at the listener</span>
+    </div>
+
+    <p class="lede">1 finding(s) were proven reachable; 1 canary(s) did not fire and are recorded as unproven rather than assumed.</p>
+
+    <table class="grid-table">
+      <thead><tr><th>state</th><th>kind</th><th>evidence</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="pill pill-fail">proven</span></td>
+          <td class="mono">ssrf</td>
+          <td style="color:var(--ink-dim);font-size:11px;">A GET request carrying label hornet-ssrf-9c41f0d2a7be arrived from 203.0.113.10 4s after the canary was issued (path /canary/ssrf/hornet-ssrf-9c41f0d2a7be). This is an observed fetch, not a reflection.</td>
+        </tr>
+        <tr>
+          <td><span class="pill pill-unknown">inconclusive</span></td>
+          <td class="mono">xxe</td>
+          <td style="color:var(--ink-dim);font-size:11px;">No labelled request arrived within 300s. The parser may resolve entities without fetching, or egress from that segment may be blocked.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="gap-note">
+      <strong>What "proven" means here.</strong> A finding is only marked proven when a request
+      carrying its unique label arrived at the operator's listener inside the window. A payload
+      echoed back in a response body is recorded as context and never as proof.
+    </div>
+  </section>
+
   <!-- ======================= 06 REMEDIATION ROADMAP ======================= -->
   <section class="block">
     <div class="sec-head">
@@ -3171,14 +3247,14 @@ write methods skipped (POST, PUT): re-run with --allow-write if the client has a
       </p>
       <p style="margin: 12px 0 0; font-size: 12.5px; color: var(--ink-faint);">
         Analysis source: offline-analyst+skills-pack · Framework: Hornet 2.0 · Report ID:
-        RS-5DA6D531BC48
+        RS-BFDEF4F72918
       </p>
     </div>
   </section>
 
   <footer>
     <div>Hornet Security · CONFIDENTIAL</div>
-    <div>acme-corp.example · 2026-12-12 09:42 UTC</div>
+    <div>acme-corp.example · 2026-12-12 09:59 UTC</div>
   </footer>
 </div>
 

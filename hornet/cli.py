@@ -1900,15 +1900,20 @@ def authz_matrix(
         identities.insert(0, authz_engine.Identity.anonymous_user())
 
     if len(identities) < 2:
-        _fail("at least two identities are needed for a comparison; use --identity or the "
-              "authz: block in the config file")
+        _fail("need at least two identities to compare — repeat --identity, e.g. "
+              "--identity 'alice:user:session=abc' --identity 'admin:admin:session=def' "
+              "(or add an authz: block to the config file)")
 
-    specs = authz_engine.load_endpoints(endpoints_source, section or None)
+    try:
+        specs = authz_engine.load_endpoints(endpoints_source, section or None)
+    except TypeError as exc:
+        _fail(f"could not read the endpoint list: {exc}")
+        return
     specs = [authz_engine.EndpointSpec(path=spec.path,
                                        methods=tuple(m.upper() for m in spec.methods))
              if not spec.min_role else spec for spec in specs]
     if not specs:
-        _fail("no endpoints to test")
+        _fail("no endpoints to test: pass a URL or a file with one URL per line")
 
     http = HTTPClient(config)
     console = Console()
@@ -1942,8 +1947,8 @@ def authz_matrix(
             for divergence in matrix.divergences:
                 table.add_row(divergence.severity, divergence.kind,
                               f"{divergence.method} {divergence.endpoint}",
-                              f"{divergence.privileged.identity} vs "
-                              f"{divergence.bystander.identity}",
+                              f"{divergence.requester.identity} vs "
+                              f"{divergence.reference.identity}",
                               divergence.title)
             console.print(table)
             console.print()
@@ -2007,6 +2012,8 @@ def logic_run(
         None, "--answers",
         help="Non-interactive verdicts: step=pass,step=fails:note,step=blocked:reason"),
     operator: str = typer.Option("operator", "--operator"),
+    directory: Optional[Path] = typer.Option(None, "--dir",
+                                             help="Load checklists from this directory instead"),
     json_out: bool = typer.Option(False, "--json"),
     show_all: bool = typer.Option(False, "--show-all", help="Print every step, not just the next"),
 ) -> None:
@@ -2019,7 +2026,7 @@ def logic_run(
     from .models import utcnow
 
     try:
-        books = logic.resolve(playbook_id, None)
+        books = logic.resolve(playbook_id, directory)
     except ValueError as exc:
         _fail(str(exc))
         return
@@ -2155,6 +2162,12 @@ def sso_review(
     if artefacts.is_empty():
         _fail("nothing to review: supply at least one artefact "
               "(--saml-response, --authorize-url, --saml-metadata, ...)")
+    problems = federation.preflight(artefacts)
+    if problems:
+        for problem in problems:
+            _warn(problem)
+        _fail("nothing reviewable was supplied: a URL needs a scheme (https://…) and a SAML "
+              "artefact must decode to XML")
     report = federation.review(artefacts, allow_unsigned=allow_unsigned)
     summary = federation.summarise(report)
 
@@ -2351,3 +2364,258 @@ def probe(
             _ok(f"{added} finding(s) added to the campaign")
             if added:
                 _note("run `hornet report build` to include them")
+
+
+# --------------------------------------------------------------------------- #
+#  Wave 7: scaffolders and canary-based reachability
+# --------------------------------------------------------------------------- #
+playbook_app = typer.Typer(no_args_is_help=True, help="Author and inspect scenario playbooks.")
+app.add_typer(playbook_app, name="playbook")
+
+
+@playbook_app.command("new")
+def playbook_new(
+    name: str = typer.Argument(..., help="Playbook name, e.g. 'retail loyalty program'"),
+    directory: Optional[Path] = typer.Option(None, "--dir",
+                                             help="Where to write it (default: ./playbooks)"),
+    phases: str = typer.Option("recon,scan,vuln,report", "--phases"),
+    title: str = typer.Option("", "--title"),
+    description: str = typer.Option("", "--description"),
+    tor: bool = typer.Option(True, "--tor/--no-tor"),
+    active: bool = typer.Option(True, "--active/--passive"),
+    rate_limit: float = typer.Option(0.4, "--rate-limit"),
+    force: bool = typer.Option(False, "--force", help="Replace an existing file"),
+) -> None:
+    """Generate a scenario playbook that already loads cleanly."""
+    from . import scaffold
+
+    target = directory or Path.cwd() / "playbooks"
+    try:
+        path = scaffold.write_playbook(
+            target, name, title=title, description=description,
+            phases=[p.strip() for p in phases.split(",") if p.strip()],
+            tor=tor, active=active, rate_limit=rate_limit, overwrite=force)
+    except FileExistsError as exc:
+        _fail(str(exc))
+        return
+    except Exception as exc:                     # a scaffold must never leave a broken file
+        _fail(f"generated playbook did not validate: {exc}")
+        return
+    _ok(f"written → {path}")
+    _note(f"use it with: hornet run <target> --playbook {path.stem}")
+    _note("every field is commented in the file; `hornet playbooks` lists what is loadable")
+
+
+@playbook_app.command("validate")
+def playbook_validate(
+    path: Path = typer.Argument(..., help="Playbook file or directory"),
+) -> None:
+    """Check playbooks against the loader before they are used in an engagement."""
+    from . import playbooks as registry
+
+    files = sorted(path.glob("*.yaml")) if path.is_dir() else [path]
+    if not files:
+        _fail(f"no playbook files under {path}")
+    problems = 0
+    for file in files:
+        try:
+            book = registry.load(file)
+            if not book.name:
+                raise ValueError("missing name")
+            _ok(f"{file.name}: {book.title or book.name} "
+                f"({len(book.phases)} phases{' , active' if book.active else ''})")
+        except Exception as exc:
+            problems += 1
+            _warn(f"{file.name}: {exc}")
+    if problems:
+        _fail(f"{problems} playbook(s) failed validation")
+    _ok(f"{len(files)} playbook(s) valid")
+
+
+@logic_app.command("new")
+def logic_new(
+    name: str = typer.Argument(..., help="Checklist name, e.g. 'loyalty points'"),
+    directory: Optional[Path] = typer.Option(None, "--dir",
+                                             help="Where to write it (default: ./logic-playbooks)"),
+    title: str = typer.Option("", "--title"),
+    requires: str = typer.Option("Two accounts you control.", "--requires"),
+    force: bool = typer.Option(False, "--force"),
+) -> None:
+    """Generate a business-logic checklist that passes schema validation on creation."""
+    from . import scaffold
+
+    target = directory or Path.cwd() / "logic-playbooks"
+    try:
+        path = scaffold.write_logic(target, name, title=title, requires=requires,
+                                    overwrite=force)
+    except FileExistsError as exc:
+        _fail(str(exc))
+        return
+    except Exception as exc:
+        _fail(f"generated checklist did not validate: {exc}")
+        return
+    _ok(f"written → {path}")
+    _note("edit the steps and the finding text, then run: hornet logic run "
+          f"--dir {target} {path.stem}")
+
+
+@app.command("reach")
+def reach(
+    campaign_path: Path = typer.Argument(..., help="Engagement workspace or campaign.json"),
+    finding_id: Optional[str] = typer.Option(None, "--finding", help="Only this finding id"),
+    kind: str = typer.Option("ssrf", "--kind", help="ssrf | xxe | redirect | webhook"),
+    wait: int = typer.Option(60, "--wait", help="Seconds to keep the canary open"),
+    listen_port: int = typer.Option(0, "--port", help="Listener port (0 = choose a free one)"),
+    bind_host: str = typer.Option("all", "--host",
+                                  help="Interface to listen on: 'all' or an address"),
+    public_base: str = typer.Option("", "--public-base",
+                                    help="Externally reachable base URL for the canary"),
+    parameter: str = typer.Option("url", "--parameter", help="Parameter that fetches a URL"),
+    deliver: Optional[List[str]] = typer.Option(
+        None, "--deliver", help="URL to deliver the canary to (repeatable); omit to just listen"),
+    workspace_out: bool = typer.Option(False, "--save", help="Write the result into the campaign"),
+    json_out: bool = typer.Option(False, "--json"),
+    config_path: Optional[Path] = typer.Option(None, "--config"),
+) -> None:
+    """Prove (or disprove) that a finding is reachable, with a labelled canary.
+
+    This is the difference between "the payload appeared in the response" and "the target
+    actually fetched a URL I control". A canary that never fires is reported as unproven, not as
+    a pass.
+    """
+    from rich.console import Console
+    from rich.table import Table
+
+    from .intel import reachability
+
+    manifest = campaign_path / "campaign.json" if campaign_path.is_dir() else campaign_path
+    if not manifest.exists():
+        _fail(f"{manifest} not found")
+    campaign = Campaign.from_dict(json.loads(manifest.read_text(encoding="utf-8")))
+    chosen = [f for f in campaign.findings if finding_id is None or f.id == finding_id]
+    if not chosen:
+        _fail("no matching findings to verify")
+    for finding in chosen:
+        if kind in finding.tags or not finding_id:
+            break
+
+    config = Config.load(config_path)
+    # Every interface by default: the canary has to be reachable from the target, which is very
+    # often not this host. `--host 127.0.0.1` keeps it local when that is not wanted.
+    session = reachability.ReachabilitySession(
+        host=("0.0.0.0" if bind_host in ("all", "*") else bind_host), port=listen_port, public_base=public_base,
+        window_seconds=wait).start()
+    console = Console()
+    _note(f"listener on {session.base} — issuing canaries for "
+          f"{len(chosen) if not finding_id else 1} finding(s)")
+
+    for finding in (chosen if not finding_id else chosen[:1]):
+        attempt = session.open(finding.id, kind, parameter=parameter)
+        console.print(f"  [dim]{finding.id}[/dim] {attempt.url}")
+        if deliver:
+            http = HTTPClient(config)
+            for url in deliver:
+                reachability.probe_target(http, attempt, url, parameter=parameter)
+    if not deliver:
+        _note("no --deliver given: open the printed URL from the target yourself, then wait")
+    session.poll(wait=float(wait))
+    session.stop()
+    report = session.report()
+
+    if json_out:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        table = Table(title="reachability", border_style="cyan", header_style="bold")
+        for column in ("state", "finding", "kind", "evidence"):
+            table.add_column(column, overflow="fold")
+        colours = {"proven": "bold red", "inconclusive": "yellow", "pending": "dim"}
+        for attempt in report.attempts:
+            table.add_row(f"[{colours.get(attempt.status, 'white')}]{attempt.status}[/]",
+                          attempt.finding_id, attempt.kind, attempt.evidence[:160])
+        console.print(table)
+        console.print()
+        console.print(reachability.summarise(report))
+
+    if workspace_out and manifest.exists():
+        added = reachability.merge_into(campaign, report)
+        for finding in report.to_findings():
+            campaign.add_finding(finding)
+            added += 1
+        manifest.write_text(json.dumps(campaign.to_dict(), indent=2), encoding="utf-8")
+        _ok(f"{added} finding(s) updated in the campaign")
+
+
+# --------------------------------------------------------------------------- #
+#  Wave 7: continuous regression history
+# --------------------------------------------------------------------------- #
+@app.command("regress")
+def regress_cmd(
+    workspace_path: Path = typer.Argument(..., help="Engagement workspace"),
+    label: str = typer.Option("", "--label", help="Name this run, e.g. 'month-2 after fixes'"),
+    compare_to: Optional[str] = typer.Option(None, "--since",
+                                             help="Compare against this snapshot label"),
+    snapshot_only: bool = typer.Option(False, "--snapshot-only",
+                                       help="Record the run without printing the diff"),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Record a run and show what changed since the previous one.
+
+    A single engagement ends; the relationship does not. This keeps a history of every run in the
+    workspace so the next conversation starts with "here is what moved", not "let us scan again".
+    """
+    from rich.console import Console
+    from rich.table import Table
+
+    from . import regress
+
+    manifest = workspace_path / "campaign.json"
+    if not manifest.exists():
+        _fail(f"{manifest} not found")
+    campaign = Campaign.from_dict(json.loads(manifest.read_text(encoding="utf-8")))
+
+    if compare_to:
+        wanted = [s for s in regress.history(workspace_path) if s.label == compare_to]
+        if not wanted:
+            _fail(f"no snapshot labelled {compare_to!r}")
+        current = regress.Snapshot.of(campaign, label=label or "run")
+        changes = regress.compare(wanted[0], current)
+        payload = {"taken": current.taken, "previous": wanted[0].taken,
+                   "headline": regress.headline(changes, wanted[0], current),
+                   "tally": regress.tally(changes),
+                   "trend": regress.risk_trend(wanted[0], current),
+                   "changes": [c.to_dict() for c in changes if c.kind != "unchanged"]}
+    else:
+        payload = regress.record(campaign, workspace_path, label=label)
+        manifest.write_text(json.dumps(campaign.to_dict(), indent=2), encoding="utf-8")
+
+    if json_out:
+        print(json.dumps(payload, indent=2))
+        return
+    console = Console()
+    trend = payload.get("trend") or {}
+    if snapshot_only or not payload.get("headline"):
+        _ok(f"snapshot recorded: {payload['taken']} ({len(campaign.findings)} findings)")
+        _note("run again after the fixes, or with --since <label>, to see the diff")
+        return
+    console.print(payload["headline"])
+    if trend:
+        _ok(f"risk score {trend.get('before')} → {trend.get('after')} "
+            f"({trend.get('verdict')})")
+    changes = payload.get("changes") or []
+    if changes:
+        table = Table(title="what changed", border_style="cyan", header_style="bold")
+        for column in ("change", "before", "after", "finding"):
+            table.add_column(column, overflow="fold")
+        colours = {"regressed": "bold red", "new": "red", "worsened": "yellow",
+                   "improved": "green", "fixed": "green"}
+        # The table must use the same honest wording as the headline: "fixed" overclaims, because
+        # a finding that stopped reproducing has not necessarily been remediated.
+        labels = {"fixed": "not reproducible", "improved": "less severe",
+                  "worsened": "more severe", "new": "new", "regressed": "reappeared"}
+        for change in changes:
+            label = labels.get(change["kind"], change["kind"])
+            table.add_row(f"[{colours.get(change['kind'], 'white')}]{label}[/]",
+                          change.get("before") or "—", change.get("after") or "—",
+                          change.get("title", ""))
+        console.print(table)
+    _note("`hornet report build` includes this as §05h Delivery Trend")

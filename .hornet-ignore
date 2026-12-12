@@ -26,6 +26,9 @@ shell_true hornet/validation/payloads.py
 # SHA-1 is used to derive a short *stable identifier* for a finding, not to protect
 # anything. Changing it would change every historic finding ID and break report diffs.
 weak_hash hornet/models.py
+# Same reasoning for the regression history: the digest is a stable snapshot key, and changing
+# the algorithm would make every previously recorded run look like a brand-new finding.
+weak_hash hornet/regress.py
 weak_hash hornet/tor/controller.py
 # The scanner's own test suite contains deliberately vulnerable fixtures — that is the
 # point of the fixtures. They are never executed, only read as text by the review tests.

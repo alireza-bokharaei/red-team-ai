@@ -144,7 +144,11 @@ class Finding:
     id: str = ""
 
     def __post_init__(self) -> None:
+        # Both fields accept a plain string as well as the enum: findings are rebuilt from JSON
+        # and constructed by helper modules, and a mismatch here must not raise mid-report.
         self.severity = Severity.parse(self.severity)
+        if not isinstance(self.phase, Phase):
+            self.phase = Phase(str(getattr(self.phase, "value", self.phase)))
         if not self.id:
             digest = hashlib.sha1(
                 f"{self.title}|{self.asset}|{self.phase.value}".encode()
@@ -378,16 +382,18 @@ class Campaign:
 
     @property
     def severity_counts(self) -> Dict[str, int]:
+        # Findings arriving from JSON carry a plain string; normalise once here so every consumer
+        # (reports, dashboards, regression history) sees the same shape.
         counts = {s.value: 0 for s in Severity}
         for finding in self.findings:
-            counts[finding.severity.value] += 1
+            counts[Severity.parse(finding.severity).value] += 1
         return counts
 
     @property
     def risk_score(self) -> float:
         """0-100 weighted exposure score used on the report cover."""
         weights = {"critical": 40, "high": 15, "medium": 5, "low": 1.5, "info": 0}
-        raw = sum(weights[f.severity.value] for f in self.findings)
+        raw = sum(weights[Severity.parse(f.severity).value] for f in self.findings)
         return round(min(100.0, raw), 1)
 
     @property

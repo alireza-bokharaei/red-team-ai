@@ -1,11 +1,11 @@
 # Red Team Assessment Report — Acme Corp
 
 **Classification:** CONFIDENTIAL
-**Report ID:** RS-5DA6D531BC48
+**Report ID:** RS-BFDEF4F72918
 **Target:** `acme-corp.example`
 **Operator:** operator
 **Authorization reference:** PO-2026-0142 / Acme Corp, signed 2026-01-08
-**Generated:** 2026-12-12 09:42 UTC
+**Generated:** 2026-12-12 09:59 UTC
 **Duration:** 20m 40s
 
 ---
@@ -1178,6 +1178,39 @@ token validates identically.
 | traversal | clean | `https://shop.acme.example/download?file=terms.pdf` | file: all traversal payloads rejected with 404 |
 | xss | clean | `https://shop.acme.example/search?q=shoes` | q: reflected but encoded (html-context) |
 | redirect | clean | `https://portal.acme.example/login?next=/dashboard` | next: only relative paths accepted |
+
+
+
+
+---
+
+## 5h. Delivery Trend
+
+Compared with the run on 2026-12-12, 1 finding is no longer reproducible; 1 finding dropped in severity.
+
+
+Risk score moved from 36 to 25 (improving).
+
+
+
+| change | before | after | finding |
+|---|---|---|---|
+| less severe | medium | low | Missing HTTP security headers |
+| not reproducible | critical | — | Exposed Redis instance on 6379 |
+
+
+
+
+---
+
+## 5i. Reachability Proof
+
+1 finding(s) were proven reachable; 1 canary(s) did not fire and are recorded as unproven rather than assumed.
+
+| state | kind | evidence |
+|---|---|---|
+| proven | ssrf | A GET request carrying label hornet-ssrf-9c41f0d2a7be arrived from 203.0.113.10 4s after the canary was issued (path /canary/ssrf/hornet-ssrf-9c41f0d2a7be). This is an observed fetch, not a reflection. |
+| inconclusive | xxe | No labelled request arrived within 300s. The parser may resolve entities without fetching, or egress from that segment may be blocked. |
 
 
 

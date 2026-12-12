@@ -403,6 +403,72 @@ hornet probe urls.txt --ssrf-canary https://your-canary.example/ssrf
 Every probe is read-only, honours the scope guard and Tor routing through the shared HTTP client,
 and refuses to compare against a page whose baseline is not stable (dynamic counters, ads).
 
+## Reachability proof — a canary, not a guess
+
+A finding that says "this parameter looks like it fetches a URL" is a hypothesis. `hornet reach`
+turns it into something a client can act on: it starts a listener, hands the target a unique
+URL, and waits to see the request actually arrive.
+
+```bash
+hornet reach engagements/acme-20260112-101500                 # every SSRF-capable finding
+hornet reach engagements/acme-20260112-101500 --finding RS-1A2B3C4D --kind xxe --wait 120
+hornet reach campaign.json --public-base https://canary.your-domain.example --host 0.0.0.0
+```
+
+| State | Means |
+|---|---|
+| `proven` | the listener received a request carrying the unique label. This is an **observed fetch**. |
+| `inconclusive` | nothing arrived. Recorded as an **info** finding, not a vulnerability and not a fix. |
+| `failed` | the canary could not be delivered (the probe errored or the parameter was rejected). |
+
+The rule that makes this worth doing: a label echoed back in a response body is a **reflection**,
+and reflections are not proof. Only a callback counts. A canary served by a public tunnel is also
+checked against its own host, so opening your own tunnel URL in a browser cannot fake a result.
+
+Each attempt lands in §5i of the report with the source address, the delay and the path that was
+requested — the evidence a triage team needs to reproduce it.
+
+## Delivery trend — what changed since last month
+
+A red-team engagement that ends as a static PDF gets forgotten. `hornet regress` keeps a history
+of every run in the workspace and reports the difference in a form a client can act on:
+
+```bash
+hornet regress engagements/acme-20260112-101500                 # record + diff
+hornet regress engagements/acme-20260112-101500 --label month-2
+hornet regress engagements/acme-20260112-101500 --since month-2  # compare, don't re-record
+```
+
+Every run records a snapshot automatically (never during `--dry-run`), so the comparison is
+already there the next time. Each change is classified as `new`, `regressed` (a finding that was
+reported fixed has come back), `worsened`, `improved`, `fixed` or `unchanged`, and the risk score
+is carried across so "are we getting safer?" has a number behind it.
+
+Two honesty rules hold here as well:
+
+- **"no longer reproducible" is not "fixed".** The evidence stopped reproducing; whether the code
+  changed is a question for the retest, and the wording says exactly that.
+- a snapshot is identified by a normalised `title|asset` key, stable across rewordings and
+  versions, so an old history is never re-read as a page of brand-new findings.
+
+`report build` renders this as **§5h Delivery Trend**: the headline, the before/after risk score
+and a table of everything that moved.
+
+## Scaffolding a new playbook
+
+Writing a playbook by hand means remembering the schema; `hornet playbook new` writes a valid one
+and `validate` proves it loads:
+
+```bash
+hornet playbook new "Retail Loyalty Program" --dir playbooks --phases recon,vuln,report
+hornet playbook validate playbooks                 # every file, or one path
+hornet logic new "Loyalty Points" --dir playbooks/logic
+```
+
+Both scaffolders self-validate through the same loaders the engine uses and **delete the file if
+it does not load** — a broken template never reaches a real engagement. User text is quoted on the
+way in, so a title containing a colon cannot corrupt the YAML.
+
 ## ATT&CK coverage — measured, not claimed
 
 ```bash

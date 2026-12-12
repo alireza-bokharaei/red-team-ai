@@ -29,6 +29,35 @@ def _normalise_domain(value: str) -> str:
     return value.strip(".").strip()
 
 
+def _looks_like_yaml(text: str) -> bool:
+    return any(re.match(r"^\s*(scope|domains|ip_ranges|excluded|authorization_ref)\s*:", line)
+               for line in text.splitlines())
+
+
+def _scope_from_yaml(text: str, base: ScopeConfig) -> ScopeConfig:
+    """Merge a `scope:` block (either nested under a key or at the top level)."""
+    try:
+        import yaml
+
+        data = yaml.safe_load(text) or {}
+    except Exception:                                    # noqa: BLE001 - fall back to plain text
+        return base
+    block = data.get("scope", data) if isinstance(data, dict) else {}
+    if not isinstance(block, dict):
+        return base
+    for value in block.get("domains") or []:
+        base.domains.append(_normalise_domain(str(value)))
+    for value in block.get("ip_ranges") or block.get("cidrs") or []:
+        base.ip_ranges.append(str(value))
+    for value in block.get("excluded") or []:
+        base.excluded.append(_normalise_domain(str(value)))
+    if block.get("authorization_ref") and not base.authorization_ref:
+        base.authorization_ref = str(block["authorization_ref"])
+    if "allow_external" in block:
+        base.allow_external = bool(block["allow_external"])
+    return base
+
+
 def _as_network(value: str):
     try:
         return ipaddress.ip_network(value, strict=False)
@@ -46,9 +75,20 @@ class ScopeGuard:
     # ------------------------------------------------------------------ #
     @classmethod
     def from_file(cls, path: Path, scope: Optional[ScopeConfig] = None) -> "ScopeGuard":
-        """Load a scope from a text file: one domain / CIDR per line, `!` excludes."""
+        """Load a scope from a text file: one domain / CIDR per line, `!` excludes.
+
+        A YAML file using the same keys as `config.yaml` (`scope: domains: …`) is accepted too,
+        because that is the file most operators already have to hand. Reading it line-by-line as
+        a plain list would add "scope:" and "- 10.0.0.0/24" as *domains* and then silently deny
+        every real host — a scope guard that denies the engagement is not dangerous, but an
+        operator who works around it is.
+        """
+        text = Path(path).read_text(encoding="utf-8")
         base = scope or ScopeConfig()
-        for raw in Path(path).read_text(encoding="utf-8").splitlines():
+        if _looks_like_yaml(text):
+            base = _scope_from_yaml(text, base)
+            return cls(scope=base)
+        for raw in text.splitlines():
             line = raw.split("#", 1)[0].strip()
             if not line:
                 continue
@@ -142,6 +182,10 @@ class ScopeGuard:
             if not d:
                 continue
             if host == d or host.endswith("." + d):
+                return True
+            # A fully-qualified name may carry the root label ("example.test."); the trailing dot
+            # is the same host, so it must not be treated as a scope escape.
+            if host.rstrip(".") == d:
                 return True
         return False
 

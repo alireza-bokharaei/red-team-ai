@@ -2,7 +2,7 @@
   "program": "acme-corp-external",
   "target": "acme-corp.example",
   "profile": "hackerone",
-  "generated": "2026-12-12T09:42:32+00:00",
+  "generated": "2026-12-12T09:59:20+00:00",
   "count": 19,
   "submissions": [
     {

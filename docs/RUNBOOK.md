@@ -606,3 +606,68 @@ This is the sequence that produces the most convincing finding in a modern app:
 
 Keep the forged token out of the deliverable, and rotate the secret with the client the same day
 you demonstrate it.
+
+## Proving reachability, and reporting delivery over time
+
+### Proving that a parameter really fetches
+
+A "possible SSRF" in a report is a question. `hornet reach` answers it with a fact:
+
+```bash
+hornet reach engagements/acme-20260112-101500 --kind ssrf --wait 120
+hornet reach engagements/acme-20260112-101500 --finding RS-1A2B3C4D --kind xxe \
+  --public-base https://canary.you.example/ --host all
+```
+
+What to do with each outcome:
+
+| Outcome | What it means for the report | What it does **not** mean |
+|---|---|---|
+| `proven` | paste the source IP, the delay and the requested path — that is reproducible evidence | — |
+| `inconclusive` | say the class was tested and the proof did not fire; it stays an **info** finding | it does not mean the code is safe |
+| `failed` | the canary never reached the target: fix the delivery, then retest | it is not a negative result |
+
+Operational notes that save a wasted afternoon:
+
+- Bind `--host all` when the target is on another host, and check the listening port from the
+  target's own network *before* blaming the application.
+- Use `--public-base` when the listener sits behind a NAT or a tunnel. The base URL is what gets
+  delivered; the listener only has to receive.
+- Outbound egress is often blocked for exactly the ports that matter. An `inconclusive` XXE on a
+  hardened segment is a network control doing its job — say so rather than upgrading the finding.
+- Never treat an echoed payload as a callback. If the response contains the canary URL, that is a
+  reflection and the tool records it as context only.
+
+### Reporting the trend across months
+
+```bash
+hornet regress engagements/acme-20260112-101500 --label month-1
+# …two weeks of remediation…
+hornet run https://portal.acme.example --authorization-ref PO-2024-771 --workspace engagements/acme-month2
+hornet regress engagements/acme-month2 --label month-2
+```
+
+The run records its snapshot automatically, so the second command already has something to compare
+against. Read the headline first, then the table:
+
+- **"no longer reproducible"** — the check stopped reproducing. Confirm with `hornet retest` before
+  telling the client the bug is gone; a WAF rule and a code fix look identical from outside.
+- **`regressed`** — a finding the client reported fixed has reappeared. This is the number that
+  matters in a monthly review, and it is worth a call, not an email.
+- **risk score moved from X to Y** — weighted by severity, so a new critical is visible even when
+  the finding count is flat.
+
+Write the trend into the deliverable: `report build` puts it in §5h, and a client who sees the
+score move downward renews the engagement.
+
+### Scaffolding when the client has an unusual product
+
+```bash
+hornet playbook new "Marketplace Escrow" --dir playbooks --phases recon,vuln,report
+hornet playbook validate playbooks
+hornet logic new "Escrow Release" --dir playbooks/logic
+```
+
+Both commands self-check by loading what they wrote and deleting it if it does not load. Fill in
+the `how`/`expect` fields before sending the playbook to anyone: a checklist step that does not
+say how to test it is a wish, not a control.

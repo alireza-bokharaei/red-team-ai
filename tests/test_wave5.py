@@ -253,8 +253,8 @@ def test_divergence_evidence_names_the_identity_pair(server):
     matrix = authz.run(FakeHTTP(server[0]), [authz.EndpointSpec(f"{base}/api/invoices/1001")],
                        _identities())
     divergence = matrix.divergences[0]
-    assert divergence.privileged.identity == "bob"
-    assert divergence.bystander.identity in ("alice",)
+    assert divergence.requester.identity == "bob"
+    assert divergence.reference.identity in ("alice",)
     assert "content digest" in divergence.evidence
     assert "bob" in divergence.evidence and "alice" in divergence.evidence
 
