@@ -1,6 +1,6 @@
-# RedStrike runtime dependencies — deliberately small.
+# Hornet runtime dependencies — deliberately small.
 # Install with:  pip install -r requirements.txt
-# Or the package: pip install -e .   (same result, plus the `redstrike` command)
+# Or the package: pip install -e .   (same result, plus the `hornet` command)
 requests>=2.28
 PySocks>=1.7.1
 rich>=13.0

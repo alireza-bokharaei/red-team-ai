@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from redstrike import authz
-from redstrike import logic
-from redstrike.intel import federation
+from hornet import authz
+from hornet import logic
+from hornet.intel import federation
 
 
 # --------------------------------------------------------------------------- #
@@ -700,7 +700,7 @@ def test_federation_findings_carry_references_and_tags():
 #  Report integration
 # --------------------------------------------------------------------------- #
 def test_merge_into_campaign_adds_findings_and_metadata():
-    from redstrike.models import Campaign, Target
+    from hornet.models import Campaign, Target
 
     campaign = Campaign(name="t", target=Target(value="example.test"))
     book = logic.resolve("ecommerce-pricing")[0]
@@ -753,9 +753,9 @@ def test_replay_check_reads_subject_confirmation_expiry():
 
 def test_markdown_template_renders_tables_on_separate_lines():
     """Regression: trim_blocks once glued every Markdown table row into a single line."""
-    from redstrike.config import Config
-    from redstrike.models import Campaign, Target
-    from redstrike.report import ReportGenerator
+    from hornet.config import Config
+    from hornet.models import Campaign, Target
+    from hornet.report import ReportGenerator
 
     campaign = Campaign(name="t", target=Target(value="example.test"))
     campaign.metadata["authz"] = {

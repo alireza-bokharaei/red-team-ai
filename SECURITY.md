@@ -2,7 +2,7 @@
 
 ## 1. Authorised use only
 
-RedStrike performs active security testing. Running it against a system you do not own, or do
+Hornet performs active security testing. Running it against a system you do not own, or do
 not hold **written** permission to test, is a criminal offence in most jurisdictions
 (Computer Fraud and Abuse Act in the US, Computer Misuse Act in the UK, and equivalents
 elsewhere).
@@ -25,7 +25,7 @@ These are guard rails, not a licence. The responsibility is yours.
 - Named emergency contact and an escalation procedure
 - Data-handling rules: what may be collected, where it is stored, when it is destroyed
 
-## 2. Rules of engagement RedStrike assumes
+## 2. Rules of engagement Hornet assumes
 
 | Rule | Implementation |
 |---|---|
@@ -51,7 +51,7 @@ authorised to access, or any sign the target is degrading in availability.
 
 ## 3b. Depth-of-access validation channel
 
-`redstrike validation` exists so a purple-team exercise can measure how deep an intrusion would
+`hornet validation` exists so a purple-team exercise can measure how deep an intrusion would
 reach and whether defenders see it. Its rules are non-negotiable:
 
 - **Written approval per exercise.** Name the exact hosts, the window, the labelled artefact
@@ -70,27 +70,27 @@ reach and whether defenders see it. Its rules are non-negotiable:
 
 ## 4. Operator security
 
-- `~/.redstrike/config.yaml` is written mode `0600` — it can contain an AI provider key and a
+- `~/.hornet/config.yaml` is written mode `0600` — it can contain an AI provider key and a
   Tor control password. Never commit it.
-- Prefer `REDSTRIKE_AI_KEY` in the environment over the config file.
+- Prefer `HORNET_AI_KEY` in the environment over the config file.
 - The dashboard binds `127.0.0.1` by default. Exposing it on `0.0.0.0` without `--token` lets
   anyone who can reach the port read your findings — always set a token when you widen the bind.
-- Scanner API credentials are read from `REDSTRIKE_*` environment variables only; they are never
+- Scanner API credentials are read from `HORNET_*` environment variables only; they are never
   written to the config file or the report.
 - With `tor.require_tor: true` (default) the framework refuses to continue when
   `check.torproject.org` reports `IsTor=false`, so a broken proxy cannot leak your address.
-- Rotate circuits between sensitive requests; `redstrike tor monitor` does it continuously.
+- Rotate circuits between sensitive requests; `hornet tor monitor` does it continuously.
 - Tor does not protect you from application-layer mistakes: don't log into personal accounts
   from the testing host, and don't run the framework as root unless a scan requires it
   (`sudo -E` preserves the environment).
 
-## 5. Reporting vulnerabilities in RedStrike
+## 5. Reporting vulnerabilities in Hornet
 
 If you find a security issue **in this framework**, please report it privately:
 
 1. Open a [security advisory](https://github.com/alireza-bokharaei/red-team-ai/security/advisories/new)
    on GitHub, or contact the maintainer through the repository.
-2. Include the version (`redstrike version`), a minimal reproduction, and impact.
+2. Include the version (`hornet version`), a minimal reproduction, and impact.
 3. Do not open a public issue before a fix is released.
 
 We aim to acknowledge within 72 hours and to ship a fix within 30 days for confirmed issues.
@@ -98,6 +98,6 @@ There is no bug-bounty programme.
 
 ## 6. Scope of this policy
 
-This document covers the RedStrike framework itself. It does not grant any permission to test
+This document covers the Hornet framework itself. It does not grant any permission to test
 third-party systems, and it does not transfer responsibility for an engagement from the
 operator to the maintainers.

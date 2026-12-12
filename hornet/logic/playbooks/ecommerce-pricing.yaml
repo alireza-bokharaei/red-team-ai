@@ -1,0 +1,109 @@
+# Business-logic test playbooks.
+#
+# A playbook is a manual test script: judgement calls about intent that no scanner can make.
+# The operator performs each step in a browser, a proxy or with curl, then records a verdict
+# in the terminal. Hornet turns failing steps into report findings, so the reasoning behind
+# "the discount can be applied twice" survives into the deliverable instead of living in a
+# notebook.
+#
+# Field contract (validated by hornet.logic.validate):
+#   id        stable slug, used by `hornet logic <playbook>` and for retest matching
+#   title     report section heading
+#   why       what class of bug this hunts and why it matters to a business
+#   requires  prerequisites the operator needs before starting
+#   steps[]   id, prompt, how (what to do), expect (what correct looks like)
+#   findings[] maps a failing step to a report finding:
+#             step, title, severity, impact, remediation
+
+- id: ecommerce-pricing
+  title: Commerce Pricing, Discounts & Cart Integrity
+  why: >
+    Pricing logic lives in application code, not in the framework, so it is where money leaks.
+    Every one of these bugs pays the tester directly or costs the merchant directly, which is
+    why bounty programmes rank them among the highest-value findings a manual tester can
+    submit.
+  requires: A customer account and a paid test order (or the client's sandbox merchant).
+  steps:
+    - id: negative-quantity
+      prompt: Submit a negative or zero quantity and check whether the total reverses
+      how: >
+        Add an item to the cart, intercept the update request, set quantity to -1, and read the
+        resulting order total. Repeat with 0 and with a decimal such as 0.4.
+      expect: The server rejects the value or clamps it to a valid quantity; the total never drops.
+    - id: price-tampering
+      prompt: Change the unit price in the request and see whether the server honours it
+      how: >
+        Replay the checkout request with the unit price, subtotal or total lowered to 1, and
+        with the currency code swapped for a cheaper one.
+      expect: >
+        The server recomputes every price from its own records and ignores client-supplied
+        amounts.
+    - id: coupon-reuse
+      prompt: Apply the same coupon more than once and to ineligible items
+      how: >
+        Apply a single-use coupon twice in one order, in two concurrent requests, and on a
+        second order from the same account.
+      expect: The second attempt is refused with a clear message; the discount is consumed once.
+    - id: coupon-stacking
+      prompt: Combine discounts that the interface allows only one at a time
+      how: Apply a percentage coupon and a fixed-amount gift card in sequence, then replay both
+        in one request body.
+      expect: The rules engine rejects incompatible combinations server-side.
+    - id: cart-race
+      prompt: Buy more stock than exists by racing the checkout
+      how: >
+        Place two orders for the last unit in parallel from two accounts, or fire ten concurrent
+        checkouts for one item with stock of one.
+      expect: One order succeeds and the rest fail cleanly; stock never goes negative.
+    - id: refund-abuse
+      prompt: Refund more than was paid, or refund twice
+      how: Request a refund, then replay the same refund request; try a partial refund amount
+        larger than the line item.
+      expect: Refunds are idempotent and capped at the amount actually captured.
+  findings:
+    - step: negative-quantity
+      title: Negative quantity accepted, reversing the order total
+      severity: critical
+      impact: >
+        An attacker can place orders that pay them instead of charging them, or drain gift-card
+        balances, at whatever rate the store permits.
+      remediation: >
+        Validate quantity as an integer within 1..stock_limit before any arithmetic, and store
+        money as integer minor units so a sign error cannot silently invert a total.
+    - step: price-tampering
+      title: Client-supplied price trusted by the checkout service
+      severity: critical
+      impact: Any customer can buy any product at any price, including zero.
+      remediation: >
+        Treat the request as a product-id and quantity list only. Resolve price server-side from
+        the catalogue at the moment of capture, and sign the cart between steps.
+    - step: coupon-reuse
+      title: Single-use coupon reusable or replayable
+      severity: high
+      impact: Marketing spend is consumed by one person instead of the intended audience.
+      remediation: >
+        Mark redemption atomically in the same transaction that creates the order
+        (UPDATE ... WHERE redeemed_at IS NULL), never with a read-then-write pair.
+    - step: coupon-stacking
+      title: Discount combinations enforced only in the interface
+      severity: medium
+      impact: Orders are discounted twice, cutting margin on every affected sale.
+      remediation: >
+        Evaluate the full discount set server-side against an explicit compatibility matrix and
+        reject the request rather than silently dropping a code.
+    - step: cart-race
+      title: Inventory not decremented atomically, allowing oversell
+      severity: high
+      impact: >
+        Stock is sold to more buyers than exists, producing cancellations, refunds and public
+        complaints that outlast the bug.
+      remediation: >
+        Decrement stock with a conditional update (SET stock = stock - 1 WHERE stock >= 1) inside
+        the order transaction, and verify the affected row count.
+    - step: refund-abuse
+      title: Refund endpoint not idempotent and not bounded by captured amount
+      severity: high
+      impact: A customer can withdraw more money than they paid, repeatedly.
+      remediation: >
+        Key refunds on the payment intent, cap them at captured minus already-refunded, and
+        reject a repeated idempotency key with the original result.

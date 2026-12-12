@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from redstrike import backup
-from redstrike.config import Config
-from redstrike.intel import codereview
+from hornet import backup
+from hornet.config import Config
+from hornet.intel import codereview
 
 
 # --------------------------------------------------------------------------- #
@@ -70,13 +70,13 @@ def test_documentation_is_scanned_for_secrets_only(tmp_path: Path):
 
 
 def test_nosec_and_ignore_file_suppress(vuln_repo: Path):
-    (vuln_repo / ".redstrike-ignore").write_text("weak_hash app/config.py\n")
+    (vuln_repo / ".hornet-ignore").write_text("weak_hash app/config.py\n")
     result = codereview.review_tree(vuln_repo)
     assert not any(f.rule == "weak_hash" for f in result.findings)
 
     (vuln_repo / "app" / "config.py").write_text(
         "import subprocess\ndef run(c):\n    return subprocess.run(c, shell=True)  # nosec reviewed\n")
-    (vuln_repo / ".redstrike-ignore").unlink()
+    (vuln_repo / ".hornet-ignore").unlink()
     result = codereview.review_tree(vuln_repo)
     assert not any(f.rule == "shell_true" for f in result.findings)
 
@@ -137,7 +137,7 @@ def configured(tmp_path: Path):
     (engagement / "campaign.json").write_text('{"name": "acme"}', encoding="utf-8")
     (engagement / "audit.log").write_text("campaign_start\n", encoding="utf-8")
 
-    config_file = tmp_path / "redstrike.yaml"
+    config_file = tmp_path / "hornet.yaml"
     config_file.write_text(
         "runtime:\n  workspace: " + str(workspace) + "\n"
         "ai:\n  base_url: http://127.0.0.1:11434\n  api_key: sk-secret-value-123\n"
@@ -157,7 +157,7 @@ def test_backup_contains_manifest_and_environment(configured, tmp_path: Path):
     assert "tools/tools.json" in names
     assert "tools/install-tools.sh" in names
     assert any(name.startswith("workspaces/acme") for name in names)
-    assert "source/redstrike/cli.py" not in names, "--full is required for source"
+    assert "source/hornet/cli.py" not in names, "--full is required for source"
 
 
 def test_full_backup_includes_source(configured, tmp_path: Path):
@@ -165,7 +165,7 @@ def test_full_backup_includes_source(configured, tmp_path: Path):
     result = backup.create(config, tmp_path / "out", full=True, config_path=config_file)
     with tarfile.open(result.path) as archive:
         names = archive.getnames()
-    assert any(name.startswith("source/redstrike/") for name in names)
+    assert any(name.startswith("source/hornet/") for name in names)
 
 
 def test_secrets_are_redacted_by_default(configured, tmp_path: Path):
@@ -173,7 +173,7 @@ def test_secrets_are_redacted_by_default(configured, tmp_path: Path):
     result = backup.create(config, tmp_path / "out", config_path=config_file)
     with tarfile.open(result.path) as archive:
         rendered = json.loads(archive.extractfile("config/config.json").read())
-        raw = archive.extractfile("config/redstrike.yaml").read().decode()
+        raw = archive.extractfile("config/hornet.yaml").read().decode()
     assert rendered["ai"]["api_key"] == backup.REDACTED
     assert rendered["ai"]["base_url"] == "http://127.0.0.1:11434"
     assert "sk-secret-value-123" not in raw
@@ -279,7 +279,7 @@ def test_tool_install_script_is_replayable(configured, tmp_path: Path):
     with tarfile.open(result.path) as archive:
         script = archive.extractfile("tools/install-tools.sh").read().decode()
     assert script.startswith("#!/usr/bin/env bash")
-    assert "redstrike doctor" in script
+    assert "hornet doctor" in script
 
 
 def test_inventory_counts_workspace_bytes(configured):
@@ -310,5 +310,5 @@ def test_server_installer_is_syntactically_valid():
 
 def test_systemd_unit_template_renders_paths(tmp_path: Path):
     script = (Path(__file__).resolve().parent.parent / "deploy" / "install-server.sh").read_text()
-    assert "/etc/systemd/system/redstrike-dashboard.service" in script
+    assert "/etc/systemd/system/hornet-dashboard.service" in script
     assert "WantedBy=multi-user.target" in script

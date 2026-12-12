@@ -4,11 +4,11 @@
 
 | Job | What it proves |
 |---|---|
-| `test` × Python 3.9–3.12 | the package installs with `pip install -e ".[dev]"`, the 300+ offline tests pass, lint (`F,E9`) is clean, the CLI answers every subcommand, `redstrike doctor` runs, the self-scan of the package reports zero findings, and the demo report builds |
+| `test` × Python 3.9–3.12 | the package installs with `pip install -e ".[dev]"`, the 300+ offline tests pass, lint (`F,E9`) is clean, the CLI answers every subcommand, `hornet doctor` runs, the self-scan of the package reports zero findings, and the demo report builds |
 | `package` | a wheel is built, installed into a fresh virtualenv, executed, and inspected to confirm the playbooks and Jinja templates actually shipped inside it |
 
-The second job exists because of a real bug this project hit: `redstrike/logic` was missing from
-the explicit `packages` list, so `pip install redstrike` produced a tool whose `logic` command
+The second job exists because of a real bug this project hit: `hornet/logic` was missing from
+the explicit `packages` list, so `pip install hornet` produced a tool whose `logic` command
 crashed. A test that imports from the source tree cannot catch that; an install-from-wheel job can.
 
 Notes for maintainers:

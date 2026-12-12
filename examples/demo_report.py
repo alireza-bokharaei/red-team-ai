@@ -13,11 +13,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from redstrike.config import Config  # noqa: E402
-from redstrike.models import (  # noqa: E402
+from hornet.config import Config  # noqa: E402
+from hornet.models import (  # noqa: E402
     Campaign, Finding, Phase, Port, Target,
 )
-from redstrike.report import ReportGenerator  # noqa: E402
+from hornet.report import ReportGenerator  # noqa: E402
 
 HERE = Path(__file__).parent
 
@@ -96,8 +96,8 @@ def build_campaign() -> Campaign:
             impact="Any website a victim visits can read their authenticated API responses.",
             remediation="Replace origin reflection with a strict allowlist and never combine "
                         "wildcards with credentials.",
-            evidence="GET /v2/profile\nOrigin: https://redstrike-canary.example\n"
-                     "Access-Control-Allow-Origin: https://redstrike-canary.example\n"
+            evidence="GET /v2/profile\nOrigin: https://hornet-canary.example\n"
+                     "Access-Control-Allow-Origin: https://hornet-canary.example\n"
                      "Access-Control-Allow-Credentials: true",
             cvss_score=8.1,
             cvss_vector="CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:N/A:N",
@@ -181,7 +181,7 @@ def build_campaign() -> Campaign:
          "Template scan"),
         ("gaining_access", "curl 'https://www.acme-corp.example/shop?cat=12%27'",
          "SQL injection validation (error based)"),
-        ("reporting", "redstrike report build", "Assemble the deliverable"),
+        ("reporting", "hornet report build", "Assemble the deliverable"),
     ]
     durations = {
         "reconnaissance": 214.6, "scanning": 486.2, "enumeration": 173.9,
@@ -242,9 +242,9 @@ def build_campaign() -> Campaign:
 
     # The same three engines also produce the findings that appear in the body of the report,
     # so the demo exercise the whole path rather than a decorative section.
-    from redstrike import authz as authz_engine
-    from redstrike import logic as logic_engine
-    from redstrike.intel import federation as federation_engine
+    from hornet import authz as authz_engine
+    from hornet import logic as logic_engine
+    from hornet.intel import federation as federation_engine
 
     _authz_payload = campaign.metadata["authz"]
     _matrix = authz_engine.Matrix(
@@ -291,7 +291,7 @@ def build_campaign() -> Campaign:
 
 def _demo_authz() -> dict:
     """A matrix built the way the CLI builds it: real identities, real digest comparisons."""
-    from redstrike.authz import (EndpointSpec, Identity, Matrix, Probe, Response, analyse)
+    from hornet.authz import (EndpointSpec, Identity, Matrix, Probe, Response, analyse)
 
     def resp(status: int, body: str) -> Response:
         return Response(status=status, length=len(body), body=body,
@@ -373,7 +373,7 @@ def _demo_authz() -> dict:
 
 def _demo_logic() -> dict:
     """Verdicts recorded against the shipped playbooks, as the terminal runner saves them."""
-    from redstrike import logic
+    from hornet import logic
 
     verdicts = {
         "ecommerce-pricing": {
@@ -420,7 +420,7 @@ def _demo_logic() -> dict:
 
 def _demo_federation() -> dict:
     """A real review over one correctly configured and one badly configured artefact."""
-    from redstrike.intel import federation
+    from hornet.intel import federation
 
     saml = """<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" InResponseTo="_f1c2a9">
   <saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">
@@ -464,7 +464,7 @@ def _demo_federation() -> dict:
 def _demo_tokens() -> dict:
     """A token review built by the real engine from a weakly signed token."""
     import time
-    from redstrike.intel import tokens as token_engine
+    from hornet.intel import tokens as token_engine
 
     now = int(time.time())
     raw = token_engine.sign_hs256(
@@ -481,7 +481,7 @@ def _demo_tokens() -> dict:
 
 def _demo_probes() -> dict:
     """Probe coverage as the vuln phase records it: proven, suspected, rejected, skipped."""
-    from redstrike.intel import webprobe
+    from hornet.intel import webprobe
 
     report = webprobe.ProbeReport()
     confirmed = webprobe.ProbeResult(
@@ -510,7 +510,7 @@ def _demo_probes() -> dict:
 
 def webprobe_engine_probe_findings():
     """The demo probe section carries one proven SQLi; it belongs in the findings list too."""
-    from redstrike.intel import webprobe
+    from hornet.intel import webprobe
 
     url = "https://shop.acme.example/product?category=books"
     return [webprobe._sqli_finding(url, "category", "single-quote string",
@@ -520,7 +520,7 @@ def webprobe_engine_probe_findings():
 def main() -> None:
     config = Config.load(Path("/nonexistent/config.yaml"))
     config.report.client = "Acme Corp"
-    config.report.company = "RedStrike Security"
+    config.report.company = "Hornet Security"
     campaign = build_campaign()
     generator = ReportGenerator(config)
     outputs = generator.generate(
@@ -533,7 +533,7 @@ def main() -> None:
 
     # Bug-bounty submissions are a separate deliverable: one file per finding plus a
     # combined bundle and a JSON manifest that CI can post to a program's API.
-    from redstrike.report import bugbounty
+    from hornet.report import bugbounty
 
     bounty_dir = HERE / "bounty"
     for stale in bounty_dir.glob("*") if bounty_dir.exists() else []:

@@ -1,4 +1,4 @@
-# RedStrike runbook — the ten phases in practice
+# Hornet runbook — the ten phases in practice
 
 This is the operator's companion to the README. It explains what each phase actually does, how
 to read its output, and how to hand the result to the blue team. Everything assumes a signed
@@ -29,7 +29,7 @@ it is *attack surface*. It becomes a finding when one of those hosts is stale, w
 takeable (the takeover check reports that separately, at the correct severity).
 
 **Tor note.** Passive phases (DNS, WHOIS, CT, Wayback) are sensitive to Tor: some resolvers
-rate-limit exit nodes. RedStrike runs DNS/WHOIS through the system resolver (`through_tor=False`)
+rate-limit exit nodes. Hornet runs DNS/WHOIS through the system resolver (`through_tor=False`)
 and web lookups through Tor. If CT lookups fail, it is usually rate limiting — retry later or
 run the phase alone.
 
@@ -40,7 +40,7 @@ run the phase alone.
 **Goal:** know exactly which services are reachable.
 
 ```bash
-redstrike run target --phase scan --i-have-authorization --authorization-ref PO-1
+hornet run target --phase scan --i-have-authorization --authorization-ref PO-1
 ```
 
 - nmap is used when present (`-Pn -sV --open`, plus `banner,http-title,ssl-cert` scripts).
@@ -72,7 +72,7 @@ stealth` for `-sS -T2 -f`. Aggressive timing on a production edge will page the 
 | FTP | ftplib | anonymous login accepted |
 | HTTP | feroxbuster / ffuf / gobuster | `.git/config`, `.env`, `/actuator/env`, backups at 200 |
 
-**Wordlists.** RedStrike prefers `dirb/common.txt` and SecLists if installed, otherwise writes a
+**Wordlists.** Hornet prefers `dirb/common.txt` and SecLists if installed, otherwise writes a
 curated list of 40 high-signal paths into the workspace. Install wordlists for real engagements:
 
 ```bash
@@ -80,7 +80,7 @@ sudo apt install -y seclists dirb
 ```
 
 **False positives.** Soft-404 servers return 200 for everything. Validate every "200" hit
-manually; RedStrike records the status code and body size in `path-probes.json` so you can
+manually; Hornet records the status code and body size in `path-probes.json` so you can
 compare lengths.
 
 ---
@@ -95,7 +95,7 @@ compare lengths.
 - **Built-in checks** are quiet and always available: CORS reflection with credentials, cookie
   flags, security.txt/crossdomain.xml/robots.txt, missing security headers.
 - **CVE enrichment** order: CIRCL (fast, keyless) → NVD → offline KB. Results cache for 30 days
-  in `~/.redstrike/cache/cve/`.
+  in `~/.hornet/cache/cve/`.
 - **Triage** de-duplicates identical title+asset pairs, backfills CVSS from the vector, and
   escalates low-severity template matches that carry a CVE id.
 
@@ -125,7 +125,7 @@ Requires **both** `--i-have-authorization` and active exploitation enabled
 throttled, only on services that expose a login (SSH, FTP, MySQL). Captcha/CSRF-protected forms
 are skipped and noted.
 
-**Metasploit.** RedStrike never fires modules blindly. It writes
+**Metasploit.** Hornet never fires modules blindly. It writes
 `05-access/metasploit-plan.rc` containing `use <module>` + `check` for every mapped CVE:
 
 ```bash
@@ -143,7 +143,7 @@ tested surface held.
 
 ## Phase 06 — Privilege Escalation
 
-Runs against the host RedStrike is executing on (the audit case), and produces the workflow for
+Runs against the host Hornet is executing on (the audit case), and produces the workflow for
 a remote foothold.
 
 Checks: kernel version against known LPE families, `sudo -n -l` for NOPASSWD and GTFOBins-capable
@@ -207,8 +207,8 @@ offline analyst — same structure, no network, no invented findings.
 Rebuild after edits at any time:
 
 ```bash
-redstrike report build engagements/<ws> --formats html,pdf,md
-redstrike report serve engagements/<ws> --port 8000   # review in a browser
+hornet report build engagements/<ws> --formats html,pdf,md
+hornet report serve engagements/<ws> --port 8000   # review in a browser
 ```
 
 ---
@@ -260,7 +260,7 @@ sequentially, only phases inside a stage run concurrently. Use `-w` to cap concu
 — more workers than target diversity just adds rate-limit pain.
 
 With `--backend tmux` each phase gets its own window; the first window is a live status table.
-Detach with `Ctrl-b d`, reattach with `tmux attach -t redstrike-<name>`.
+Detach with `Ctrl-b d`, reattach with `tmux attach -t hornet-<name>`.
 
 ### Reading the dashboard while a scan runs
 
@@ -326,7 +326,7 @@ it when you know the environment.
   bounty eligibility).
 - **Do not submit informational findings to a paid program** unless the program asks for them;
   they dilute your signal-to-noise ratio with the triage team.
-- Run `redstrike report bounty <workspace> --profile <platform>` and read the generated file
+- Run `hornet report bounty <workspace> --profile <platform>` and read the generated file
   once more before pasting. It is a draft, not a submission.
 
 ---
@@ -339,7 +339,7 @@ Black-box testing finds what is reachable. Code review finds what is *one parame
 from being reachable. Do both when you have repository access:
 
 ```bash
-redstrike run acme.com --code ./repo --i-have-authorization --authorization-ref PO-1
+hornet run acme.com --code ./repo --i-have-authorization --authorization-ref PO-1
 ```
 
 Read the results in this order: **secrets → injection sinks → auth logic → dependencies**.
@@ -348,7 +348,7 @@ for someone else.
 
 Triage the noise honestly:
 
-- a hit in `tests/` or a fixture is usually fine — add `.redstrike-ignore` with the reason
+- a hit in `tests/` or a fixture is usually fine — add `.hornet-ignore` with the reason
 - `verify=False` in a tool that connects to arbitrary client hosts is often deliberate
 - `MD5` for a cache key or a stable ID is not a vulnerability; say so and suppress it
 
@@ -382,21 +382,21 @@ an unreachable host is either a fixed firewall rule (good, document it) or a bro
 
 ```bash
 # status and logs
-systemctl status redstrike-dashboard
-journalctl -u redstrike-dashboard -n 100
+systemctl status hornet-dashboard
+journalctl -u hornet-dashboard -n 100
 
 # nightly backup + verification (also in cron)
-redstrike backup create -o /opt/redstrike/backups --full
-redstrike backup verify /opt/redstrike/backups/redstrike-backup-*.tar.gz
+hornet backup create -o /opt/hornet/backups --full
+hornet backup verify /opt/hornet/backups/hornet-backup-*.tar.gz
 
 # before an upgrade
-redstrike backup create -o /tmp --full
+hornet backup create -o /tmp --full
 sudo ./deploy/install-server.sh                    # idempotent, keeps config
-redstrike doctor
+hornet doctor
 
 # after an incident on the server itself
-redstrike backup list <archive>     # what did we have?
-redstrike backup restore <archive> --to /srv/recovery --only config,workspaces
+hornet backup list <archive>     # what did we have?
+hornet backup restore <archive> --to /srv/recovery --only config,workspaces
 ```
 
 Never restore with `--overwrite` on a live host unless you have already copied the current
@@ -420,15 +420,15 @@ runtime:
 
 Start conservative. A host that returns `429` is telling you it noticed, and the client will
 ask about it. The HTTP client honours `Retry-After` and backs off exponentially per host;
-`redstrike queue list` shows any host currently cooling down.
+`hornet queue list` shows any host currently cooling down.
 
 ### Resuming honestly
 
 ```bash
-redstrike queue run --limit 50     # stop after 50 jobs
+hornet queue run --limit 50     # stop after 50 jobs
 # … something dies, or you stop it …
-redstrike queue list --state running
-redstrike queue run                # the dead worker's job is requeued and finished
+hornet queue list --state running
+hornet queue run                # the dead worker's job is requeued and finished
 ```
 
 A job that claims to be running while its worker is gone is the classic bug in this kind of
@@ -443,7 +443,7 @@ error first:
 - `ScopeViolation` → the target drifted out of the allowlist; that is a scope conversation
 - `AuthorizationError` → the engagement reference is missing; that is a paperwork conversation
 
-`redstrike queue retry <id>` puts it back.
+`hornet queue retry <id>` puts it back.
 
 ### Reading the ATT&CK gap after a batch
 
@@ -505,7 +505,7 @@ the tool says so in its notes.
 Do this in a browser with an intercepting proxy open, not from the terminal alone — the point is
 to see what the interface does *and* what the request allows.
 
-1. `redstrike logic list` and pick the playbooks that match the client's business.
+1. `hornet logic list` and pick the playbooks that match the client's business.
 2. Work a step at a time. For each, do what the `how` field says, compare against `expect`, then
    record `pass`, `fails`, `n/a` or `blocked`.
 3. When a step fails, write the note as if for a developer who was not there: *"quantity=-1
@@ -525,7 +525,7 @@ Never fire exploit payloads at a live IdP. Capture artefacts instead:
 2. Save the SAML POST body (or the redirect URL) to a file — the decoder accepts all three
    encodings.
 3. Export the IdP metadata XML and the client registration JSON from the admin console.
-4. Run `redstrike sso review` with those files.
+4. Run `hornet sso review` with those files.
 5. For each `unknown` verdict, decide with the client whether an active probe is in scope (e.g.
    changing `redirect_uri` by one character). If it is not, the report says *verify*, not *pass*.
 
@@ -552,7 +552,7 @@ That paragraph is defensible because every claim in it is backed by a recorded a
 Capture one token from a normal session, then:
 
 ```bash
-redstrike token review --header "$(grep -i '^authorization' capture/request.txt)" \
+hornet token review --header "$(grep -i '^authorization' capture/request.txt)" \
   --cookie "$(grep -i '^set-cookie' capture/response.txt)"
 ```
 
@@ -561,7 +561,7 @@ The output separates three things that are easy to conflate:
 | Verdict | Meaning | What to do |
 |---|---|---|
 | `fails` | proven from the artefact — a recoverable secret, `alg: none`, a `jku` header | raise it, and replay the forged token to show the impact |
-| `verify` | cannot be settled from the token alone | test it: replay the forged token through `redstrike authz` with two identities |
+| `verify` | cannot be settled from the token alone | test it: replay the forged token through `hornet authz` with two identities |
 | `pass` | the control holds | say so in the report; a clean result is a deliverable |
 
 If the secret is recovered, do **not** paste the forged token into the report. Describe the
@@ -578,8 +578,8 @@ The vulnerability phase runs them automatically over discovered parameters; run 
 you want control:
 
 ```bash
-redstrike probe urls.txt --probes sqli,xss,redirect
-redstrike probe urls.txt --ssrf-canary https://canary.you.example/ssrf
+hornet probe urls.txt --probes sqli,xss,redirect
+hornet probe urls.txt --ssrf-canary https://canary.you.example/ssrf
 ```
 
 Rules of engagement that keep this defensible:
@@ -597,8 +597,8 @@ Rules of engagement that keep this defensible:
 
 This is the sequence that produces the most convincing finding in a modern app:
 
-1. `redstrike token review` recovers the HMAC secret and re-signs a token with `role: admin`.
-2. `redstrike authz endpoints.txt --identity 'forged:admin:Authorization=Bearer <forged>' …`
+1. `hornet token review` recovers the HMAC secret and re-signs a token with `role: admin`.
+2. `hornet authz endpoints.txt --identity 'forged:admin:Authorization=Bearer <forged>' …`
    requests an admin endpoint with the forged token.
 3. If the endpoint returns the admin payload to a *non-admin* request, the chain is complete:
    a weak secret becomes privilege escalation, proven end to end in two commands.

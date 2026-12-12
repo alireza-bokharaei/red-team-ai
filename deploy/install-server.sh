@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# RedStrike server installer — Debian/Ubuntu (Kali included), systemd-based hosts.
+# Hornet server installer — Debian/Ubuntu (Kali included), systemd-based hosts.
 #
 #   sudo ./deploy/install-server.sh                 install for all users, service enabled
 #   sudo ./deploy/install-server.sh --no-service    install only, no systemd unit
-#   ./deploy/install-server.sh --prefix ~/redstrike per-user install, no root needed
+#   ./deploy/install-server.sh --prefix ~/hornet per-user install, no root needed
 #   sudo ./deploy/install-server.sh --with-tools    also install the optional Kali toolchain
 #
 # What it does, in order (nothing is hidden):
@@ -12,16 +12,16 @@
 #   3. copies the application to $PREFIX/app and builds an isolated virtualenv
 #   4. creates $PREFIX/etc (config) and $PREFIX/workspaces (engagement data)
 #   5. installs a systemd unit that runs the dashboard and nothing else by default
-#   6. verifies the install with `redstrike doctor`
+#   6. verifies the install with `hornet doctor`
 #
 # It never opens a firewall port, never enables Tor, and never runs an engagement.
 set -euo pipefail
 
 SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PREFIX="/opt/redstrike"
+PREFIX="/opt/hornet"
 SERVICE=1
 WITH_TOOLS=0
-USER_NAME="redstrike"
+USER_NAME="hornet"
 PY="${PYTHON:-python3}"
 
 while [ $# -gt 0 ]; do
@@ -44,7 +44,7 @@ command -v "$PY" >/dev/null 2>&1 || fail "python3 not found"
 "$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' \
   || fail "Python 3.9+ required (found $("$PY" -V 2>&1))"
 
-say "RedStrike server install → $PREFIX"
+say "Hornet server install → $PREFIX"
 
 # ---- 1. system packages ---------------------------------------------------- #
 if command -v apt-get >/dev/null 2>&1 && [ "$(id -u)" -eq 0 ]; then
@@ -86,16 +86,16 @@ say "building virtualenv (this is the slow step)"
 [ -d "$PREFIX/venv" ] || "$PY" -m venv "$PREFIX/venv"
 "$PREFIX/venv/bin/pip" install --quiet --upgrade pip wheel
 "$PREFIX/venv/bin/pip" install --quiet "$PREFIX/app"
-say "installed RedStrike $("$PREFIX/venv/bin/redstrike" version 2>/dev/null | tail -1 || echo '(version check deferred)')"
+say "installed Hornet $("$PREFIX/venv/bin/hornet" version 2>/dev/null | tail -1 || echo '(version check deferred)')"
 
 # ---- 4. configuration ------------------------------------------------------ #
-CONFIG="$PREFIX/etc/redstrike.yaml"
+CONFIG="$PREFIX/etc/hornet.yaml"
 if [ ! -f "$CONFIG" ]; then
   say "writing default configuration to $CONFIG"
   cat > "$CONFIG" <<'YAML'
-# RedStrike server configuration. Every value here is documented in the README.
+# Hornet server configuration. Every value here is documented in the README.
 runtime:
-  workspace: /opt/redstrike/workspaces
+  workspace: /opt/hornet/workspaces
   dry_run: false
   # Server default: no Tor. Enable per-engagement if your rules of engagement require it.
 tor:
@@ -103,7 +103,7 @@ tor:
   require_tor: false
 report:
   formats: [html, json, md]
-  company: "RedStrike Security"
+  company: "Hornet Security"
   classification: CONFIDENTIAL
 dashboard:
   host: 127.0.0.1      # put a reverse proxy in front; never expose this directly
@@ -127,15 +127,15 @@ else
   say "keeping existing configuration at $CONFIG"
 fi
 
-mkdir -p "$PREFIX"/etc/redstrike.yaml.d
+mkdir -p "$PREFIX"/etc/hornet.yaml.d
 chmod 750 "$PREFIX/workspaces" "$PREFIX/backups" "$PREFIX/logs"
 
 # ---- 5. systemd unit ------------------------------------------------------- #
 if [ "$SERVICE" -eq 1 ] && command -v systemctl >/dev/null 2>&1 && [ "$(id -u)" -eq 0 ]; then
-  say "installing systemd unit redstrike-dashboard.service"
-  cat > /etc/systemd/system/redstrike-dashboard.service <<UNIT
+  say "installing systemd unit hornet-dashboard.service"
+  cat > /etc/systemd/system/hornet-dashboard.service <<UNIT
 [Unit]
-Description=RedStrike engagement dashboard
+Description=Hornet engagement dashboard
 Documentation=file://$PREFIX/app/README.md
 After=network-online.target
 Wants=network-online.target
@@ -145,9 +145,9 @@ Type=simple
 User=$USER_NAME
 Group=$USER_NAME
 WorkingDirectory=$PREFIX
-Environment=REDSTRIKE_CONFIG=$CONFIG
+Environment=HORNET_CONFIG=$CONFIG
 Environment=PYTHONUNBUFFERED=1
-ExecStart=$PREFIX/venv/bin/redstrike dashboard --workspace $PREFIX/workspaces --config $CONFIG
+ExecStart=$PREFIX/venv/bin/hornet dashboard --workspace $PREFIX/workspaces --config $CONFIG
 Restart=on-failure
 RestartSec=5
 # Hardening: the dashboard only reads engagement files and serves HTTP.
@@ -168,32 +168,32 @@ WantedBy=multi-user.target
 UNIT
   chown -R "$USER_NAME:$USER_NAME" "$PREFIX"/{app,etc,workspaces,logs,backups,venv}
   systemctl daemon-reload
-  systemctl enable redstrike-dashboard.service >/dev/null
-  say "service enabled (not started — run: systemctl start redstrike-dashboard)"
+  systemctl enable hornet-dashboard.service >/dev/null
+  say "service enabled (not started — run: systemctl start hornet-dashboard)"
 elif [ "$(id -u)" -eq 0 ]; then
   chown -R "$USER_NAME:$USER_NAME" "$PREFIX"/{app,etc,workspaces,logs,backups,venv} 2>/dev/null || true
 fi
 
 # ---- 6. verify ------------------------------------------------------------- #
 say "verifying the installation"
-"$PREFIX/venv/bin/redstrike" doctor >/dev/null 2>&1 \
-  && say "doctor: ok" || warn "doctor reported issues — run '$PREFIX/venv/bin/redstrike doctor'"
+"$PREFIX/venv/bin/hornet" doctor >/dev/null 2>&1 \
+  && say "doctor: ok" || warn "doctor reported issues — run '$PREFIX/venv/bin/hornet doctor'"
 
 cat <<DONE
 
-RedStrike is installed at $PREFIX
+Hornet is installed at $PREFIX
 
   config      $CONFIG
   workspaces  $PREFIX/workspaces
-  binary      $PREFIX/venv/bin/redstrike
+  binary      $PREFIX/venv/bin/hornet
   backups     $PREFIX/backups
 
 Next steps
   1. edit $CONFIG (scope, dashboard token, Tor policy)
-  2. start the dashboard:  systemctl start redstrike-dashboard
+  2. start the dashboard:  systemctl start hornet-dashboard
   3. reach it through a proxy, never directly:
        ssh -L 8787:127.0.0.1:8787 you@server     # then open http://localhost:8787
   4. take a full backup before the first engagement:
-       redstrike backup create --full
+       hornet backup create --full
 
 DONE

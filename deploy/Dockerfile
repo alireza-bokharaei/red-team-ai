@@ -1,7 +1,7 @@
-# RedStrike server image.
+# Hornet server image.
 #
-#   docker build -f deploy/Dockerfile -t redstrike:2 .
-#   docker run --rm -p 127.0.0.1:8787:8787 -v redstrike-data:/data redstrike:2
+#   docker build -f deploy/Dockerfile -t hornet:2 .
+#   docker run --rm -p 127.0.0.1:8787:8787 -v hornet-data:/data hornet:2
 #
 # Design notes:
 #   * two stages, so the runtime image carries no build tooling or pip cache
@@ -14,7 +14,7 @@ FROM python:3.12-slim AS build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /src
 COPY pyproject.toml README.md ./
-COPY redstrike ./redstrike
+COPY hornet ./hornet
 RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install --upgrade pip \
     && /opt/venv/bin/pip install .
@@ -27,17 +27,17 @@ FROM python:3.12-slim AS runtime
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl tini \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --uid 10001 --create-home --shell /usr/sbin/nologin redstrike
+    && useradd --uid 10001 --create-home --shell /usr/sbin/nologin hornet
 
 COPY --from=build /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
-    REDSTRIKE_CONFIG=/data/etc/redstrike.yaml
+    HORNET_CONFIG=/data/etc/hornet.yaml
 
 RUN mkdir -p /data/etc /data/workspaces /data/backups /data/logs \
-    && chown -R redstrike:redstrike /data
+    && chown -R hornet:hornet /data
 VOLUME ["/data"]
-USER redstrike
+USER hornet
 WORKDIR /data
 
 EXPOSE 8787
@@ -46,4 +46,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD curl -fsS http://127.0.0.1:8787/api/health || exit 1
 
 ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["redstrike", "dashboard", "--workspace", "/data/workspaces", "--host", "0.0.0.0", "--port", "8787"]
+CMD ["hornet", "dashboard", "--workspace", "/data/workspaces", "--host", "0.0.0.0", "--port", "8787"]

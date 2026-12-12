@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from redstrike.intel import tokens, webprobe
+from hornet.intel import tokens, webprobe
 
 
 # --------------------------------------------------------------------------- #
@@ -431,7 +431,7 @@ def test_ssrf_without_a_canary_is_skipped_not_guessed(live_server):
 
 def test_ssrf_is_confirmed_when_the_canary_is_echoed(live_server):
     app, base = live_server
-    canary = "https://redstrike-canary.invalid/probe"
+    canary = "https://hornet-canary.invalid/probe"
     results = webprobe.probe_ssrf(FakeHTTP(app), f"{base}/fetch?url=x", canary=canary)
     assert results[0].status == "confirmed"
 
@@ -491,7 +491,7 @@ def test_empty_run_summary_is_honest():
 
 
 def test_merge_into_campaign_records_coverage():
-    from redstrike.models import Campaign, Target
+    from hornet.models import Campaign, Target
 
     campaign = Campaign(name="t", target=Target(value="example.test"))
     report = webprobe.ProbeReport()
@@ -502,7 +502,7 @@ def test_merge_into_campaign_records_coverage():
 
 
 def test_token_merge_into_campaign():
-    from redstrike.models import Campaign, Target
+    from hornet.models import Campaign, Target
 
     campaign = Campaign(name="t", target=Target(value="example.test"))
     added = tokens.merge_into(campaign, tokens.review(make_token("secret")))
@@ -534,7 +534,7 @@ def test_cli_token_command_prints_no_raw_secret_signature():
     """The evidence must never include the token's signature in full."""
     from typer.testing import CliRunner
 
-    from redstrike.cli import app
+    from hornet.cli import app
 
     raw = make_token("secret")
     result = CliRunner().invoke(app, ["token", "review", "--token", raw, "--json"])
@@ -548,7 +548,7 @@ def test_cli_token_command_prints_no_raw_secret_signature():
 def test_cli_probe_command_accepts_a_file(tmp_path: Path, live_server):
     from typer.testing import CliRunner
 
-    from redstrike.cli import app
+    from hornet.cli import app
 
     app_fixture, base = live_server
     listing = tmp_path / "urls.txt"

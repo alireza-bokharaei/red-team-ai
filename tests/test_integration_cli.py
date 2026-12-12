@@ -6,9 +6,9 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from redstrike.cli import app
-from redstrike.models import Campaign, Phase, Target
-from redstrike.workspace import Workspace
+from hornet.cli import app
+from hornet.models import Campaign, Phase, Target
+from hornet.workspace import Workspace
 
 runner = CliRunner()
 
@@ -67,7 +67,7 @@ def test_playbook_detail_output():
 def test_list_and_show_saved_engagement(tmp_path: Path):
     workspace = Workspace(tmp_path / "eng", "demo.test")
     campaign = Campaign(name="demo.test", target=Target(value="demo.test"))
-    from redstrike.models import Finding
+    from hornet.models import Finding
     campaign.add_finding(Finding(title="Exposed Redis", severity="critical",
                                  phase=Phase.SCANNING))
     workspace.save_campaign(campaign)
@@ -84,7 +84,7 @@ def test_list_and_show_saved_engagement(tmp_path: Path):
 def test_report_build_from_workspace(tmp_path: Path):
     workspace = Workspace(tmp_path / "eng", "demo.test")
     campaign = Campaign(name="demo.test", target=Target(value="demo.test"))
-    from redstrike.models import Finding
+    from hornet.models import Finding
     campaign.add_finding(Finding(title="Missing headers", severity="low", phase=Phase.RECON))
     workspace.save_campaign(campaign)
 

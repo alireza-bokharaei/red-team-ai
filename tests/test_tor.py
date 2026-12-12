@@ -6,11 +6,11 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from redstrike.config import TorConfig
-from redstrike.errors import TorError
-from redstrike.tor.controller import Circuit, TorController
-from redstrike.tor.manager import TorManager, TorStatus
-from redstrike.tor.rotator import IPRecord, IPRotator
+from hornet.config import TorConfig
+from hornet.errors import TorError
+from hornet.tor.controller import Circuit, TorController
+from hornet.tor.manager import TorManager, TorStatus
+from hornet.tor.rotator import IPRecord, IPRotator
 
 
 # --------------------------------------------------------------------------- #
@@ -109,7 +109,7 @@ def test_current_ip_parses_tor_api(monkeypatch):
     response.json.return_value = {"IP": "185.220.101.4", "IsTor": True}
     response.headers = {"Content-Type": "application/json"}
     response.raise_for_status.return_value = None
-    monkeypatch.setattr("redstrike.tor.rotator.requests.get", lambda *a, **k: response)
+    monkeypatch.setattr("hornet.tor.rotator.requests.get", lambda *a, **k: response)
     record = rotator.current_ip()
     assert record.ip == "185.220.101.4"
     assert record.is_tor

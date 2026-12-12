@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 RedStrike contributors
+Copyright (c) 2026 Hornet contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -22,7 +22,7 @@ SOFTWARE.
 
 --- NOTICE ---
 
-RedStrike is a security testing framework intended solely for authorised
+Hornet is a security testing framework intended solely for authorised
 assessments. Using it against systems without prior written permission is
 illegal. The authors accept no liability for misuse or damage caused by this
 software. See SECURITY.md.

@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from redstrike.config import Config
-from redstrike.models import Campaign, Finding, Phase, Target
-from redstrike.report import bugbounty, voice
-from redstrike.report.generator import ReportGenerator
+from hornet.config import Config
+from hornet.models import Campaign, Finding, Phase, Target
+from hornet.report import bugbounty, voice
+from hornet.report.generator import ReportGenerator
 
 
 def _campaign() -> Campaign:

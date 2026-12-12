@@ -237,7 +237,7 @@ so the report can show the consequence instead of asserting it.
 **Add a phase**
 
 ```python
-# redstrike/phases/my_phase.py
+# hornet/phases/my_phase.py
 from ..core import PhaseAgent
 from ..models import Phase
 
@@ -263,7 +263,7 @@ Register it in `orchestrator.AGENT_REGISTRY`.
 call `self.run_tool([...], purpose=...)` from any phase. It inherits Tor, logging and dry-run
 automatically.
 
-**Add a playbook** — drop a YAML file in `redstrike/playbooks/`; it is discovered at runtime.
+**Add a playbook** — drop a YAML file in `hornet/playbooks/`; it is discovered at runtime.
 
 **Swap the analyst** — anything exposing `analyse(campaign) -> AnalystResult` works; the CLI and
 report generator only depend on that interface.

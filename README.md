@@ -1,20 +1,22 @@
 <div align="center">
 
-# RedStrike
+# Hornet
 
 **Multi-agent red team operations framework — recon to report in one pipeline.**
 
-Anonymised by Tor · Ten-phase lifecycle · Premium client deliverables · Zero-dependency core
+**زنبور سرخ — the Red Hornet.** Anonymised by Tor · Ten-phase lifecycle · Premium client
+deliverables · Proof over guesswork
 
 `Python 3.9+` · `Kali / Debian / Ubuntu` · `MIT licensed`
 `parallel swarm` · `browser dashboard` · `offline local model` · `commercial scanner import`
+`authorisation matrix` · `business-logic playbooks` · `SSO/token review` · `built-in web probes`
 
 </div>
 
 ---
 
 > **Think like a hacker, protect like a pro.**
-> RedStrike is built for **authorised** security testing. Every active action is gated behind
+> Hornet is built for **authorised** security testing. Every active action is gated behind
 > an explicit authorisation flag *and* a scope check. Read [SECURITY.md](SECURITY.md) before
 > your first run — testing systems you do not own is a criminal offence in most jurisdictions.
 
@@ -22,7 +24,7 @@ Anonymised by Tor · Ten-phase lifecycle · Premium client deliverables · Zero-
 
 ## What it is
 
-RedStrike is a red-team framework that turns the ten-phase kill chain into one orchestrated
+Hornet is a red-team framework that turns the ten-phase kill chain into one orchestrated
 pipeline with a shared evidence store. Each phase is an isolated *agent*: it can fail without
 killing the engagement, it writes findings with real CVSS vectors, and it feeds the next phase
 through a structured campaign object.
@@ -67,10 +69,10 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
 pip install -e .            # core: requests, PySocks, rich, jinja2, PyYAML, typer
-redstrike doctor            # verify the environment
+hornet doctor            # verify the environment
 ```
 
-That is the whole install. **Every external security tool is optional** — RedStrike degrades
+That is the whole install. **Every external security tool is optional** — Hornet degrades
 gracefully to its built-in Python implementations and tells you exactly what is missing.
 
 ### Optional extras
@@ -95,20 +97,20 @@ cleanly from a browser (`Ctrl-P` → *Save as PDF*).
 
 ```bash
 sudo apt install -y tor torsocks proxychains4
-redstrike tor start          # isolated instance with its own DataDirectory + ControlPort
-redstrike tor check          # verifies IsTor=true and that the exit IP ≠ your clearnet IP
+hornet tor start          # isolated instance with its own DataDirectory + ControlPort
+hornet tor check          # verifies IsTor=true and that the exit IP ≠ your clearnet IP
 ```
 
-RedStrike does **not** rely on `service tor start` or root-owned state: it writes its own
+Hornet does **not** rely on `service tor start` or root-owned state: it writes its own
 `torrc`, runs Tor as your user, and talks to the control port with a built-in protocol client
 (no `stem` dependency).
 
 ### Full tool arsenal (optional)
 
 ```bash
-redstrike tools install-plan            # grouped by package, ready to copy/paste
-redstrike tools install-plan --shell > install.sh   # review, then run
-redstrike tools list --missing          # what is absent right now
+hornet tools install-plan            # grouped by package, ready to copy/paste
+hornet tools install-plan --shell > install.sh   # review, then run
+hornet tools list --missing          # what is absent right now
 ```
 
 ### See it before you run it
@@ -131,12 +133,12 @@ and neither requires Kali.
 **systemd install (Debian/Ubuntu, root):**
 
 ```bash
-sudo ./deploy/install-server.sh                # /opt/redstrike + service, not started
+sudo ./deploy/install-server.sh                # /opt/hornet + service, not started
 sudo ./deploy/install-server.sh --prefix ~/rs  # per-user, no root, no service
 ```
 
-It creates a dedicated `redstrike` account, an isolated virtualenv, `/opt/redstrike/etc`
-(config, mode 640) and `/opt/redstrike/workspaces` (evidence). The systemd unit runs with
+It creates a dedicated `hornet` account, an isolated virtualenv, `/opt/hornet/etc`
+(config, mode 640) and `/opt/hornet/workspaces` (evidence). The systemd unit runs with
 `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome` and a 1 GB memory cap, and it serves
 the dashboard and nothing else. It never opens a port, never enables Tor, and never starts an
 engagement.
@@ -144,7 +146,7 @@ engagement.
 **Docker:**
 
 ```bash
-docker build -f deploy/Dockerfile -t redstrike:2 .
+docker build -f deploy/Dockerfile -t hornet:2 .
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
@@ -169,11 +171,11 @@ An engagement host is code + environment + config + toolchain + workspaces. Losi
 losing the engagement, so one command captures all of it:
 
 ```bash
-redstrike backup create --full                    # everything, credentials redacted
-redstrike backup create -o /backups --no-workspaces   # config + toolchain only
-redstrike backup list  /backups/redstrike-backup-*.tar.gz
-redstrike backup verify /backups/redstrike-backup-*.tar.gz
-redstrike backup restore /backups/redstrike-backup-*.tar.gz --to /opt/redstrike
+hornet backup create --full                    # everything, credentials redacted
+hornet backup create -o /backups --no-workspaces   # config + toolchain only
+hornet backup list  /backups/hornet-backup-*.tar.gz
+hornet backup verify /backups/hornet-backup-*.tar.gz
+hornet backup restore /backups/hornet-backup-*.tar.gz --to /opt/hornet
 ```
 
 The archive contains:
@@ -204,8 +206,8 @@ Three additions that turn a findings list into a programme.
 ### Static review of the client's code
 
 ```bash
-redstrike code ./client-repo                  # → file:line, why, and the fix
-redstrike run acme.com --code ./client-repo --i-have-authorization \
+hornet code ./client-repo                  # → file:line, why, and the fix
+hornet run acme.com --code ./client-repo --i-have-authorization \
     --authorization-ref PO-1                  # findings join the same report
 ```
 
@@ -216,17 +218,17 @@ pods, `:latest` tags), plus end-of-life dependency detection in requirements/npm
 
 Every hit names `file:line` and, where it is mechanical, the replacement line. Secrets are
 **redacted in the output** — enough to find them, not enough to use them. False positives are
-suppressed the way developers expect: `# nosec`, or a `.redstrike-ignore` entry
+suppressed the way developers expect: `# nosec`, or a `.hornet-ignore` entry
 (`rule path[:line]`, with a reason).
 
 ### Attack chains — the argument that gets budget
 
-A findings table is a database; a chain is a story. `redstrike/intel/chains.py` joins
+A findings table is a database; a chain is a story. `hornet/intel/chains.py` joins
 capabilities (`injection` + `datastore_access`, `browser_trust` + `session`, `exposure` +
 `credential`) into concrete paths:
 
 ```bash
-redstrike chains engagements/acme-20260112-101500
+hornet chains engagements/acme-20260112-101500
 ```
 
 Each chain names the finding behind **every step**, states its **assumptions** separately from
@@ -238,9 +240,9 @@ path.
 ### Retest — prove the fix, then hand over the proof
 
 ```bash
-redstrike retest engagements/acme-20260112-101500 --baseline   # record the current state
+hornet retest engagements/acme-20260112-101500 --baseline   # record the current state
 # … client fixes things …
-redstrike retest engagements/acme-20260112-101500              # diff, and write the report
+hornet retest engagements/acme-20260112-101500              # diff, and write the report
 ```
 
 Each finding gets a **read-only check** (header, CORS, port, TLS version, banner) that can be
@@ -259,7 +261,7 @@ the before/after evidence.
 ## Authorisation testing — the bug scanners miss
 
 Broken access control is the #1 entry in the OWASP Top 10 and the class most often *missed*,
-because it looks like normal traffic. `redstrike authz` requests the same object as every
+because it looks like normal traffic. `hornet authz` requests the same object as every
 identity in scope and raises a finding only when it can prove one account received another's
 data.
 
@@ -279,7 +281,7 @@ https://portal.example/api/invoices/4408
 https://portal.example/admin/users            min_role=admin
 EOF
 
-redstrike authz endpoints.txt \
+hornet authz endpoints.txt \
   --identity 'alice:user:Authorization=Bearer …' \
   --identity 'bob:user:Authorization=Bearer …' \
   --object alice=4112 --object bob=4408 \
@@ -306,9 +308,9 @@ business intended. Four playbooks ship with the tool, each a terminal checklist 
 steps become report findings with severity, impact and remediation already written.
 
 ```bash
-redstrike logic list                      # 4 playbooks, 24 checks
-redstrike logic run ecommerce-pricing     # interactive: verdict per step
-redstrike logic run all --answers "negative-quantity=fails:total reversed,coupon-reuse=pass,…" \
+hornet logic list                      # 4 playbooks, 24 checks
+hornet logic run ecommerce-pricing     # interactive: verdict per step
+hornet logic run all --answers "negative-quantity=fails:total reversed,coupon-reuse=pass,…" \
   --workspace engagements/acme-20260112-101500
 ```
 
@@ -322,16 +324,16 @@ redstrike logic run all --answers "negative-quantity=fails:total reversed,coupon
 Every step is recorded as *pass*, *fails*, *n/a* or *blocked*. Blocked is a first-class outcome:
 the report lists exactly what could not be exercised and why, because a report that silently omits
 untested checks overstates the engagement. Add your own playbook by dropping a YAML file in
-`redstrike/logic/playbooks/` — the schema is validated on load.
+`hornet/logic/playbooks/` — the schema is validated on load.
 
 ## SSO review — SAML, OAuth 2.0, OIDC
 
 Federation is the highest-leverage target in a modern estate: break it once and you inherit every
-application that trusts the IdP. `redstrike sso review` reads what the operator can legitimately
+application that trusts the IdP. `hornet sso review` reads what the operator can legitimately
 capture and reports each defect against the norm it violates.
 
 ```bash
-redstrike sso review \
+hornet sso review \
   --saml-response trace/saml-post.txt \
   --saml-metadata idp-metadata.xml \
   --authorize-url "$(grep -m1 Location trace/302.txt | cut -d' ' -f2)" \
@@ -355,8 +357,8 @@ base64+raw-deflate (redirect binding). A control the artefacts cannot settle is 
 ## Token review — what a token proves, and what it allows
 
 ```bash
-redstrike token review --token eyJhbGciOi... --workspace engagements/acme-20260112-101500
-redstrike token review --header "$(grep -i authorization trace/request.txt)" \
+hornet token review --token eyJhbGciOi... --workspace engagements/acme-20260112-101500
+hornet token review --header "$(grep -i authorization trace/request.txt)" \
   --cookie "$(grep -i set-cookie trace/response.txt)" --wordlist project-secrets.txt
 ```
 
@@ -380,14 +382,14 @@ not an opinion. A negative result is reported as *not recovered from this dictio
 
 ## Active web probes — proof, not signature matching
 
-A bare RedStrike install has no Nuclei or Nikto, and it should still find the common web classes.
-`redstrike vuln_analysis` runs this suite automatically over every parameterised URL recon found,
-and `redstrike probe` runs it on demand:
+A bare Hornet install has no Nuclei or Nikto, and it should still find the common web classes.
+`hornet vuln_analysis` runs this suite automatically over every parameterised URL recon found,
+and `hornet probe` runs it on demand:
 
 ```bash
-redstrike probe urls.txt                    # sqli,xss,traversal,redirect,ssrf
-redstrike probe 'https://shop.example/p?cat=books' --probes sqli,xss
-redstrike probe urls.txt --ssrf-canary https://your-canary.example/ssrf
+hornet probe urls.txt                    # sqli,xss,traversal,redirect,ssrf
+hornet probe 'https://shop.example/p?cat=books' --probes sqli,xss
+hornet probe urls.txt --ssrf-canary https://your-canary.example/ssrf
 ```
 
 | Probe | What counts as proof |
@@ -404,7 +406,7 @@ and refuses to compare against a page whose baseline is not stable (dynamic coun
 ## ATT&CK coverage — measured, not claimed
 
 ```bash
-redstrike attack engagements/acme-20260112-101500
+hornet attack engagements/acme-20260112-101500
 ```
 
 Fourteen tactics, scored on what this engagement actually exercised against this target:
@@ -426,15 +428,15 @@ each mapped to detection and control, rather than a claim of full coverage over 
 
 ## Unattended runs: durable queue with per-host pacing
 
-The swarm is in-memory. `redstrike queue` is the durable version — the plan lives on disk, so
+The swarm is in-memory. `hornet queue` is the durable version — the plan lives on disk, so
 a Ctrl-C, a dropped SSH session or an OOM kill costs you one phase, not the campaign.
 
 ```bash
-redstrike queue add acme.com beta.com --profile standard --priority 10
-redstrike queue add --file targets.txt -p quick
-redstrike queue run --i-have-authorization --limit 20
-redstrike queue list
-redstrike queue retry <job-id> | cancel <job-id> | prune --keep 100
+hornet queue add acme.com beta.com --profile standard --priority 10
+hornet queue add --file targets.txt -p quick
+hornet queue run --i-have-authorization --limit 20
+hornet queue list
+hornet queue retry <job-id> | cancel <job-id> | prune --keep 100
 ```
 
 | Guarantee | How |
@@ -458,7 +460,7 @@ runtime:
 ## Reports people actually read
 
 The output is written, not dumped. Every finding is rendered through a humanising layer
-(`redstrike/report/voice.py`) that answers the same five questions in the same order, so a
+(`hornet/report/voice.py`) that answers the same five questions in the same order, so a
 fifty-finding report reads like one document:
 
 | Section | What the client gets |
@@ -490,12 +492,12 @@ Example, from a real finding:
 ## Bug-bounty submissions
 
 Bounty work is a different document, so it gets its own generator
-(`redstrike/report/bugbounty.py`). It optimises for a triager who has ten minutes and two hundred
+(`hornet/report/bugbounty.py`). It optimises for a triager who has ten minutes and two hundred
 reports in the queue:
 
 ```bash
-redstrike report bounty engagements/acme-20260112-101500 --profile hackerone
-redstrike run acme.com --bounty auto ...        # written during the run
+hornet report bounty engagements/acme-20260112-101500 --profile hackerone
+hornet run acme.com --bounty auto ...        # written during the run
 ```
 
 | Profile | Extras it adds |
@@ -523,9 +525,9 @@ Details that triagers care about, handled automatically:
 ## Mission control (browser)
 
 ```bash
-redstrike dashboard --workspace engagements --host 127.0.0.1 --port 8787
+hornet dashboard --workspace engagements --host 127.0.0.1 --port 8787
 # expose on the LAN deliberately (optional shared secret):
-redstrike dashboard --host 0.0.0.0 --token "$(openssl rand -hex 16)"
+hornet dashboard --host 0.0.0.0 --token "$(openssl rand -hex 16)"
 ```
 
 A single-page dashboard streams live engagement state (poll every 3 s):
@@ -554,18 +556,18 @@ discovery  recon + scan  →  analysis  enum + vuln  →  access  exploit
 
 ```bash
 # threads with per-phase logs (default)
-redstrike swarm acme.com --i-have-authorization --authorization-ref PO-1 -w 4
+hornet swarm acme.com --i-have-authorization --authorization-ref PO-1 -w 4
 
 # one real terminal window per phase (tmux), watch them all live
-redstrike swarm acme.com --backend tmux --i-have-authorization --authorization-ref PO-1
-tmux attach -t redstrike-acme.com
+hornet swarm acme.com --backend tmux --i-have-authorization --authorization-ref PO-1
+tmux attach -t hornet-acme.com
 
 # screen instead of tmux
-redstrike swarm acme.com --backend screen -w 4 --i-have-authorization --authorization-ref PO-1
+hornet swarm acme.com --backend screen -w 4 --i-have-authorization --authorization-ref PO-1
 
 # run a single phase later in its own terminal
-redstrike phase vulnerability_analysis --workspace engagements/acme.com-20260112-101500
-redstrike swarm-status --workspace engagements
+hornet phase vulnerability_analysis --workspace engagements/acme.com-20260112-101500
+hornet swarm-status --workspace engagements
 ```
 
 Per-phase logs land in `<workspace>/logs/<phase>.log`; the merged result and timings in
@@ -578,7 +580,7 @@ Two integration styles, both work with no licence at runtime:
 **Ingestion** — parse the client's export and fold it into the report:
 
 ```bash
-redstrike run acme.com --scanner-import client-nessus.nessus \
+hornet run acme.com --scanner-import client-nessus.nessus \
                        --scanner-import qualys-vm.xml \
                        --scanner-import burp.xml \
                        --i-have-authorization --authorization-ref PO-1
@@ -604,11 +606,11 @@ scanner missed, which is usually the strongest argument for manual testing.
 **Live API** (optional, credentials from the environment only, never from config):
 
 ```bash
-export REDSTRIKE_NESSUS_URL=https://tenable.corp:8834
-export REDSTRIKE_NESSUS_ACCESS_KEY=... REDSTRIKE_NESSUS_SECRET_KEY=...
-export REDSTRIKE_QUALYS_URL=... REDSTRIKE_QUALYS_USERNAME=... REDSTRIKE_QUALYS_PASSWORD=...
-export REDSTRIKE_GVM_HOST=... REDSTRIKE_GVM_USERNAME=... REDSTRIKE_GVM_PASSWORD=...
-export REDSTRIKE_DEFECTDOJO_URL=... REDSTRIKE_DEFECTDOJO_API_KEY=...
+export HORNET_NESSUS_URL=https://tenable.corp:8834
+export HORNET_NESSUS_ACCESS_KEY=... HORNET_NESSUS_SECRET_KEY=...
+export HORNET_QUALYS_URL=... HORNET_QUALYS_USERNAME=... HORNET_QUALYS_PASSWORD=...
+export HORNET_GVM_HOST=... HORNET_GVM_USERNAME=... HORNET_GVM_PASSWORD=...
+export HORNET_DEFECTDOJO_URL=... HORNET_DEFECTDOJO_API_KEY=...
 ```
 
 ## Offline / local model ("Claude offline")
@@ -617,10 +619,10 @@ Analysis runs against a model **on your machine** — no cloud, nothing leaves t
 
 ```bash
 ollama serve && ollama pull qwen2.5:14b        # or llama3.1, mistral, deepseek-coder
-redstrike ai status                            # auto-discovers running servers
-redstrike ai enable                            # persist endpoint + model
-redstrike ai test                              # one round-trip
-redstrike run acme.com --ai ...                # narrative sections from the local model
+hornet ai status                            # auto-discovers running servers
+hornet ai enable                            # persist endpoint + model
+hornet ai test                              # one round-trip
+hornet run acme.com --ai ...                # narrative sections from the local model
 ```
 
 Supported endpoints (any OpenAI-compatible `/v1/chat/completions`): Ollama, llama.cpp server,
@@ -637,11 +639,11 @@ This is a **labelled, time-boxed, self-removing** channel — not a stealth impl
 
 ```bash
 # 1. operator listener (must be reachable from the target)
-redstrike validation serve --workspace engagements --port 8443 --minutes 30
+hornet validation serve --workspace engagements --port 8443 --minutes 30
 #    add --allow-shell to permit interactive commands (opt-in, per run)
 
 # 2. generate the artefact set for the in-scope target
-redstrike validation build engagements/acme.com-20260112-101500 \
+hornet validation build engagements/acme.com-20260112-101500 \
     --operator-host 203.0.113.50 --operator-port 8443 --minutes 30 --shell
 
 # 3. after the exercise
@@ -664,7 +666,7 @@ telemetry. The deliverable is the *detection latency* — time from first beacon
 Every engagement needs **written authorisation** recorded in the report:
 
 ```bash
-redstrike run target.example.com \
+hornet run target.example.com \
   --i-have-authorization \
   --authorization-ref "PO-2026-0142 / Acme Corp, signed 2026-01-08"
 ```
@@ -673,31 +675,31 @@ redstrike run target.example.com \
 
 ```bash
 # Passive OSINT only — no packets beyond public data sources
-redstrike run acme.com --playbook osint-only --i-have-authorization --authorization-ref PO-1
+hornet run acme.com --playbook osint-only --i-have-authorization --authorization-ref PO-1
 
 # Web application deep dive, Tor on, active validation
-redstrike run https://app.acme.com --playbook web-application \
+hornet run https://app.acme.com --playbook web-application \
   --i-have-authorization --authorization-ref PO-2 --active
 
 # External perimeter, explicit scope file
-redstrike run acme.com --scope-file scope.txt --profile standard \
+hornet run acme.com --scope-file scope.txt --profile standard \
   --i-have-authorization --authorization-ref PO-3
 
 # Internal AD assessment (Tor off — needs your real source IP)
-redstrike run 10.10.0.0/24 --playbook internal-active-directory --no-tor \
+hornet run 10.10.0.0/24 --playbook internal-active-directory --no-tor \
   --i-have-authorization --authorization-ref PO-4
 
 # Audit the machine you are sitting on
-redstrike run localhost --playbook local-hardening-audit --no-tor
+hornet run localhost --playbook local-hardening-audit --no-tor
 
 # Rehearse first: plan everything, execute nothing
-redstrike run acme.com --dry-run --profile full
+hornet run acme.com --dry-run --profile full
 
 # Resume / review / rebuild
-redstrike list
-redstrike resume engagements/acme.com-20260112-101500 --phase report
-redstrike show engagements/acme.com-20260112-101500 --severity critical
-redstrike report build engagements/acme.com-20260112-101500 --formats html,pdf
+hornet list
+hornet resume engagements/acme.com-20260112-101500 --phase report
+hornet show engagements/acme.com-20260112-101500 --severity critical
+hornet report build engagements/acme.com-20260112-101500 --formats html,pdf
 ```
 
 ### Scope file
@@ -715,11 +717,11 @@ A target outside this file is refused *before* any packet is sent.
 ### Tor control
 
 ```bash
-redstrike tor status                  # daemon, bootstrap, circuits, exit nodes, current IP
-redstrike tor rotate --times 5        # NEWNYM + verified IP change
-redstrike tor monitor --interval 45   # continuous rotation with live history
-redstrike tor check                   # IsTor verification + clearnet comparison
-redstrike tor clean                   # stop the managed instance
+hornet tor status                  # daemon, bootstrap, circuits, exit nodes, current IP
+hornet tor rotate --times 5        # NEWNYM + verified IP change
+hornet tor monitor --interval 45   # continuous rotation with live history
+hornet tor check                   # IsTor verification + clearnet comparison
+hornet tor clean                   # stop the managed instance
 ```
 
 Mid-engagement behaviour:
@@ -737,22 +739,22 @@ Mid-engagement behaviour:
 ## Configuration
 
 ```bash
-redstrike config init          # ~/.redstrike/config.yaml (mode 0600)
-redstrike config show          # effective values
-redstrike config torrc         # torrc that a managed instance would use
+hornet config init          # ~/.hornet/config.yaml (mode 0600)
+hornet config show          # effective values
+hornet config torrc         # torrc that a managed instance would use
 ```
 
 Environment variables override the file:
 
 | Variable | Effect |
 |---|---|
-| `REDSTRIKE_TOR=1` | force Tor on |
-| `REDSTRIKE_DRY_RUN=1` | plan only |
-| `REDSTRIKE_AI_KEY` | LLM provider key |
-| `REDSTRIKE_AI_MODEL` | model name |
-| `REDSTRIKE_AI_BASE_URL` | custom OpenAI-compatible endpoint (Ollama, vLLM, gateway) |
-| `REDSTRIKE_WORKSPACE` | output root |
-| `REDSTRIKE_TOR_PASSWORD` | control-port password |
+| `HORNET_TOR=1` | force Tor on |
+| `HORNET_DRY_RUN=1` | plan only |
+| `HORNET_AI_KEY` | LLM provider key |
+| `HORNET_AI_MODEL` | model name |
+| `HORNET_AI_BASE_URL` | custom OpenAI-compatible endpoint (Ollama, vLLM, gateway) |
+| `HORNET_WORKSPACE` | output root |
+| `HORNET_TOR_PASSWORD` | control-port password |
 
 ### AI analysis (optional)
 
@@ -761,7 +763,7 @@ ai:
   enabled: true
   provider: openai
   model: gpt-4o-mini
-  api_key: ""                 # or REDSTRIKE_AI_KEY
+  api_key: ""                 # or HORNET_AI_KEY
   base_url: ""                # e.g. http://localhost:11434/v1 for Ollama
   offline_fallback: true
 ```
@@ -774,7 +776,7 @@ and only findings + asset metadata are ever sent (never credentials or loot).
 
 ## Playbooks
 
-Scenario recipes ship as YAML (`redstrike/playbooks/`):
+Scenario recipes ship as YAML (`hornet/playbooks/`):
 
 | Playbook | Tor | Active | Phases |
 |---|---|---|---|
@@ -787,8 +789,8 @@ Scenario recipes ship as YAML (`redstrike/playbooks/`):
 | `local-hardening-audit` | ✘ | ✘ | privesc → persistence → cleanup → report → remedy |
 
 ```bash
-redstrike playbooks                    # list
-redstrike playbooks --show osint-only  # full details + operator notes
+hornet playbooks                    # list
+hornet playbooks --show osint-only  # full details + operator notes
 ```
 
 Write your own: copy a YAML file, change the phases, keep it in version control.
@@ -797,7 +799,7 @@ Write your own: copy a YAML file, change the phases, keep it in version control.
 
 ## The report
 
-`report/redstrike-<target>.html` is a **single self-contained file** — no CDN, no fonts to
+`report/hornet-<target>.html` is a **single self-contained file** — no CDN, no fonts to
 fetch, safe to email and printable. Sections:
 
 1. **Cover** — classification, target, risk gauge, authorization reference, report ID
@@ -819,7 +821,7 @@ format), **CSV** (for issue tracker import) and **PDF** when a renderer is prese
 ## Architecture
 
 ```
-redstrike/
+hornet/
 ├── cli.py              typer CLI (run, resume, list, show, tor, tools, config, report, doctor)
 ├── orchestrator.py     campaign lifecycle, phase registry, profiles
 ├── core.py             Context (shared state) + PhaseAgent base class
@@ -851,11 +853,11 @@ Design rules that keep it maintainable:
   exactly where you stopped.
 * **Proxied by default.** `HTTPClient` is the only web entry point, so no code path can
   accidentally bypass Tor.
-* **Offline-first.** CVE lookups cache to `~/.redstrike/cache`, the KB ships in-tree.
+* **Offline-first.** CVE lookups cache to `~/.hornet/cache`, the KB ships in-tree.
 
 ---
 
-## What RedStrike deliberately does not do
+## What Hornet deliberately does not do
 
 These are design decisions, not missing features:
 
@@ -863,7 +865,7 @@ These are design decisions, not missing features:
 |---|---|---|
 | Weaponised exploit payloads | A framework that ships 0-days is unusable in a professional engagement and illegal in most contexts | Non-destructive validation that *proves* exploitability, plus a reviewed Metasploit `check` plan |
 | Log wiping / timestomping / anti-forensics | Hides attacker activity from the people you are paid to help; corrupts the evidence chain | Artefact register, cleanup checklist, defender timeline |
-| Stealth implants / anti-forensic C2 | Hiding from the defenders you were hired to help defeats the purpose | A *labelled, TTL-bound, self-removing* validation channel (`redstrike validation`) that produces real detection telemetry, plus a persistence-surface audit |
+| Stealth implants / anti-forensic C2 | Hiding from the defenders you were hired to help defeats the purpose | A *labelled, TTL-bound, self-removing* validation channel (`hornet validation`) that produces real detection telemetry, plus a persistence-surface audit |
 | Brute-force floods | Locks accounts, trips SOC alerts, is not how real intrusions start | Single attempt per known-default pair, throttled, with results recorded |
 
 If an engagement genuinely needs implant-based persistence, that is a separate authorisation
@@ -876,15 +878,15 @@ with a licensed C2 platform — and it should be built for that client, not bake
 | Symptom | Fix |
 |---|---|
 | `Tor is not installed` | `sudo apt install -y tor tor-geoipdb` |
-| `Cannot reach Tor control port` | `redstrike tor start` (writes its own torrc), or check `ControlPort` in `/etc/tor/torrc` |
+| `Cannot reach Tor control port` | `hornet tor start` (writes its own torrc), or check `ControlPort` in `/etc/tor/torrc` |
 | Tor will not bootstrap (censored network) | Add `obfs4`/`snowflake` bridges to `tor.bridges` in the config |
 | `chatty output` / too verbose | `--quiet`, or `-v` for detail |
 | `nuclei` missing | `go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest && nuclei -update-templates` |
 | PDF not produced | `pip install -e ".[pdf]"` + `sudo apt install libpango-1.0-0`, or install chromium |
-| Permission errors during a scan | nmap SYN scans need root; run `sudo -E .venv/bin/redstrike ...` or use connect scans |
+| Permission errors during a scan | nmap SYN scans need root; run `sudo -E .venv/bin/hornet ...` or use connect scans |
 | Report path has `:` or spaces | Fixed — filenames are sanitised; old workspaces are still readable |
 
-`redstrike doctor --tor` checks Python deps, external tools and live Tor connectivity in one go.
+`hornet doctor --tor` checks Python deps, external tools and live Tor connectivity in one go.
 
 ---
 
@@ -914,7 +916,7 @@ like XSS, and a strongly signed short-lived token must produce zero findings.
 
 ## Legal
 
-Use RedStrike only against systems you own or have **written** permission to test. Keep the
+Use Hornet only against systems you own or have **written** permission to test. Keep the
 authorisation document, respect the agreed window and scope, and report anything unexpected
 immediately. The maintainers accept no liability for misuse. See [SECURITY.md](SECURITY.md).
 

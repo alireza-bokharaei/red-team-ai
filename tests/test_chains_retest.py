@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from redstrike.intel import chains as chain_engine
-from redstrike.models import Campaign, Finding, Phase, Target
-from redstrike import retest
+from hornet.intel import chains as chain_engine
+from hornet.models import Campaign, Finding, Phase, Target
+from hornet import retest
 
 
 def _campaign() -> Campaign:

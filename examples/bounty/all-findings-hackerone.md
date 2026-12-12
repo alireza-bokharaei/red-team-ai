@@ -267,8 +267,8 @@ The application tells browsers that other websites are allowed to read its respo
 
 ```http
 GET /v2/profile
-Origin: https://redstrike-canary.example
-Access-Control-Allow-Origin: https://redstrike-canary.example
+Origin: https://hornet-canary.example
+Access-Control-Allow-Origin: https://hornet-canary.example
 Access-Control-Allow-Credentials: true
 ```
 

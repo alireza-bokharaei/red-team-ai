@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from redstrike.intel import attack
-from redstrike.models import Campaign, Finding, Phase, Target
-from redstrike.queue import (JOB_CANCELLED, JOB_DONE, JOB_FAILED, JOB_QUEUED, JOB_RUNNING,
+from hornet.intel import attack
+from hornet.models import Campaign, Finding, Phase, Target
+from hornet.queue import (JOB_CANCELLED, JOB_DONE, JOB_FAILED, JOB_QUEUED, JOB_RUNNING,
                              Bucket, DirectoryLock, Job, JobQueue, RateLimiter)
 
 

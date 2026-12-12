@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# RedStrike installer — idempotent, no root required for the Python side.
+# Hornet installer — idempotent, no root required for the Python side.
 #
 #   ./install.sh              install into ./.venv
 #   ./install.sh --system     install into the active python environment
@@ -47,7 +47,7 @@ fi
 say "upgrading pip"
 $PIP install --quiet --upgrade pip setuptools wheel
 
-say "installing redstrike (editable) + core dependencies"
+say "installing hornet (editable) + core dependencies"
 $PIP install --quiet -e "$ROOT"
 $PIP install --quiet 'requests>=2.28' 'PySocks>=1.7.1' 'rich>=13.0' 'jinja2>=3.1' 'PyYAML>=6.0' 'typer>=0.9'
 
@@ -57,8 +57,8 @@ import importlib, sys
 missing = [m for m in ("requests", "rich", "jinja2", "yaml", "typer", "socks") if not importlib.util.find_spec(m)]
 if missing:
     print("missing modules: " + ", ".join(missing)); sys.exit(1)
-import redstrike
-print(f"redstrike {redstrike.__version__} OK")
+import hornet
+print(f"hornet {hornet.__version__} OK")
 PY
 
 # --- PDF engine (optional, best effort) --------------------------------------
@@ -93,13 +93,13 @@ fi
 
 cat <<EOF
 
-$(printf '\033[1;32m✔ RedStrike installed\033[0m')
+$(printf '\033[1;32m✔ Hornet installed\033[0m')
 
   activate : source "$ROOT/.venv/bin/activate"      # (venv mode)
-  verify   : redstrike doctor --tor
-  tools    : redstrike tools install-plan
-  playbooks: redstrike playbooks
-  run      : redstrike run <target> --i-have-authorization --authorization-ref "<ref>"
+  verify   : hornet doctor --tor
+  tools    : hornet tools install-plan
+  playbooks: hornet playbooks
+  run      : hornet run <target> --i-have-authorization --authorization-ref "<ref>"
 
   Read SECURITY.md first. Authorised testing only.
 EOF

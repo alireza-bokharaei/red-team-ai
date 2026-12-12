@@ -6,17 +6,17 @@ from pathlib import Path
 
 import pytest
 
-from redstrike.ai.analyst import AIAnalyst
-from redstrike.config import Config
-from redstrike.core import Console, Context
-from redstrike.intel.feeds import IntelStore, VulnIntel
-from redstrike.models import Campaign, Phase, Severity, Target
-from redstrike.report import ReportGenerator
-from redstrike.report.markdown import to_html
-from redstrike.scope import ScopeGuard
-from redstrike.tools.http import HTTPClient
-from redstrike.tools.runner import Runner
-from redstrike.workspace import Workspace
+from hornet.ai.analyst import AIAnalyst
+from hornet.config import Config
+from hornet.core import Console, Context
+from hornet.intel.feeds import IntelStore, VulnIntel
+from hornet.models import Campaign, Phase, Severity, Target
+from hornet.report import ReportGenerator
+from hornet.report.markdown import to_html
+from hornet.scope import ScopeGuard
+from hornet.tools.http import HTTPClient
+from hornet.tools.runner import Runner
+from hornet.workspace import Workspace
 
 
 @pytest.fixture()
@@ -71,7 +71,7 @@ def test_runner_dry_run_never_executes(ctx: Context):
 
 
 def test_runner_rejects_missing_binary(ctx: Context):
-    from redstrike.errors import ToolMissing
+    from hornet.errors import ToolMissing
 
     ctx.config.runtime.dry_run = False
     with pytest.raises(ToolMissing):

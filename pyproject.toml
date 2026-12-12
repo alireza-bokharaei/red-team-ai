@@ -3,14 +3,14 @@ requires = ["setuptools>=64", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "redstrike"
+name = "hornet-redteam"
 version = "2.7.0"
-description = "RedStrike - an advanced multi-agent red team operations framework with Tor anonymisation, automated 10-phase kill-chain orchestration and premium reporting."
+description = "Hornet — an advanced multi-agent red team operations framework with Tor anonymisation, 10-phase kill-chain orchestration and premium reporting."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
-authors = [{ name = "RedStrike Contributors" }]
-keywords = ["red-team", "pentest", "security", "tor", "osint", "recon"]
+authors = [{ name = "Hornet Contributors" }]
+keywords = ["red-team", "pentest", "security", "tor", "osint", "recon", "hornet"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Operating System :: POSIX :: Linux",
@@ -32,25 +32,25 @@ ai = ["openai>=1.0"]
 dev = ["pytest>=7.0", "ruff>=0.4"]
 
 [project.scripts]
-redstrike = "redstrike.cli:app"
+hornet = "hornet.cli:app"
 
 [tool.setuptools]
 packages = [
-  "redstrike",
-  "redstrike.tor",
-  "redstrike.tools",
-  "redstrike.phases",
-  "redstrike.report",
-  "redstrike.ai",
-  "redstrike.intel",
-  "redstrike.logic",
-  "redstrike.playbooks",
-  "redstrike.dashboard",
-  "redstrike.validation",
+  "hornet",
+  "hornet.tor",
+  "hornet.tools",
+  "hornet.phases",
+  "hornet.report",
+  "hornet.ai",
+  "hornet.intel",
+  "hornet.logic",
+  "hornet.playbooks",
+  "hornet.dashboard",
+  "hornet.validation",
 ]
 
 [tool.setuptools.package-data]
-redstrike = [
+hornet = [
   "dashboard/static/*",
   "report/templates/*.j2",
   "report/assets/*",

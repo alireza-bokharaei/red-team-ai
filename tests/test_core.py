@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from redstrike.config import Config, ScopeConfig, TorConfig
-from redstrike.errors import AuthorizationError, ScopeViolation
-from redstrike.intel.cvss import CVSS, PRESETS, score_for
-from redstrike.models import Campaign, Finding, Host, Phase, Port, Severity, Target
-from redstrike.orchestrator import PROFILES, resolve_phases
-from redstrike.scope import ScopeGuard
+from hornet.config import Config, ScopeConfig, TorConfig
+from hornet.errors import AuthorizationError, ScopeViolation
+from hornet.intel.cvss import CVSS, PRESETS, score_for
+from hornet.models import Campaign, Finding, Host, Phase, Port, Severity, Target
+from hornet.orchestrator import PROFILES, resolve_phases
+from hornet.scope import ScopeGuard
 
 
 # --------------------------------------------------------------------------- #
@@ -174,9 +174,9 @@ def test_resolve_phases_aliases_and_profiles():
 
 
 def test_config_env_override(monkeypatch):
-    monkeypatch.setenv("REDSTRIKE_TOR", "1")
-    monkeypatch.setenv("REDSTRIKE_DRY_RUN", "true")
-    monkeypatch.setenv("REDSTRIKE_AI_KEY", "sk-test")
+    monkeypatch.setenv("HORNET_TOR", "1")
+    monkeypatch.setenv("HORNET_DRY_RUN", "true")
+    monkeypatch.setenv("HORNET_AI_KEY", "sk-test")
     config = Config.load(Path("/nonexistent/config.yaml"))
     assert config.tor.enabled is True
     assert config.runtime.dry_run is True

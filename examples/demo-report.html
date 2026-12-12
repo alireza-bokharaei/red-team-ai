@@ -341,13 +341,13 @@
           <path d="M17 17 28 24 17 31V17Z" fill="#b3123f"/>
           <circle cx="33" cy="24" r="2.4" fill="#4c9aff"/>
         </svg>
-        <span>REDSTRIKE</span>
+        <span>HORNET</span>
       </div>
       <div class="classification">CONFIDENTIAL</div>
     </div>
 
     <div class="cover-main">
-      <div class="eyebrow">RedStrike Security · Offensive Security Assessment</div>
+      <div class="eyebrow">Hornet Security · Offensive Security Assessment</div>
       <h1 class="title">
         Red Team<br>Assessment Report
         <span class="thin">Acme Corp</span>
@@ -382,8 +382,8 @@
       </div>
       <div class="sig">
         <div>OPERATOR <b>operator</b></div>
-        <div>GENERATED <b>2026-12-12 09:33 UTC</b></div>
-        <div>REPORT ID <b>RS-F801710814D7</b></div>
+        <div>GENERATED <b>2026-12-12 09:42 UTC</b></div>
+        <div>REPORT ID <b>RS-5DA6D531BC48</b></div>
       </div>
     </div>
   </div>
@@ -1210,8 +1210,8 @@ GET /shop?cat=12 AND 1=2  -> 200, 46401 bytes</pre>
         <div class="field">
           <div class="k">Evidence — exactly what we sent</div>
           <pre class="evidence">GET /v2/profile
-Origin: https://redstrike-canary.example
-Access-Control-Allow-Origin: https://redstrike-canary.example
+Origin: https://hornet-canary.example
+Access-Control-Allow-Origin: https://hornet-canary.example
 Access-Control-Allow-Credentials: true</pre>
         </div>
 
@@ -2707,7 +2707,7 @@ write methods skipped (POST, PUT): re-run with --allow-write if the client has a
         <tr>
           <td>Authorisation claims read from the token</td>
           <td><span class="pill pill-unknown">verify</span></td>
-          <td style="color:var(--ink-dim);font-size:11px;">Carries role, tenant, sub. If the server trusts these without a fresh lookup, a forged or replayed token escalates silently — test it with `redstrike authz` using two tokens.</td>
+          <td style="color:var(--ink-dim);font-size:11px;">Carries role, tenant, sub. If the server trusts these without a fresh lookup, a forged or replayed token escalates silently — test it with `hornet authz` using two tokens.</td>
         </tr>
         <tr>
           <td>Personal data readable in the token</td>
@@ -3149,7 +3149,7 @@ write methods skipped (POST, PUT): re-run with --allow-write if the client has a
     <details class="evidence-item">
       <summary>
         <span class="pill pending">reporting</span>
-        <code>redstrike report build</code>
+        <code>hornet report build</code>
       </summary>
       <div class="inner">
 <p style="margin: 0 0 10px; font-size: 12.5px;">Assemble the deliverable</p>      </div>
@@ -3170,15 +3170,15 @@ write methods skipped (POST, PUT): re-run with --allow-write if the client has a
         exfiltrated.
       </p>
       <p style="margin: 12px 0 0; font-size: 12.5px; color: var(--ink-faint);">
-        Analysis source: offline-analyst+skills-pack · Framework: RedStrike 2.0 · Report ID:
-        RS-F801710814D7
+        Analysis source: offline-analyst+skills-pack · Framework: Hornet 2.0 · Report ID:
+        RS-5DA6D531BC48
       </p>
     </div>
   </section>
 
   <footer>
-    <div>RedStrike Security · CONFIDENTIAL</div>
-    <div>acme-corp.example · 2026-12-12 09:33 UTC</div>
+    <div>Hornet Security · CONFIDENTIAL</div>
+    <div>acme-corp.example · 2026-12-12 09:42 UTC</div>
   </footer>
 </div>
 

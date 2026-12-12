@@ -51,7 +51,7 @@ audit.log
 # --- local config & secrets ---
 config.yaml
 config.local.yaml
-.redstrike/
+.hornet/
 .env
 .env.*
 *.pem

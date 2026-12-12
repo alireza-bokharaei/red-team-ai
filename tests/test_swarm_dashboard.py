@@ -10,16 +10,16 @@ from pathlib import Path
 
 import pytest
 
-from redstrike.ai import backend as ai_backend
-from redstrike.ai import skills
-from redstrike.dashboard import DashboardServer
-from redstrike.dashboard.state import StateStore
-from redstrike.models import Campaign, Finding, Phase, Target
-from redstrike.scope import ScopeGuard
-from redstrike.config import ScopeConfig
-from redstrike.swarm import STAGE_LABELS, Swarm, plan_stages, status_from_workspace
-from redstrike.validation import ValidationServer, build
-from redstrike.workspace import Workspace
+from hornet.ai import backend as ai_backend
+from hornet.ai import skills
+from hornet.dashboard import DashboardServer
+from hornet.dashboard.state import StateStore
+from hornet.models import Campaign, Finding, Phase, Target
+from hornet.scope import ScopeGuard
+from hornet.config import ScopeConfig
+from hornet.swarm import STAGE_LABELS, Swarm, plan_stages, status_from_workspace
+from hornet.validation import ValidationServer, build
+from hornet.workspace import Workspace
 
 
 # --------------------------------------------------------------------------- #
@@ -50,11 +50,11 @@ def test_status_from_missing_workspace(tmp_path: Path):
 
 
 def test_swarm_runs_phases_and_isolates_failures(tmp_path: Path):
-    from redstrike.config import Config
-    from redstrike.core import Console, Context
-    from redstrike.intel.feeds import IntelStore
-    from redstrike.tools.http import HTTPClient
-    from redstrike.tools.runner import Runner
+    from hornet.config import Config
+    from hornet.core import Console, Context
+    from hornet.intel.feeds import IntelStore
+    from hornet.tools.http import HTTPClient
+    from hornet.tools.runner import Runner
 
     config = Config.load(tmp_path / "missing.yaml")
     config.runtime.dry_run = True
@@ -67,7 +67,7 @@ def test_swarm_runs_phases_and_isolates_failures(tmp_path: Path):
 
     class Ok:
         def run(self):
-            from redstrike.models import PhaseResult
+            from hornet.models import PhaseResult
 
             return PhaseResult(phase=Phase.RECON, status="ok", findings=[Finding(
                 title="t", severity="low", phase=Phase.RECON)])
@@ -133,7 +133,7 @@ def test_dashboard_health_and_index(dashboard):
     status, body = _get(server, "/api/health")
     assert status == 200 and json.loads(body)["status"] == "ok"
     status, body = _get(server, "/")
-    assert status == 200 and b"RedStrike" in body
+    assert status == 200 and b"Hornet" in body
 
 
 def test_dashboard_engagement_listing_uses_workspace_names(dashboard):
@@ -289,7 +289,7 @@ def test_backend_discovery_is_safe_with_nothing_running():
 
 
 def test_backend_resolve_prefers_configured_endpoint():
-    from redstrike.config import AIConfig
+    from hornet.config import AIConfig
 
     result = ai_backend.resolve(AIConfig(base_url="http://127.0.0.1:9/v1"))
     assert result is not None
@@ -319,8 +319,8 @@ def test_skills_brief_is_non_empty():
 
 
 def test_analyst_uses_skills_pack_offline(tmp_path: Path):
-    from redstrike.ai.analyst import AIAnalyst
-    from redstrike.config import Config
+    from hornet.ai.analyst import AIAnalyst
+    from hornet.config import Config
 
     campaign = Campaign(name="x", target=Target(value="t.test"))
     campaign.add_finding(Finding(title="C2 beacon possible", severity="high",

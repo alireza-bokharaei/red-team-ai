@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from redstrike.intel import scanners
-from redstrike.models import Severity
+from hornet.intel import scanners
+from hornet.models import Severity
 
 NESSUS = """<?xml version="1.0" ?>
 <NessusClientData_v2><Report name="r"><ReportHost name="10.0.0.5">
@@ -154,9 +154,9 @@ def test_malformed_xml_is_handled(tmp_path: Path):
 
 
 def test_env_credentials_read_only_from_environment(monkeypatch):
-    monkeypatch.setenv("REDSTRIKE_NESSUS_URL", "https://tenable.local")
-    monkeypatch.setenv("REDSTRIKE_NESSUS_ACCESS_KEY", "ak")
-    monkeypatch.setenv("REDSTRIKE_NESSUS_SECRET_KEY", "sk")
+    monkeypatch.setenv("HORNET_NESSUS_URL", "https://tenable.local")
+    monkeypatch.setenv("HORNET_NESSUS_ACCESS_KEY", "ak")
+    monkeypatch.setenv("HORNET_NESSUS_SECRET_KEY", "sk")
     found = scanners.env_credentials()
     assert found["nessus"]["url"] == "https://tenable.local"
     assert found["nessus"]["user"] == "ak"

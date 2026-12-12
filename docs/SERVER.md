@@ -1,4 +1,4 @@
-# Running RedStrike on a server
+# Running Hornet on a server
 
 Kali is a workstation. Most real engagements run from a small jump host or VPS — a host with
 a stable IP, a firewall you control, and no desktop. This guide covers that deployment:
@@ -27,20 +27,20 @@ cores. That is the one component that does not fit a 2 GB host.
 ### systemd (recommended)
 
 ```bash
-git clone <your-repo> /tmp/redstrike-src
-cd /tmp/redstrike-src
+git clone <your-repo> /tmp/hornet-src
+cd /tmp/hornet-src
 sudo ./deploy/install-server.sh
 ```
 
 Result:
 
 ```
-/opt/redstrike/app         application (owned by redstrike)
-/opt/redstrike/venv        isolated virtualenv
-/opt/redstrike/etc         redstrike.yaml (mode 640)
-/opt/redstrike/workspaces  engagement data
-/opt/redstrike/backups     backup archives
-/etc/systemd/system/redstrike-dashboard.service
+/opt/hornet/app         application (owned by hornet)
+/opt/hornet/venv        isolated virtualenv
+/opt/hornet/etc         hornet.yaml (mode 640)
+/opt/hornet/workspaces  engagement data
+/opt/hornet/backups     backup archives
+/etc/systemd/system/hornet-dashboard.service
 ```
 
 The script is idempotent — re-running it upgrades the code and keeps your configuration.
@@ -49,31 +49,31 @@ Options:
 
 | Flag | Effect |
 |---|---|
-| `--prefix DIR` | install somewhere else (default `/opt/redstrike`) |
+| `--prefix DIR` | install somewhere else (default `/opt/hornet`) |
 | `--no-service` | skip the systemd unit |
-| `--user NAME` | service account name (default `redstrike`) |
+| `--user NAME` | service account name (default `hornet`) |
 
 ### Docker
 
 ```bash
-docker build -f deploy/Dockerfile -t redstrike:2 .
+docker build -f deploy/Dockerfile -t hornet:2 .
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
 ### Without root
 
 ```bash
-./deploy/install-server.sh --prefix ~/redstrike --no-service
-~/redstrike/venv/bin/redstrike dashboard --workspace ~/redstrike/workspaces
+./deploy/install-server.sh --prefix ~/hornet --no-service
+~/hornet/venv/bin/hornet dashboard --workspace ~/hornet/workspaces
 ```
 
 ## 3. Configuration before the first run
 
-`/opt/redstrike/etc/redstrike.yaml`. The values that matter on a server:
+`/opt/hornet/etc/hornet.yaml`. The values that matter on a server:
 
 ```yaml
 runtime:
-  workspace: /opt/redstrike/workspaces
+  workspace: /opt/hornet/workspaces
 tor:
   enabled: false        # a server has a stable IP by design; enable per engagement if needed
 dashboard:
@@ -129,8 +129,8 @@ server {
   ssl_certificate_key /etc/letsencrypt/live/dashboard.example.com/privkey.pem;
 
   location / {
-    auth_basic "RedStrike";
-    auth_basic_user_file /etc/nginx/redstrike.htpasswd;
+    auth_basic "Hornet";
+    auth_basic_user_file /etc/nginx/hornet.htpasswd;
     proxy_pass http://127.0.0.1:8787;
     proxy_set_header Host $host;
   }
@@ -159,17 +159,17 @@ is a stronger guarantee than a timer.
 
 ```bash
 # before the first engagement, and nightly by cron
-/opt/redstrike/venv/bin/redstrike backup create -o /opt/redstrike/backups --full
+/opt/hornet/venv/bin/hornet backup create -o /opt/hornet/backups --full
 
 # verify what you have
-/opt/redstrike/venv/bin/redstrike backup verify /opt/redstrike/backups/redstrike-backup-*.tar.gz
+/opt/hornet/venv/bin/hornet backup verify /opt/hornet/backups/hornet-backup-*.tar.gz
 ```
 
 Example cron entry (02:30 nightly, keep 14 days):
 
 ```cron
-30 2 * * * /opt/redstrike/venv/bin/redstrike backup create -o /opt/redstrike/backups --full >> /var/log/redstrike-backup.log 2>&1
-40 2 * * * find /opt/redstrike/backups -name 'redstrike-backup-*.tar.gz' -mtime +14 -delete
+30 2 * * * /opt/hornet/venv/bin/hornet backup create -o /opt/hornet/backups --full >> /var/log/hornet-backup.log 2>&1
+40 2 * * * find /opt/hornet/backups -name 'hornet-backup-*.tar.gz' -mtime +14 -delete
 ```
 
 Copy archives off the host (object storage, an encrypted USB, a different region). A backup on
@@ -181,10 +181,10 @@ encrypt the destination anyway.
 
 ```bash
 sudo ./deploy/install-server.sh --no-service          # rebuild the skeleton
-sudo /opt/redstrike/venv/bin/redstrike backup restore \
-     /tmp/redstrike-backup-host-20260201-023000.tar.gz --to /opt/redstrike
-sudo /opt/redstrike/venv/bin/redstrike doctor
-sudo systemctl start redstrike-dashboard
+sudo /opt/hornet/venv/bin/hornet backup restore \
+     /tmp/hornet-backup-host-20260201-023000.tar.gz --to /opt/hornet
+sudo /opt/hornet/venv/bin/hornet doctor
+sudo systemctl start hornet-dashboard
 ```
 
 The restore keeps existing files and writes new ones beside them, so you can restore into a
@@ -194,24 +194,24 @@ the archive to confirm it travelled intact.
 ## 8. Operating it
 
 ```bash
-systemctl status redstrike-dashboard
-journalctl -u redstrike-dashboard -f
+systemctl status hornet-dashboard
+journalctl -u hornet-dashboard -f
 
 # an engagement, on the server, with everything logged
-/opt/redstrike/venv/bin/redstrike run acme.com \
+/opt/hornet/venv/bin/hornet run acme.com \
     --i-have-authorization --authorization-ref PO-2026-0142 \
-    --workspace /opt/redstrike/workspaces -p standard --code /srv/client-repo
+    --workspace /opt/hornet/workspaces -p standard --code /srv/client-repo
 ```
 
-Engagement output lands in `/opt/redstrike/workspaces/<target>-<timestamp>/` and appears in
+Engagement output lands in `/opt/hornet/workspaces/<target>-<timestamp>/` and appears in
 the dashboard within one refresh cycle.
 
 ## 9. Hardening checklist
 
 - [ ] dashboard on `127.0.0.1` with a token, reachable only through a proxy or tunnel
 - [ ] SSH key-only, root login disabled, fail2ban or equivalent
-- [ ] `/opt/redstrike/etc/redstrike.yaml` mode 640, owned by the service account
+- [ ] `/opt/hornet/etc/hornet.yaml` mode 640, owned by the service account
 - [ ] 8443 opened only for the exercise window
 - [ ] nightly backup, verified weekly, copied off-host
-- [ ] `redstrike doctor` in the weekly checklist
+- [ ] `hornet doctor` in the weekly checklist
 - [ ] scope and authorization reference set per engagement, never globally
