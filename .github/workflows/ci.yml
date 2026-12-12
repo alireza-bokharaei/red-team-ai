@@ -37,39 +37,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
 
-      - name: Environment diagnostics
-        run: |
-          {
-            echo "## environment"
-            echo '```'
-            python -VV
-            python -m pip --version
-            echo "pip index: $(python -m pip config list 2>&1)"
-            echo "PIP_INDEX_URL=${PIP_INDEX_URL:-<unset>}"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
       - name: Install the package (the user-facing path)
         run: |
-          set -o pipefail
-          python -m pip install --upgrade pip 2>&1 | tee /tmp/install.log
-          python -m pip install -e ".[dev]" 2>&1 | tee -a /tmp/install.log
-          status=$?
-          if [ $status -ne 0 ]; then
-            echo "## install failed" >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            tail -60 /tmp/install.log >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            exit $status
-          fi
-
-      - name: Upload install log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: install-log-${{ matrix.python-version }}
-          path: /tmp/install.log
-          if-no-files-found: ignore
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
 
       - name: Lint (fatal errors and undefined names only)
         run: ruff check --select F,E9 hornet tests examples
@@ -116,14 +87,7 @@ jobs:
       - name: Build sdist and wheel
         run: |
           python -m pip install --upgrade pip build
-          python -m build 2>&1 | tee /tmp/build.log
-          if [ "${PIPESTATUS[0]}" -ne 0 ]; then
-            echo "## build failed" >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            tail -40 /tmp/build.log >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
+          python -m build
       - name: Install the wheel in a clean environment and run it
         run: |
           python -m venv /tmp/venv
